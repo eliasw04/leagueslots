@@ -32,6 +32,10 @@
       "destination": "/index.html"
     },
     {
+      "source": "/impressum",
+      "destination": "/index.html"
+    },
+    {
       "source": "/u/:slug",
       "destination": "/index.html"
     },

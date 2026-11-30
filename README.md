@@ -193,5 +193,5 @@ Bitte prüfen: Die Positionen von **Locke** und **Zaahen** sind meine Einschätz
 - Die Karte ist eine eigene, stilisierte Darstellung. Offizielles Summoner's-Rift-Artwork nur mit Nutzungsrecht als
   Bild in `public/assets/` ablegen und `RIFT_IMAGE_URL` setzen.
 - Die Schriften (Cinzel, Barlow Condensed) liegen selbst gehostet bei (OFL-Lizenz, keine Google-Anfragen, DSGVO).
-- Datenschutzseite: `/privacy` (DE/EN). Für eine öffentlich erreichbare Seite in Deutschland brauchst du außerdem
-  ein **Impressum** mit deinen Betreiberangaben.
+- Datenschutzseite: `/privacy`, Impressum: `/impressum` (beide DE/EN). Beide zeigen die Angaben aus
+  `OPERATOR_CONTACT` (Name, ladungsfähige Anschrift, E-Mail; ein Postfach reicht fürs Impressum nicht).

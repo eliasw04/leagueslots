@@ -13,6 +13,7 @@ const VIEWS = {
   leaderboard: () => import('./leaderboard.js'),
   profile: () => import('./profile.js'),
   privacy: () => import('./privacy.js'),
+  imprint: () => import('./imprint.js'),
 };
 
 function routeOf(path) {
@@ -22,6 +23,7 @@ function routeOf(path) {
   if (path.startsWith('/collection')) return { view: 'collection', params: {} };
   if (path.startsWith('/leaderboard')) return { view: 'leaderboard', params: {} };
   if (path.startsWith('/privacy')) return { view: 'privacy', params: {} };
+  if (path.startsWith('/impressum')) return { view: 'imprint', params: {} };
   return { view: 'play', params: {} };
 }
 
@@ -72,7 +74,7 @@ export function renderNav() {
   $('#tabbar').innerHTML = ['play', 'collection', 'leaderboard'].map((v) => `
     <a href="/${v}" data-link ${route.view === v ? 'aria-current="page"' : ''}>${ICONS[v]}<span>${esc(t(`nav.${v}`))}</span></a>`).join('');
   $('#foot').innerHTML = `<div class="foot-in">
-    <p><b style="color:var(--fg-2)">LeagueSlots</b> · <a href="/privacy" data-link>${esc(t('footer.privacy'))}</a></p>
+    <p><b style="color:var(--fg-2)">LeagueSlots</b> · <a href="/privacy" data-link>${esc(t('footer.privacy'))}</a> · <a href="/impressum" data-link>${esc(t('footer.imprint'))}</a></p>
     <p>LeagueSlots isn’t endorsed by Riot Games and doesn’t reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
   </div>`;
   bindNav();
