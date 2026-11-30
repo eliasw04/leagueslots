@@ -228,6 +228,8 @@ label.field { display: grid; gap: 6px; font: 700 13px/1 var(--body); letter-spac
 .rift { z-index: 0; }
 .rift svg { width: 100%; height: 100%; display: block; }
 .rift .rift-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .55; }
+.rift .rift-shaded { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .6s ease; }
+.rift .rift-shaded.on { opacity: 1; }
 .rift::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse at 50% 50%, transparent 46%, rgba(3, 9, 10, .72) 100%);

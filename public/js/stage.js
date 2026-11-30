@@ -1,6 +1,7 @@
 // Map stage: position badges, the travelling dot trail, rings, lane glow, flying portraits and particles.
 import { ANCHOR, ICON, LANE, POSITIONS } from './positions.js';
 import { riftSvg, enhanceRift } from './rift.js';
+import { shadedRiftUrl } from './mapshade.js';
 import { t } from './i18n.js';
 import * as sfx from './sound.js';
 import { esc, reduceMotion, sleep } from './util.js';
@@ -45,7 +46,15 @@ function routeTo(target, from, allowed) {
   return splinePath(pts);
 }
 
-export function createStage(board, { riftImage = null, onBadge = null, theme = 'classic' } = {}) {
+// One shaded map per patch, theme and size per page load.
+const shadeCache = new Map();
+function shadedMap(version, theme, size) {
+  const key = `${version}|${theme}|${size}`;
+  if (!shadeCache.has(key)) shadeCache.set(key, shadedRiftUrl(version, theme, size).catch((err) => { shadeCache.delete(key); throw err; }));
+  return shadeCache.get(key);
+}
+
+export function createStage(board, { riftImage = null, onBadge = null, theme = 'classic', ddVersion = null } = {}) {
   board.innerHTML = `
     <div class="rift">${riftSvg(theme)}</div>
     <svg class="lanes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
@@ -61,6 +70,23 @@ export function createStage(board, { riftImage = null, onBadge = null, theme = '
     <canvas class="fx"></canvas>`;
   enhanceRift(board.querySelector('.rift'), riftImage);
   board.classList.toggle('winter', theme === 'winter');
+  // Shaded relief of the official layout; the drawn map stays as fallback until it is ready.
+  if (!riftImage && ddVersion) {
+    const riftEl = board.querySelector('.rift');
+    const size = Math.min(1024, Math.max(512, Math.ceil((board.clientWidth || 600) * Math.min(2, window.devicePixelRatio || 1) / 128) * 128));
+    shadedMap(ddVersion, theme, size).then((url) => {
+      const img = new Image();
+      img.className = 'rift-shaded';
+      img.alt = '';
+      img.src = url;
+      // Only swap once the picture really decoded; otherwise the drawn map stays.
+      img.decode().then(() => {
+        riftEl.prepend(img);
+        requestAnimationFrame(() => img.classList.add('on'));
+        setTimeout(() => riftEl.querySelector('svg')?.remove(), 700);
+      }).catch(() => {});
+    }).catch(() => { /* keep the drawn map */ });
+  }
   if (onBadge) {
     board.classList.add('pickable');
     board.querySelector('.badges').addEventListener('click', (e) => {

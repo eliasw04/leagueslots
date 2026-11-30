@@ -61,7 +61,7 @@ export async function mount(root, { params }) {
       <aside class="play-side" id="side" aria-live="polite"></aside>
     </section>`;
 
-  const stage = createStage($('#board', root), { riftImage: state.config?.riftImage, onBadge: (pos) => pickRole(pos), theme: mapTheme() });
+  const stage = createStage($('#board', root), { riftImage: state.config?.riftImage, onBadge: (pos) => pickRole(pos), theme: mapTheme(), ddVersion: state.static?.version });
   const rollBtn = $('#roll', root);
   const side = $('#side', root);
 
