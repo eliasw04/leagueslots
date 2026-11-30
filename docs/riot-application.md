@@ -50,4 +50,5 @@ and cannot be bought, sold or traded.
 
 **Fair play and legal**
 No in-game advantage, no overlay and no scouting of other players: only the signed-in player's own matches are
-evaluated. The Riot Games legal disclaimer is shown on every page, and the logo and artwork are our own.
+evaluated. The Riot Games legal disclaimer is shown on every page. The LeagueSlots logo and map artwork are our own;
+champion, item and rune images come from Data Dragon.
