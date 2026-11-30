@@ -208,9 +208,11 @@ export function enhanceRift(riftEl, src) {
   img.src = src;
 }
 
-// Which map to show. Preview build: always winter. (?map=classic shows the old one.)
-export function mapTheme() {
+// Which map to show: the winter map from 1 December to 6 January, otherwise the classic one.
+// ?map=winter or ?map=classic overrides it (handy for testing).
+export function mapTheme(now = new Date()) {
   const q = new URLSearchParams(location.search).get('map');
   if (q === 'classic' || q === 'winter') return q;
-  return 'winter';
+  const month = now.getMonth(); // 0 = January
+  return month === 11 || (month === 0 && now.getDate() <= 6) ? 'winter' : 'classic';
 }

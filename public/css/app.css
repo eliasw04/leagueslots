@@ -234,14 +234,13 @@ label.field { display: grid; gap: 6px; font: 700 13px/1 var(--body); letter-spac
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse at 50% 50%, transparent 46%, rgba(3, 9, 10, .72) 100%);
 }
-.lanes, .trail { z-index: 2; pointer-events: none; }
-/* winter map: snow, frozen river, falling snow; darker outlines keep the trail and lanes readable on snow */
+.lanes { z-index: 2; pointer-events: none; }
+/* winter map: snow, frozen river, falling snow; darker outlines keep the lanes and the role selector readable on snow */
 .board.winter { border-color: rgba(214, 232, 239, .6); background: #9db3bd; }
 .board.winter .rift::after { background: radial-gradient(ellipse at 50% 50%, transparent 56%, rgba(6, 20, 26, .5) 100%); }
-.board.winter .trail { filter: drop-shadow(0 0 2px rgba(15, 142, 163, .55)); }
-.board.winter .trail circle { fill: #0b7d91; }
 .board.winter .lanes .lane-core { filter: drop-shadow(0 0 .8px rgba(3, 18, 24, .9)); }
 .board.winter .badge.off { opacity: .55; }
+.board.winter .roleball { border-color: #0b8ea3; box-shadow: 0 0 0 2px rgba(255, 255, 255, .55), 0 0 22px rgba(11, 142, 163, .75), inset 0 0 14px rgba(11, 142, 163, .45); }
 .rift .snow {
   position: absolute; left: 0; right: 0; top: -240px; height: calc(100% + 240px); pointer-events: none; will-change: transform;
   background-image:
@@ -256,11 +255,9 @@ label.field { display: grid; gap: 6px; font: 700 13px/1 var(--body); letter-spac
 .rift .snow.far { top: -140px; height: calc(100% + 140px); background-size: 140px 140px; opacity: .45; animation: snowfall-far 24s linear infinite; }
 @keyframes snowfall { to { transform: translate3d(0, 240px, 0); } }
 @keyframes snowfall-far { to { transform: translate3d(0, 140px, 0); } }
-
 .lanes path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .lanes .lane-glow { stroke-width: 2.8; opacity: .35; filter: blur(1.4px); }
 .lanes .lane-core { stroke-width: 1.05; }
-.trail circle { transition: none; }
 
 .badges { z-index: 3; pointer-events: none; }
 .badge {
@@ -277,6 +274,18 @@ label.field { display: grid; gap: 6px; font: 700 13px/1 var(--body); letter-spac
 .badge.off { opacity: .32; filter: grayscale(1); }
 .badge.flash { border-color: var(--cyan); box-shadow: 0 0 0 4px rgba(3, 9, 10, .45), 0 0 22px var(--cyan-glow); transform: translate(-50%, -50%) scale(1.08); }
 .badge.hidden-by-ring { opacity: 0; transform: translate(-50%, -50%) scale(.6); }
+.badges.rolling .badge { transition: transform .1s, border-color .1s, box-shadow .1s, opacity .2s; }
+.badge.hot { border-color: var(--cyan); transform: translate(-50%, -50%) scale(1.1); box-shadow: 0 0 0 4px rgba(3, 9, 10, .45), 0 0 26px var(--cyan-glow); }
+.badge.hot.off { opacity: 1; filter: none; }
+.badge.locked { border-color: var(--cyan); animation: lockin .45s ease-out 2; }
+@keyframes lockin { 50% { transform: translate(-50%, -50%) scale(1.22); box-shadow: 0 0 0 4px rgba(3, 9, 10, .45), 0 0 46px var(--cyan-glow); } }
+.roleball {
+  position: absolute; inset: auto; z-index: 4; left: 50%; top: 50%; width: 16.5%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  border-radius: 50%; border: 3px solid #7fe3f0; pointer-events: none; opacity: 0;
+  box-shadow: 0 0 24px rgba(92, 207, 224, .8), inset 0 0 16px rgba(92, 207, 224, .5);
+  transition-property: left, top, opacity; transition-timing-function: cubic-bezier(.3, .7, .3, 1);
+}
+.roleball.on { opacity: 1; }
 
 .rings { z-index: 5; pointer-events: none; }
 .ring {

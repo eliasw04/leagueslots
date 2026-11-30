@@ -1,50 +1,10 @@
-// Map stage: position badges, the travelling dot trail, rings, lane glow, flying portraits and particles.
+// Map stage: position badges, role roulette, rings, lane glow, flying portraits and particles.
 import { ANCHOR, ICON, LANE, POSITIONS } from './positions.js';
 import { riftSvg, enhanceRift } from './rift.js';
 import { shadedRiftUrl } from './mapshade.js';
 import { t } from './i18n.js';
 import * as sfx from './sound.js';
 import { esc, reduceMotion, sleep } from './util.js';
-import { motion } from './reel.js';
-
-const SVGNS = 'http://www.w3.org/2000/svg';
-// Catmull-Rom spline through points → cubic Bézier path.
-function splinePath(pts) {
-  let d = `M${pts[0][0]} ${pts[0][1]}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[i - 1] || pts[i];
-    const p1 = pts[i];
-    const p2 = pts[i + 1];
-    const p3 = pts[i + 2] || p2;
-    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    d += ` C${c1[0].toFixed(2)} ${c1[1].toFixed(2)} ${c2[0].toFixed(2)} ${c2[1].toFixed(2)} ${p2[0]} ${p2[1]}`;
-  }
-  return d;
-}
-
-// Snake-like route: visit a few positions, sway between them, end on the target.
-// allowed: the roles in play; the trail only hops over those.
-function routeTo(target, from, allowed) {
-  const pool = allowed && allowed.length > 1 ? allowed : POSITIONS;
-  const shuffled = pool.filter((p) => p !== target).sort(() => Math.random() - 0.5);
-  const start = from && from !== target ? from : shuffled[0];
-  const hops = shuffled.filter((p) => p !== start).slice(0, 2);
-  const stops = [start ? ANCHOR[start] : [50, 50], ...hops.map((p) => ANCHOR[p]), ANCHOR[target]];
-  const pts = [];
-  for (let i = 0; i < stops.length - 1; i++) {
-    const a = stops[i];
-    const b = stops[i + 1];
-    pts.push(a);
-    const dx = b[0] - a[0];
-    const dy = b[1] - a[1];
-    const len = Math.hypot(dx, dy) || 1;
-    const sway = (i % 2 ? 1 : -1) * Math.min(13, len * 0.3);
-    pts.push([(a[0] + b[0]) / 2 - (dy / len) * sway, (a[1] + b[1]) / 2 + (dx / len) * sway]);
-  }
-  pts.push(stops[stops.length - 1]);
-  return splinePath(pts);
-}
 
 // One shaded map per patch, theme and size per page load.
 const shadeCache = new Map();
@@ -58,12 +18,12 @@ export function createStage(board, { riftImage = null, onBadge = null, theme = '
   board.innerHTML = `
     <div class="rift">${riftSvg(theme)}</div>
     <svg class="lanes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
-    <svg class="trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="tp" fill="none" stroke="none"/></svg>
     <div class="badges">${POSITIONS.map((p) => `
       <span class="badge" data-pos="${p}" style="left:${ANCHOR[p][0]}%;top:${ANCHOR[p][1]}%" title="${esc(t(`pos.${p}`))}">
         <img src="${ICON[p]}" alt="${esc(t(`pos.${p}`))}" draggable="false">
       </span>`).join('')}
     </div>
+    <div class="roleball" aria-hidden="true"></div>
     <div class="rings"></div>
     <div class="reel-layer"></div>
     <div class="slots-layer"></div>
@@ -96,8 +56,7 @@ export function createStage(board, { riftImage = null, onBadge = null, theme = '
   }
 
   const lanes = board.querySelector('.lanes');
-  const trail = board.querySelector('.trail');
-  const guide = trail.querySelector('.tp');
+  const ball = board.querySelector('.roleball');
   const rings = board.querySelector('.rings');
   const fx = board.querySelector('.fx');
   const badge = (p) => board.querySelector(`.badge[data-pos="${p}"]`);
@@ -107,12 +66,9 @@ export function createStage(board, { riftImage = null, onBadge = null, theme = '
     for (const p of POSITIONS) badge(p).classList.toggle('off', !enabled.has(p));
   }
 
-  function clearTrail() {
-    trail.querySelectorAll('circle').forEach((c) => c.remove());
-  }
-
   function reset() {
-    clearTrail();
+    ball.classList.remove('on');
+    board.querySelectorAll('.badge.hot, .badge.locked').forEach((b) => b.classList.remove('hot', 'locked'));
     lanes.innerHTML = '';
     rings.innerHTML = '';
     board.querySelectorAll('.badge').forEach((b) => b.classList.remove('hidden-by-ring', 'flash'));
@@ -142,71 +98,80 @@ export function createStage(board, { riftImage = null, onBadge = null, theme = '
     lanes.insertAdjacentHTML('beforeend', `<path class="lane-glow" d="${LANE[position]}" stroke="${color}" opacity=".5"/><path class="lane-core" d="${LANE[position]}" stroke="${color}" opacity=".7"/>`);
   }
 
-  // The travelling dot trail. Resolves when the head reaches the target.
-  // Short run-up, then a long braking finish onto the drawn position.
-  function runTrail(target, { duration = 4300, skip, allowed, profile = [0.12, 2.4] } = {}) {
-    clearTrail();
-    guide.setAttribute('d', routeTo(target, lastPos, allowed));
-    const total = guide.getTotalLength();
-    const step = 1.7;
-    const count = Math.max(2, Math.floor(total / step));
-    const pts = [];
-    for (let i = 0; i <= count; i++) {
-      const p = guide.getPointAtLength((i / count) * total);
-      pts.push([p.x, p.y]);
+  // Role roulette: a glowing selector hops from role to role with a tick, fast at first and then slower and
+  // slower (each pause a little longer than the last) until it locks onto the drawn role.
+  // With "reduce motion" the selector jumps without travelling, but the roll keeps its timing.
+  function rollRole(target, { allowed = POSITIONS, duration = 5200, skip } = {}) {
+    const pool = allowed.filter((p) => POSITIONS.includes(p));
+    if (!pool.includes(target)) pool.push(target);
+    const calm = reduceMotion();
+    const badgesEl = board.querySelector('.badges');
+    const clearHot = () => board.querySelectorAll('.badge.hot').forEach((b) => b.classList.remove('hot'));
+    const lockIn = () => {
+      clearHot();
+      ball.classList.remove('on');
+      badgesEl.classList.remove('rolling');
+      const b = badge(target);
+      b.classList.add('locked');
+      setTimeout(() => b.classList.remove('locked'), 1000);
+      lastPos = target;
+    };
+    if (pool.length < 2 || duration <= 0 || skip?.skipped) {
+      // Only one role possible: no roll, just a short lock-in.
+      lockIn();
+      return new Promise((r) => setTimeout(r, skip?.skipped || duration <= 0 ? 0 : 650));
     }
-    const dots = pts.map(([x, y]) => {
-      const c = document.createElementNS(SVGNS, 'circle');
-      c.setAttribute('cx', x.toFixed(2)); c.setAttribute('cy', y.toFixed(2)); c.setAttribute('r', '.62');
-      c.setAttribute('fill', '#7fe3f0'); c.setAttribute('opacity', '0');
-      trail.appendChild(c);
-      return c;
-    });
-    // Points where the head passes another badge (flash + tick).
-    const passes = [];
-    for (const p of POSITIONS) {
-      if (p === target) continue;
-      const [ax, ay] = ANCHOR[p];
-      let best = -1; let bestD = 6.5;
-      pts.forEach(([x, y], i) => { const d = Math.hypot(x - ax, y - ay); if (d < bestD) { bestD = d; best = i; } });
-      if (best >= 0) passes.push({ index: best, pos: p, done: false });
+    // Hops: never the same role twice in a row, ending on the target.
+    const hops = Math.max(6, Math.round(duration / 235));
+    const seq = [];
+    let prev = lastPos;
+    for (let i = 0; i < hops; i++) {
+      let p = target;
+      if (i < hops - 1) {
+        const opts = pool.filter((q) => q !== prev && (i < hops - 2 || q !== target));
+        p = opts.length ? opts[Math.floor(Math.random() * opts.length)] : pool.find((q) => q !== prev) || target;
+      }
+      seq.push(p);
+      prev = p;
     }
-    const tail = 36;
-    lastPos = target;
-    if (reduceMotion()) { dots.forEach((d) => d.remove()); return Promise.resolve(); }
+    // Geometric slow-down: pauses grow by a constant factor so that they add up to `duration`.
+    const first = 55;
+    const n = hops - 1;
+    let lo = 1; let hi = 1.6;
+    for (let k = 0; k < 40; k++) {
+      const r = (lo + hi) / 2;
+      const total = first * (Math.pow(r, n) - 1) / (r - 1);
+      if (total > duration) hi = r; else lo = r;
+    }
+    const ratio = (lo + hi) / 2;
+    const times = [0];
+    for (let k = 1; k < hops; k++) times.push(times[k - 1] + first * Math.pow(ratio, k - 1));
+    badgesEl.classList.add('rolling');
+    ball.style.transitionDuration = '0ms';
     return new Promise((resolve) => {
       const start = performance.now();
-      let lastTick = 0;
+      let k = -1;
+      const show = (p, pause) => {
+        clearHot();
+        badge(p).classList.add('hot');
+        ball.style.transitionDuration = calm || k === 0 ? '0ms' : `${Math.round(Math.min(280, Math.max(45, pause * 0.7)))}ms`;
+        ball.style.left = `${ANCHOR[p][0]}%`;
+        ball.style.top = `${ANCHOR[p][1]}%`;
+        ball.classList.add('on');
+        sfx.tick();
+      };
       const frame = (now) => {
-        const u = skip?.skipped ? 1 : Math.min(1, (now - start) / duration);
-        const head = motion(u, profile[0], profile[1]) * count;
-        for (let i = 0; i < dots.length; i++) {
-          const behind = head - i;
-          if (behind < 0 || behind > tail) { dots[i].setAttribute('opacity', '0'); continue; }
-          const a = 1 - behind / tail;
-          dots[i].setAttribute('opacity', (a * a).toFixed(3));
-          dots[i].setAttribute('r', behind < 1.2 ? '1.05' : '.62');
+        if (skip?.skipped) { lockIn(); resolve(); return; }
+        const t = now - start;
+        while (k + 1 < hops && times[k + 1] <= t) {
+          k++;
+          show(seq[k], k + 1 < hops ? times[k + 1] - times[k] : 500);
         }
-        for (const pass of passes) {
-          if (!pass.done && head >= pass.index) {
-            pass.done = true;
-            const b = badge(pass.pos);
-            b.classList.add('flash');
-            setTimeout(() => b.classList.remove('flash'), 220);
-            if (now - lastTick > 70) { sfx.tick(); lastTick = now; }
-          }
+        if (k === hops - 1) {
+          setTimeout(() => { lockIn(); resolve(); }, 480); // the selector rests on the final role, then locks in
+          return;
         }
-        if (u < 1) requestAnimationFrame(frame);
-        else {
-          let fade = 1;
-          const out = () => {
-            fade -= 0.08;
-            dots.forEach((d) => { const o = Number(d.getAttribute('opacity')); if (o > 0) d.setAttribute('opacity', Math.max(0, o * fade).toFixed(3)); });
-            if (fade > 0) requestAnimationFrame(out); else clearTrail();
-          };
-          requestAnimationFrame(out);
-          resolve();
-        }
+        requestAnimationFrame(frame);
       };
       requestAnimationFrame(frame);
     });
@@ -297,7 +262,7 @@ export function createStage(board, { riftImage = null, onBadge = null, theme = '
   }
 
   return {
-    board, setPools, reset, drawLane, addLane, setLanes, runTrail, ring, setPortrait, fly, burst,
+    board, setPools, reset, drawLane, addLane, setLanes, rollRole, ring, setPortrait, fly, burst,
     reelLayer: board.querySelector('.reel-layer'),
     slotsLayer: board.querySelector('.slots-layer'),
     land: sfx.land,
