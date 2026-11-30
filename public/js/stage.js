@@ -46,9 +46,9 @@ function routeTo(target, from, allowed) {
   return splinePath(pts);
 }
 
-export function createStage(board, { riftImage = null, onBadge = null } = {}) {
+export function createStage(board, { riftImage = null, onBadge = null, theme = 'classic' } = {}) {
   board.innerHTML = `
-    <div class="rift">${riftSvg()}</div>
+    <div class="rift">${riftSvg(theme)}</div>
     <svg class="lanes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
     <svg class="trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="tp" fill="none" stroke="none"/></svg>
     <div class="badges">${POSITIONS.map((p) => `
@@ -61,6 +61,7 @@ export function createStage(board, { riftImage = null, onBadge = null } = {}) {
     <div class="slots-layer"></div>
     <canvas class="fx"></canvas>`;
   enhanceRift(board.querySelector('.rift'), riftImage);
+  board.classList.toggle('winter', theme === 'winter');
   if (onBadge) {
     board.classList.add('pickable');
     board.querySelector('.badges').addEventListener('click', (e) => {
@@ -190,7 +191,8 @@ export function createStage(board, { riftImage = null, onBadge = null } = {}) {
     if (!el) {
       el = document.createElement('div');
       // Rings near the top edge show their label beside them, so it is never cut off.
-      el.className = `ring${team ? ' team' : ''}${ANCHOR[position][1] < 25 ? ' tag-side' : ''}`;
+      // …and rings near the bottom edge show the champion name beside them.
+      el.className = `ring${team ? ' team' : ''}${ANCHOR[position][1] < 25 ? ' tag-side' : ''}${ANCHOR[position][1] >= 78 ? ' plate-side' : ''}`;
       el.dataset.pos = position;
       el.style.left = `${ANCHOR[position][0]}%`;
       el.style.top = `${ANCHOR[position][1]}%`;

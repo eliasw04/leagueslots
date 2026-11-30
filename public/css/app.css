@@ -233,6 +233,28 @@ label.field { display: grid; gap: 6px; font: 700 13px/1 var(--body); letter-spac
   background: radial-gradient(ellipse at 50% 50%, transparent 46%, rgba(3, 9, 10, .72) 100%);
 }
 .lanes, .trail { z-index: 2; pointer-events: none; }
+/* winter map: snow, frozen river, falling snow; darker outlines keep the trail and lanes readable on snow */
+.board.winter { border-color: rgba(214, 232, 239, .6); background: #9db3bd; }
+.board.winter .rift::after { background: radial-gradient(ellipse at 50% 50%, transparent 56%, rgba(6, 20, 26, .5) 100%); }
+.board.winter .trail { filter: drop-shadow(0 0 2px rgba(15, 142, 163, .55)); }
+.board.winter .trail circle { fill: #0b7d91; }
+.board.winter .lanes .lane-core { filter: drop-shadow(0 0 .8px rgba(3, 18, 24, .9)); }
+.board.winter .badge.off { opacity: .55; }
+.rift .snow {
+  position: absolute; left: 0; right: 0; top: -240px; height: calc(100% + 240px); pointer-events: none; will-change: transform;
+  background-image:
+    radial-gradient(circle at 20px 30px, #fff 1.3px, transparent 2px),
+    radial-gradient(circle at 92px 112px, #fff 1.1px, transparent 1.8px),
+    radial-gradient(circle at 162px 58px, #fff 1.6px, transparent 2.3px),
+    radial-gradient(circle at 212px 170px, #fff 1.2px, transparent 1.9px),
+    radial-gradient(circle at 56px 196px, #fff 1.4px, transparent 2.1px),
+    radial-gradient(circle at 132px 222px, #fff 1px, transparent 1.7px);
+  background-size: 240px 240px; opacity: .8; animation: snowfall 16s linear infinite;
+}
+.rift .snow.far { top: -140px; height: calc(100% + 140px); background-size: 140px 140px; opacity: .45; animation: snowfall-far 24s linear infinite; }
+@keyframes snowfall { to { transform: translate3d(0, 240px, 0); } }
+@keyframes snowfall-far { to { transform: translate3d(0, 140px, 0); } }
+
 .lanes path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .lanes .lane-glow { stroke-width: 2.8; opacity: .35; filter: blur(1.4px); }
 .lanes .lane-core { stroke-width: 1.05; }
@@ -278,6 +300,7 @@ label.field { display: grid; gap: 6px; font: 700 13px/1 var(--body); letter-spac
   padding: 6px 10px; border-radius: 4px; white-space: nowrap; box-shadow: 0 4px 14px rgba(0, 0, 0, .45);
 }
 .ring.tag-side .tag { left: calc(100% + 8px); bottom: auto; top: 50%; transform: translateY(-50%); }
+.ring.plate-side .plate { left: auto; right: calc(100% + 8px); top: 50%; transform: translateY(-50%); max-width: none; }
 .ring .plate {
   position: absolute; left: 50%; top: calc(100% + 7px); transform: translateX(-50%);
   background: rgba(5, 14, 16, .92); border: 1px solid var(--c); color: var(--fg); white-space: nowrap;
