@@ -26,6 +26,9 @@ export async function mount(root, { params }) {
   let lastTeam = null; // { slots, labels, practice }
   let disposed = false;
   let roomTimer = null;
+  let joinPrompted = false; // visitors get the join dialog once, automatically
+  let lastRoomSig = null;   // re-render the side panel only when the room really changed
+  const openRows = new Set(); // team rows the player expanded (kept across refreshes)
 
   root.innerHTML = `
     <section class="play">
@@ -71,11 +74,11 @@ export async function mount(root, { params }) {
     stage.setPools(mode === 'solo' ? pools : new Set(POSITIONS));
     const chip = $('#roomchip', root);
     chip.hidden = !(mode === 'team' && room?.data);
-    if (room?.data) chip.innerHTML = `Room <code>${esc(room.code)}</code>`;
-    const isGuestInRoom = mode === 'team' && room && (!room.data?.you);
+    if (room?.data) chip.innerHTML = `Room <code>${esc(room.code)}</code> · ${esc(t('lb.players', { n: room.data.members.length }))}`;
+    const visitor = mode === 'team' && room && !room.data?.you; // not (yet) a member of this room
     const waiting = mode === 'team' && room?.data?.you && !room.data.you.isHost;
-    rollBtn.disabled = !animating && (waiting || isGuestInRoom);
-    rollBtn.textContent = animating ? t('skip') : waiting ? t('waitingHost') : t('roll');
+    rollBtn.disabled = !animating && (waiting || (visitor && !room.data));
+    rollBtn.textContent = animating ? t('skip') : waiting ? t('waitingHost') : visitor ? t('team.join') : t('roll');
   }
 
   /* ---------- side panel ---------- */
@@ -161,16 +164,18 @@ export async function mount(root, { params }) {
       const who = [s.memberName || t('team.player', { n: i + 1 }), t(`pos.${s.position}`)];
       const scored = s.scored ? t('team.tracked') : t(REASON[s.practiceReason] || 'team.notTracked');
       return `<div class="team-row ${gold ? 'gold' : ''}">
-        <button class="row-main" data-row="${i}" aria-expanded="false" aria-controls="tr-${i}">
+        <button class="row-main" data-row="${i}" aria-expanded="${openRows.has(i)}" aria-controls="tr-${i}">
           <span class="pos-ic"><img src="${ICON[s.position]}" alt=""></span>
           <span class="pt"><img src="${s.champion.img}" alt=""></span>
           <span class="who"><b>${esc(s.champion.name)}${gold ? ' <span class="pill gold mini">★ Gold</span>' : ''}</b><span>${esc(who.join(' · '))} · ${esc(scored)}</span></span>
           <span class="chev" aria-hidden="true">▾</span>
         </button>
-        <div class="details" id="tr-${i}" hidden>${gold ? buildHtml(s.build) : `<div class="section-label">${esc(t('build.recommended'))}</div>`}${buildLinks(s.champion.id, s.position)}</div>
+        <div class="details" id="tr-${i}" ${openRows.has(i) ? '' : 'hidden'}>${gold ? buildHtml(s.build) : `<div class="section-label">${esc(t('build.recommended'))}</div>`}${buildLinks(s.champion.id, s.position)}</div>
       </div>`;
     }).join('')}</div>`;
   }
+
+  const membersList = (d) => `<ul class="members">${d.members.map((m) => `<li><span class="seat">${m.seat + 1}</span><span class="nm">${esc(m.name)}</span>${m.isHost ? `<span class="pill">${esc(t('team.host'))}</span>` : ''}${m.linked ? '<span class="pill cyan">Riot</span>' : ''}<span class="on-dot ${m.online ? 'on' : ''}"></span></li>`).join('')}</ul>`;
 
   function roomCard() {
     if (!room) {
@@ -184,22 +189,18 @@ export async function mount(root, { params }) {
     const d = room.data;
     if (!d) return `<div class="card panel"><p class="sub">${esc(t('loading'))}</p></div>`;
     if (!d.you) {
-      const u = state.me?.user;
       return `<div class="card panel">
         <div class="eyebrow">Room ${esc(d.code)}</div>
         <h2 style="margin-top:8px">${esc(t('team.join'))}</h2>
-        <ul class="members">${d.members.map((m) => `<li><span class="seat">${m.seat + 1}</span><span class="nm">${esc(m.name)}</span>${m.isHost ? `<span class="pill">${esc(t('team.host'))}</span>` : ''}<span class="on-dot ${m.online ? 'on' : ''}"></span></li>`).join('')}</ul>
-        <form id="room-join" style="display:grid;gap:10px;margin-top:14px">
-          ${u ? '' : `<label class="field">${esc(t('team.name'))}<input class="input" name="displayName" maxlength="20" required autocomplete="nickname"></label>`}
-          <button class="btn btn-gold" type="submit">${esc(u ? t('team.joinAs', { riotId: `${u.gameName}#${u.tagLine}` }) : t('team.join'))}</button>
-        </form>
+        ${membersList(d)}
+        <div class="ch-actions" style="margin-top:14px"><button class="btn btn-gold" id="room-join-open">${esc(t('team.join'))}</button></div>
       </div>`;
     }
     const link = `${location.origin}/room/${d.code}`;
     return `<div class="card panel">
       <div class="eyebrow">Room ${esc(d.code)}</div>
       <h2 style="margin-top:8px">${esc(t('team.members'))}</h2>
-      <ul class="members">${d.members.map((m) => `<li><span class="seat">${m.seat + 1}</span><span class="nm">${esc(m.name)}</span>${m.isHost ? `<span class="pill">${esc(t('team.host'))}</span>` : ''}${m.linked ? '<span class="pill cyan">Riot</span>' : ''}<span class="on-dot ${m.online ? 'on' : ''}"></span></li>`).join('')}</ul>
+      ${membersList(d)}
       <div class="section-label">${esc(t('team.invite'))}</div>
       <div class="invite"><input class="input" id="invite" value="${esc(link)}" readonly><button class="btn btn-outline btn-sm" id="copy">${esc(t('team.copy'))}</button></div>
       <div class="ch-actions"><button class="link-btn" id="room-leave">${esc(t('team.leave'))}</button></div>
@@ -252,9 +253,10 @@ export async function mount(root, { params }) {
       const d = side.querySelector(`#tr-${b.dataset.row}`);
       d.hidden = !d.hidden;
       b.setAttribute('aria-expanded', String(!d.hidden));
+      if (d.hidden) openRows.delete(Number(b.dataset.row)); else openRows.add(Number(b.dataset.row));
     }));
     $('#room-create', side)?.addEventListener('click', createRoom);
-    $('#room-join', side)?.addEventListener('submit', joinRoom);
+    $('#room-join-open', side)?.addEventListener('click', openJoinDialog);
     $('#room-leave', side)?.addEventListener('click', leaveRoom);
     $('#copy', side)?.addEventListener('click', async () => {
       const input = $('#invite', side);
@@ -356,6 +358,7 @@ export async function mount(root, { params }) {
 
   async function roll() {
     if (animating) { if (skip) skip.skipped = true; return; }
+    if (mode === 'team' && room?.data && !room.data.you) { openJoinDialog(); return; }
     animating = true;
     skip = { skipped: false };
     sfx.unlockAudio();
@@ -372,19 +375,29 @@ export async function mount(root, { params }) {
   /* ---------- rooms ---------- */
   async function pollRoom(fromHostSpin = false) {
     if (!room || disposed) return;
+    const prev = room.data;
     try {
       room.data = await api(`rooms/${room.code}`, { roomToken: room.token });
     } catch (err) {
       if (err.status === 404) { toast({ title: t('team.notFound'), kind: 'error', icon: '!' }); store.set(`ls_room_${room.code}`, null); room = null; navigate('/play'); }
       return;
     }
+    if (disposed || !room) return;
     const d = room.data;
     teamSize = d.size; // the host decides the room size
+    // Tell members who joined or left.
+    if (prev?.you && d.you) {
+      const before = new Set(prev.members.map((m) => m.name));
+      const now = new Set(d.members.map((m) => m.name));
+      for (const n of now) if (!before.has(n)) toast({ title: t('team.joined', { name: n }), icon: '+' });
+      for (const n of before) if (!now.has(n)) toast({ title: t('team.left', { name: n }), icon: '−' });
+    }
     const spin = d.lastSpin;
     if (spin && spin.seq !== room.seenSeq) {
       const first = room.seenSeq === null;
       room.seenSeq = spin.seq;
       lastTeam = { slots: spin.slots, practice: null };
+      openRows.clear();
       if (first && !fromHostSpin) showTeamStatic(spin.slots);
       else if (!animating || fromHostSpin) {
         const wasAnimating = animating;
@@ -395,7 +408,9 @@ export async function mount(root, { params }) {
       if (state.me?.user) await refreshMe();
     }
     syncControls();
-    renderSide();
+    const sig = JSON.stringify([d.size, d.you, d.members.map((m) => [m.seat, m.name, m.isHost, m.linked, m.online]), spin?.seq ?? null]);
+    if (sig !== lastRoomSig) { lastRoomSig = sig; renderSide(); }
+    if (!d.you && !joinPrompted) { joinPrompted = true; openJoinDialog(); }
   }
 
   function startRoomPolling() {
@@ -403,6 +418,38 @@ export async function mount(root, { params }) {
     if (!room) return;
     pollRoom();
     roomTimer = setInterval(() => { if (document.visibilityState === 'visible' && !animating) pollRoom(); }, 2500);
+  }
+
+  // Visitors join through a dialog: it is not touched by the room refresh, so typing a name always works.
+  function openJoinDialog() {
+    const d = room?.data;
+    if (!d || d.you) return;
+    const u = state.me?.user;
+    const dlg = modal(`<h2>${esc(t('team.join'))}</h2>
+      <p style="color:var(--fg-2);margin:0 0 4px">Room <code>${esc(d.code)}</code> · ${esc(t('lb.players', { n: d.members.length }))}</p>
+      ${membersList(d)}
+      <form id="room-join" style="display:grid;gap:12px;margin-top:16px">
+        ${u ? '' : `<label class="field">${esc(t('team.name'))}<input class="input" name="displayName" maxlength="20" required autocomplete="nickname" enterkeyhint="go"></label>`}
+        <button class="btn btn-gold" type="submit">${esc(u ? t('team.joinAs', { riotId: `${u.gameName}#${u.tagLine}` }) : t('team.join'))}</button>
+      </form>`, { label: t('team.join') });
+    dlg.el.querySelector('#room-join').addEventListener('submit', joinRoom);
+  }
+
+  // Shown to the host right after creating a room.
+  function openInviteDialog(code) {
+    const link = `${location.origin}/room/${code}`;
+    const canShare = typeof navigator.share === 'function';
+    const dlg = modal(`<h2>${esc(t('team.created'))}</h2>
+      <p style="color:var(--fg-2);margin:0 0 14px">${esc(t('team.inviteHint'))}</p>
+      <div class="invite"><input class="input" id="dlg-invite" value="${esc(link)}" readonly><button class="btn btn-outline btn-sm" id="dlg-copy">${esc(t('team.copy'))}</button></div>
+      ${canShare ? `<button class="btn btn-gold" id="dlg-share" style="width:100%;margin-top:12px">${esc(t('team.share'))}</button>` : ''}`, { label: t('team.created') });
+    dlg.el.querySelector('#dlg-copy').addEventListener('click', async () => {
+      const input = dlg.el.querySelector('#dlg-invite');
+      try { await navigator.clipboard.writeText(link); toast({ title: t('toast.copied') }); } catch { input.select(); }
+    });
+    dlg.el.querySelector('#dlg-share')?.addEventListener('click', () => {
+      navigator.share({ title: 'LeagueSlots', text: t('team.shareText'), url: link }).catch(() => {});
+    });
   }
 
   async function createRoom() {
@@ -420,7 +467,9 @@ export async function mount(root, { params }) {
       store.set(`ls_room_${r.code}`, r.token);
       history.pushState({}, '', `/room/${r.code}`);
       room = { code: r.code, token: r.token, data: null, seenSeq: null };
+      lastRoomSig = null;
       startRoomPolling();
+      openInviteDialog(r.code);
     } catch (err) { errorToast(err); }
   }
 
@@ -431,6 +480,7 @@ export async function mount(root, { params }) {
       const r = await api(`rooms/${room.code}/join`, { method: 'POST', body: { displayName }, roomToken: room.token });
       room.token = r.token;
       store.set(`ls_room_${room.code}`, r.token);
+      closeModal();
       await pollRoom();
     } catch (err) { if (err.code === 'room_full') toast({ title: t('team.full'), kind: 'error', icon: '!' }); else errorToast(err); }
   }
