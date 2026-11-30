@@ -1,6 +1,6 @@
 // Shaded relief version of Summoner's Rift, computed in the browser from Riot's official layout
-// (Data Dragon map11.png: lanes, jungle walls, river, bases). Walls become raised forest, the river ice or water;
-// light comes from the top left, walls cast soft shadows. Two palettes: winter and classic.
+// (Data Dragon map11.png: lanes, jungle walls, river, bases). Walls become raised forest, the river water;
+// light comes from the top left, walls cast soft shadows.
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const smooth = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -58,24 +58,17 @@ function fbm(size, octaves, seed) {
 }
 
 const PALETTES = {
-  winter: {
-    ground: [0.9, 0.94, 0.96], groundVar: 0.03,
-    forest: [0.09, 0.21, 0.17], forestSnow: [0.95, 0.97, 0.98],
-    water: [0.56, 0.79, 0.88], waterLight: [0.82, 0.94, 0.98],
-    stone: [0.7, 0.77, 0.81], stoneDetail: 0.55,
-    ambient: 0.56, shadow: 0.32, snowOnTrees: 0.9,
-  },
   classic: {
     ground: [0.26, 0.34, 0.27], groundVar: 0.05,
-    forest: [0.04, 0.11, 0.08], forestSnow: [0.16, 0.32, 0.2],
+    forest: [0.04, 0.11, 0.08], forestLit: [0.16, 0.32, 0.2],
     water: [0.09, 0.34, 0.42], waterLight: [0.2, 0.52, 0.6],
     stone: [0.27, 0.33, 0.36], stoneDetail: 0.5,
-    ambient: 0.48, shadow: 0.42, snowOnTrees: 0.7,
+    ambient: 0.48, shadow: 0.42, canopyLight: 0.7,
   },
 };
 
-export function shadeRift(img, theme = 'winter', size = 1024) {
-  const P = PALETTES[theme] || PALETTES.winter;
+export function shadeRift(img, size = 1024) {
+  const P = PALETTES.classic;
   const S = size;
   const n = S * S;
   const canvas = document.createElement('canvas');
@@ -133,17 +126,17 @@ export function shadeRift(img, theme = 'winter', size = 1024) {
       // bases, keeping the structures drawn in the official layout
       const det = 1 + (lum[i] - 0.45) * P.stoneDetail * 2;
       cr += (P.stone[0] * det - cr) * st; cg += (P.stone[1] * det - cg) * st; cb += (P.stone[2] * det - cb) * st;
-      // river: ice or water with lighter streaks
+      // river: water with lighter streaks
       const streak = smooth(0.5, 0.8, crowns[i] * 0.7 + coarse[i] * 0.45);
       const wr = P.water[0] + (P.waterLight[0] - P.water[0]) * streak;
       const wg = P.water[1] + (P.waterLight[1] - P.water[1]) * streak;
       const wb = P.water[2] + (P.waterLight[2] - P.water[2]) * streak;
       cr += (wr - cr) * wa; cg += (wg - cg) * wa; cb += (wb - cb) * wa;
-      // forest on the walls, with snow (or lit leaves) on the sunny side of the treetops
-      const snow = smooth(0.42, 0.78, diffuse * 0.9 + (crowns[i] - 0.5) * 0.5 + (fine[i] - 0.5) * 0.25) * P.snowOnTrees;
-      const fr = P.forest[0] + (P.forestSnow[0] - P.forest[0]) * snow;
-      const fg = P.forest[1] + (P.forestSnow[1] - P.forest[1]) * snow;
-      const fb = P.forest[2] + (P.forestSnow[2] - P.forest[2]) * snow;
+      // forest on the walls, with lit leaves on the sunny side of the treetops
+      const lit = smooth(0.42, 0.78, diffuse * 0.9 + (crowns[i] - 0.5) * 0.5 + (fine[i] - 0.5) * 0.25) * P.canopyLight;
+      const fr = P.forest[0] + (P.forestLit[0] - P.forest[0]) * lit;
+      const fg = P.forest[1] + (P.forestLit[1] - P.forest[1]) * lit;
+      const fb = P.forest[2] + (P.forestLit[2] - P.forest[2]) * lit;
       cr += (fr - cr) * w; cg += (fg - cg) * w; cb += (fb - cb) * w;
 
       const light = (P.ambient + (1 - P.ambient) * diffuse * 1.15) * shadow * ao;
@@ -159,12 +152,12 @@ export function shadeRift(img, theme = 'winter', size = 1024) {
 }
 
 // Loads the official layout for this patch, shades it, and returns an object URL (JPEG).
-export async function shadedRiftUrl(version, theme, size) {
+export async function shadedRiftUrl(version, size) {
   const img = new Image();
   img.crossOrigin = 'anonymous';
   img.src = `https://ddragon.leagueoflegends.com/cdn/${version}/img/map/map11.png`;
   await img.decode();
-  const canvas = shadeRift(img, theme, size);
+  const canvas = shadeRift(img, size);
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
   return URL.createObjectURL(blob);
 }

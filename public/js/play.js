@@ -4,7 +4,6 @@ import { t } from './i18n.js';
 import { $, esc, store, sleep, preload, on, emit } from './util.js';
 import { POSITIONS, ICON } from './positions.js';
 import { createStage } from './stage.js';
-import { mapTheme } from './rift.js';
 import { runReel, runSlots, hideLayer } from './reel.js';
 import * as sfx from './sound.js';
 import {
@@ -61,7 +60,7 @@ export async function mount(root, { params }) {
       <aside class="play-side" id="side" aria-live="polite"></aside>
     </section>`;
 
-  const stage = createStage($('#board', root), { riftImage: state.config?.riftImage, onBadge: (pos) => pickRole(pos), theme: mapTheme(), ddVersion: state.static?.version });
+  const stage = createStage($('#board', root), { riftImage: state.config?.riftImage, onBadge: (pos) => pickRole(pos), ddVersion: state.static?.version });
   const rollBtn = $('#roll', root);
   const side = $('#side', root);
 

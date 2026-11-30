@@ -6,17 +6,17 @@ import { t } from './i18n.js';
 import * as sfx from './sound.js';
 import { esc, reduceMotion, sleep } from './util.js';
 
-// One shaded map per patch, theme and size per page load.
+// One shaded map per patch and size per page load.
 const shadeCache = new Map();
-function shadedMap(version, theme, size) {
-  const key = `${version}|${theme}|${size}`;
-  if (!shadeCache.has(key)) shadeCache.set(key, shadedRiftUrl(version, theme, size).catch((err) => { shadeCache.delete(key); throw err; }));
+function shadedMap(version, size) {
+  const key = `${version}|${size}`;
+  if (!shadeCache.has(key)) shadeCache.set(key, shadedRiftUrl(version, size).catch((err) => { shadeCache.delete(key); throw err; }));
   return shadeCache.get(key);
 }
 
-export function createStage(board, { riftImage = null, onBadge = null, theme = 'classic', ddVersion = null } = {}) {
+export function createStage(board, { riftImage = null, onBadge = null, ddVersion = null } = {}) {
   board.innerHTML = `
-    <div class="rift">${riftSvg(theme)}</div>
+    <div class="rift">${riftSvg()}</div>
     <svg class="lanes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
     <div class="badges">${POSITIONS.map((p) => `
       <span class="badge" data-pos="${p}" style="left:${ANCHOR[p][0]}%;top:${ANCHOR[p][1]}%" title="${esc(t(`pos.${p}`))}">
@@ -29,12 +29,11 @@ export function createStage(board, { riftImage = null, onBadge = null, theme = '
     <div class="slots-layer"></div>
     <canvas class="fx"></canvas>`;
   enhanceRift(board.querySelector('.rift'), riftImage);
-  board.classList.toggle('winter', theme === 'winter');
   // Shaded relief of the official layout; the drawn map stays as fallback until it is ready.
   if (!riftImage && ddVersion) {
     const riftEl = board.querySelector('.rift');
     const size = Math.min(1024, Math.max(512, Math.ceil((board.clientWidth || 600) * Math.min(2, window.devicePixelRatio || 1) / 128) * 128));
-    shadedMap(ddVersion, theme, size).then((url) => {
+    shadedMap(ddVersion, size).then((url) => {
       const img = new Image();
       img.className = 'rift-shaded';
       img.alt = '';
