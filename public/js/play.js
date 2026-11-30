@@ -67,6 +67,8 @@ export async function mount(root, { params }) {
 
   /* ---------- helpers ---------- */
   const poolFor = (position) => (state.static.pools[position] || []).map((id) => ({ id, img: champImg(id) }));
+  // Share of Gold Spins; the reels show gold champions passing by at this real rate.
+  const goldRate = state.config?.rules?.goldChance ?? 0.1;
   const label = (slot, i) => (slot.memberName ? slot.memberName.split('#')[0].slice(0, 12) : `P${i + 1}`);
 
   function syncControls() {
@@ -305,7 +307,7 @@ export async function mount(root, { params }) {
     stage.drawLane(s.position);
     if (!skip.skipped) await sleep(380);
     await preload(s.champion.img);
-    const winCell = await runReel(stage.reelLayer, { pool: poolFor(s.position), winner: { id: s.champion.id, img: s.champion.img }, skip, onTick: sfx.tick, gold });
+    const winCell = await runReel(stage.reelLayer, { pool: poolFor(s.position), winner: { id: s.champion.id, img: s.champion.img, gold }, skip, onTick: sfx.tick, gold, goldRate });
     if (gold) { stage.reelLayer.classList.add('gold'); sfx.gold(); } else sfx.reveal();
     if (!skip.skipped) await sleep(700);
     const ringEl = stage.ring(s.position, { kind: s.spinType, name: s.champion.name });
@@ -328,14 +330,15 @@ export async function mount(root, { params }) {
   async function animateTeam(slots) {
     stage.reset();
     for (let i = 0; i < slots.length; i++) {
-      await stage.runTrail(slots[i].position, { duration: skip?.skipped ? 0 : 1050, skip, allowed: slots.map((x) => x.position) });
+      await stage.runTrail(slots[i].position, { duration: skip?.skipped ? 0 : 1600, skip, allowed: slots.map((x) => x.position), profile: [0.15, 1.8] });
       sfx.land();
       stage.ring(slots[i].position, { label: label(slots[i], i), team: true });
       stage.addLane(slots[i].position, 'normal');
     }
     await Promise.all(slots.map((s) => preload(s.champion.img)));
     const cells = await runSlots(stage.slotsLayer, {
-      columns: slots.map((s) => ({ pool: poolFor(s.position), winner: { id: s.champion.id, img: s.champion.img } })),
+      columns: slots.map((s) => ({ pool: poolFor(s.position), winner: { id: s.champion.id, img: s.champion.img, gold: s.spinType === 'gold' } })),
+      goldRate,
       skip,
       onTick: sfx.tick,
       onStop: (i, cell, col) => { if (slots[i].spinType === 'gold') col.classList.add('gold'); },

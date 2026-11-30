@@ -4,10 +4,9 @@ import { riftSvg, enhanceRift } from './rift.js';
 import { t } from './i18n.js';
 import * as sfx from './sound.js';
 import { esc, reduceMotion, sleep } from './util.js';
+import { motion } from './reel.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
-const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
-
 // Catmull-Rom spline through points → cubic Bézier path.
 function splinePath(pts) {
   let d = `M${pts[0][0]} ${pts[0][1]}`;
@@ -118,7 +117,8 @@ export function createStage(board, { riftImage = null, onBadge = null, theme = '
   }
 
   // The travelling dot trail. Resolves when the head reaches the target.
-  function runTrail(target, { duration = 2400, skip, allowed } = {}) {
+  // Short run-up, then a long braking finish onto the drawn position.
+  function runTrail(target, { duration = 4300, skip, allowed, profile = [0.12, 2.4] } = {}) {
     clearTrail();
     guide.setAttribute('d', routeTo(target, lastPos, allowed));
     const total = guide.getTotalLength();
@@ -153,7 +153,7 @@ export function createStage(board, { riftImage = null, onBadge = null, theme = '
       let lastTick = 0;
       const frame = (now) => {
         const u = skip?.skipped ? 1 : Math.min(1, (now - start) / duration);
-        const head = easeInOut(u) * count;
+        const head = motion(u, profile[0], profile[1]) * count;
         for (let i = 0; i < dots.length; i++) {
           const behind = head - i;
           if (behind < 0 || behind > tail) { dots[i].setAttribute('opacity', '0'); continue; }

@@ -13,21 +13,23 @@ export function motion(u, accel = 0.07, power = 3.2) {
 }
 
 const pickFrom = (pool) => pool[Math.floor(Math.random() * pool.length)];
-const cellHtml = (c) => `<div class="reel-cell"><img src="${c.img}" alt="" decoding="async" draggable="false"></div>`;
+const cellHtml = (c) => `<div class="reel-cell${c.gold ? ' gold' : ''}"><img src="${c.img}" alt="" decoding="async" draggable="false">${c.gold ? '<span class="gstar" aria-hidden="true">★</span>' : ''}</div>`;
 
-function fillItems(pool, winner, count, k) {
+// Other cells turn gold at the real Gold Spin rate (purely visual, like rare items passing by in a case).
+// The winning cell shows the actual result.
+function fillItems(pool, winner, count, k, goldRate = 0.1) {
   const items = [];
   for (let i = 0; i < count; i++) {
     if (i === k) { items.push(winner); continue; }
     let c = pickFrom(pool);
     if (c.id === winner.id && pool.length > 2) c = pickFrom(pool);
-    items.push(c);
+    items.push({ ...c, gold: Math.random() < goldRate });
   }
   return items;
 }
 
 // gold: the frame starts charging with gold light during the final braking phase.
-export function runReel(layer, { pool, winner, duration = 7000, skip, onTick, gold = false }) {
+export function runReel(layer, { pool, winner, duration = 7000, skip, onTick, gold = false, goldRate = 0.1 }) {
   layer.classList.remove('gold', 'charging');
   layer.innerHTML = '<div class="reel-frame"><div class="reel-strip"></div></div><div class="marker"></div>';
   const frame = layer.querySelector('.reel-frame');
@@ -42,7 +44,7 @@ export function runReel(layer, { pool, winner, duration = 7000, skip, onTick, go
   strip.style.bottom = 'auto';
   const count = 56;
   const k = 48;
-  strip.innerHTML = fillItems(pool, winner, count, k).map(cellHtml).join('');
+  strip.innerHTML = fillItems(pool, winner, count, k, goldRate).map(cellHtml).join('');
   const W = frame.clientWidth;
   const pitch = cell + gap;
   const xStart = W / 2 - (2 * pitch + cell / 2);
@@ -69,7 +71,7 @@ export function runReel(layer, { pool, winner, duration = 7000, skip, onTick, go
 }
 
 // columns: [{ pool, winner }] → resolves with the winning cell elements. onStop(i, cell) fires per column.
-export function runSlots(layer, { columns, skip, onTick, onStop, base = 2600, stagger = 620 }) {
+export function runSlots(layer, { columns, skip, onTick, onStop, base = 2600, stagger = 620, goldRate = 0.1 }) {
   layer.innerHTML = columns.map(() => '<div class="slot-col"><div class="slot-strip"></div><div class="payline"></div></div>').join('');
   layer.classList.add('on');
   const H = layer.clientHeight;
@@ -85,7 +87,7 @@ export function runSlots(layer, { columns, skip, onTick, onStop, base = 2600, st
     const strip = col.querySelector('.slot-strip');
     const count = 26 + i * 5;
     const k = count - 3;
-    strip.innerHTML = fillItems(columns[i].pool, columns[i].winner, count, k).map(cellHtml).join('');
+    strip.innerHTML = fillItems(columns[i].pool, columns[i].winner, count, k, goldRate).map(cellHtml).join('');
     const yStart = H / 2 - (1 * pitch + cell / 2);
     const yEnd = H / 2 - (k * pitch + cell / 2);
     return { col, strip, k, yStart, yEnd, duration: base + i * stagger, done: false, last: null };
