@@ -1,7 +1,7 @@
 // Play: solo and team rolls on the map stage, active challenge, team rooms.
 import { api } from './api.js';
 import { t } from './i18n.js';
-import { $, esc, html, store, sleep, preload, on, emit } from './util.js';
+import { $, esc, store, sleep, preload, on, emit } from './util.js';
 import { POSITIONS, ICON } from './positions.js';
 import { createStage } from './stage.js';
 import { runReel, runSlots, hideLayer } from './reel.js';
@@ -43,11 +43,15 @@ export async function mount(root, { params }) {
           <span class="spacer"></span>
           <span class="room-chip" id="roomchip" hidden></span>
         </div>
+        <div class="roles" id="roles" role="group" aria-label="${esc(t('roles.label'))}">
+          <button class="role-chip all" data-role="ALL"><span class="rl">${esc(t('roles.all'))}</span></button>
+          ${POSITIONS.map((p) => `<button class="role-chip" data-role="${p}" title="${esc(t(`pos.${p}`))}" aria-label="${esc(t(`pos.${p}`))}"><img src="${ICON[p]}" alt=""><span class="rl">${esc(t(`pos.${p}`))}</span></button>`).join('')}
+        </div>
+        <p class="roles-hint" id="roles-hint" hidden></p>
         <div class="board" id="board"></div>
         <div class="bar">
           <button class="btn-roll" id="roll">${esc(t('roll'))}</button>
           <div class="bar-links">
-            <span class="anchor"><button class="link-btn" id="pools">${esc(t('pools'))}</button></span>
             <button class="link-btn" id="reset">${esc(t('reset'))}</button>
             <button class="link-btn" id="sound"></button>
           </div>
@@ -56,7 +60,7 @@ export async function mount(root, { params }) {
       <aside class="play-side" id="side" aria-live="polite"></aside>
     </section>`;
 
-  const stage = createStage($('#board', root), { riftImage: state.config?.riftImage });
+  const stage = createStage($('#board', root), { riftImage: state.config?.riftImage, onBadge: (pos) => pickRole(pos) });
   const rollBtn = $('#roll', root);
   const side = $('#side', root);
 
@@ -68,16 +72,28 @@ export async function mount(root, { params }) {
     root.querySelectorAll('#mode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
     $('#sizes', root).hidden = mode !== 'team';
     root.querySelectorAll('#sizes button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.size) === teamSize)));
-    $('#pools', root).parentElement.hidden = mode !== 'solo';
     $('#sound', root).textContent = `${t('sound')}: ${sfx.soundOn() ? t('on') : t('off')}`;
     $('#sound', root).setAttribute('aria-pressed', String(sfx.soundOn()));
-    stage.setPools(mode === 'solo' ? pools : new Set(POSITIONS));
+    // Role choice: solo, local team, or the host of a room (members only watch).
+    const canPick = !(mode === 'team' && room && !room.data?.you?.isHost);
+    const all = pools.size === POSITIONS.length;
+    const rolesEl = $('#roles', root);
+    rolesEl.hidden = !canPick;
+    rolesEl.classList.toggle('subset', !all);
+    rolesEl.querySelectorAll('[data-role]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.role === 'ALL' ? all : !all && pools.has(b.dataset.role)));
+    });
+    stage.setPools(canPick ? pools : new Set(POSITIONS));
+    const tooFew = canPick && mode === 'team' && pools.size < teamSize;
+    const hint = $('#roles-hint', root);
+    hint.hidden = !tooFew;
+    if (tooFew) hint.textContent = t('roles.needMore', { n: teamSize });
     const chip = $('#roomchip', root);
     chip.hidden = !(mode === 'team' && room?.data);
     if (room?.data) chip.innerHTML = `Room <code>${esc(room.code)}</code> · ${esc(t('lb.players', { n: room.data.members.length }))}`;
     const visitor = mode === 'team' && room && !room.data?.you; // not (yet) a member of this room
     const waiting = mode === 'team' && room?.data?.you && !room.data.you.isHost;
-    rollBtn.disabled = !animating && (waiting || (visitor && !room.data));
+    rollBtn.disabled = !animating && (waiting || (visitor && !room.data) || (tooFew && !visitor));
     rollBtn.textContent = animating ? t('skip') : waiting ? t('waitingHost') : visitor ? t('team.join') : t('roll');
   }
 
@@ -282,7 +298,7 @@ export async function mount(root, { params }) {
     const s = res.spin;
     const gold = s.spinType === 'gold';
     stage.reset();
-    await stage.runTrail(s.position, { skip });
+    if (pools.size > 1) await stage.runTrail(s.position, { skip, allowed: [...pools] });
     sfx.land();
     stage.ring(s.position);
     stage.drawLane(s.position);
@@ -311,7 +327,7 @@ export async function mount(root, { params }) {
   async function animateTeam(slots) {
     stage.reset();
     for (let i = 0; i < slots.length; i++) {
-      await stage.runTrail(slots[i].position, { duration: skip?.skipped ? 0 : 1050, skip });
+      await stage.runTrail(slots[i].position, { duration: skip?.skipped ? 0 : 1050, skip, allowed: slots.map((x) => x.position) });
       sfx.land();
       stage.ring(slots[i].position, { label: label(slots[i], i), team: true });
       stage.addLane(slots[i].position, 'normal');
@@ -343,12 +359,12 @@ export async function mount(root, { params }) {
 
   async function rollTeam() {
     if (room?.data?.you?.isHost) {
-      try { await api(`rooms/${room.code}/spin`, { method: 'POST', roomToken: room.token }); } catch (err) { errorToast(err); return; }
+      try { await api(`rooms/${room.code}/spin`, { method: 'POST', body: { positions: [...pools] }, roomToken: room.token }); } catch (err) { errorToast(err); return; }
       await pollRoom(true);
       return;
     }
     let res;
-    try { res = await api('spin', { method: 'POST', body: { mode: 'team', size: teamSize } }); } catch (err) { errorToast(err); return; }
+    try { res = await api('spin', { method: 'POST', body: { mode: 'team', size: teamSize, positions: [...pools] } }); } catch (err) { errorToast(err); return; }
     await animateTeam(res.slots);
     lastTeam = { slots: res.slots, practice: 'local_team' };
     const golds = res.slots.filter((s) => s.spinType === 'gold').length;
@@ -523,28 +539,21 @@ export async function mount(root, { params }) {
     showChallengeOnBoard();
     renderSide();
   });
-  $('#pools', root).addEventListener('click', (e) => {
-    const anchor = e.currentTarget.parentElement;
-    const open = anchor.querySelector('.pools-pop');
-    if (open) { open.remove(); return; } // second click closes
-    const pop = html(`<div class="card pools-pop" role="dialog"><h3>${esc(t('pools.title'))}</h3><div class="pool-grid">
-      ${POSITIONS.map((p) => `<button data-p="${p}" aria-pressed="${pools.has(p)}"><img src="${ICON[p]}" alt="">${esc(t(`pos.${p}`))}</button>`).join('')}</div></div>`);
-    anchor.appendChild(pop);
-    pop.addEventListener('click', (ev) => {
-      const b = ev.target.closest('[data-p]');
-      if (!b) return;
-      const p = b.dataset.p;
-      if (pools.has(p) && pools.size > 1) pools.delete(p); else pools.add(p);
-      b.setAttribute('aria-pressed', String(pools.has(p)));
-      store.set('ls_pools', [...pools]);
-      stage.setPools(pools);
-    });
-    const close = (ev) => {
-      if (pop.isConnected && anchor.contains(ev.target)) return;
-      pop.remove();
-      document.removeEventListener('click', close, true);
-    };
-    setTimeout(() => document.addEventListener('click', close, true));
+  // "All roles" → tapping one role picks just that role; further taps add or remove roles.
+  function pickRole(role) {
+    if (animating) return;
+    if (mode === 'team' && room && !room.data?.you?.isHost) return;
+    const all = pools.size === POSITIONS.length;
+    if (role === 'ALL') POSITIONS.forEach((p) => pools.add(p));
+    else if (all) { pools.clear(); pools.add(role); }
+    else if (pools.has(role)) { pools.delete(role); if (!pools.size) POSITIONS.forEach((p) => pools.add(p)); }
+    else pools.add(role);
+    store.set('ls_pools', [...pools]);
+    syncControls();
+  }
+  $('#roles', root).addEventListener('click', (e) => {
+    const b = e.target.closest('[data-role]');
+    if (b) pickRole(b.dataset.role);
   });
 
   const offMe = on('me', () => { if (!animating) { if (mode === 'solo' && !lastSolo) showChallengeOnBoard(); renderSide(); } });

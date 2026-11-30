@@ -38,6 +38,16 @@ describe('spins', () => {
       }
     }
     assert.throws(() => rollTeam({ pools, size: 6, rng: secureRandom }));
+  });
+
+  test('team rolls can be limited to chosen roles', () => {
+    for (let i = 0; i < 200; i++) {
+      const duo = rollTeam({ pools, size: 2, rng: secureRandom, positions: ['BOTTOM', 'UTILITY'] });
+      assert.deepEqual(duo.map((s) => s.position).sort(), ['BOTTOM', 'UTILITY']);
+      const trio = rollTeam({ pools, size: 2, rng: secureRandom, positions: ['TOP', 'JUNGLE', 'MIDDLE'] });
+      assert.ok(trio.every((s) => ['TOP', 'JUNGLE', 'MIDDLE'].includes(s.position)));
+    }
+    assert.throws(() => rollTeam({ pools, size: 3, rng: secureRandom, positions: ['TOP', 'MIDDLE'] }), /at least 3 roles/);
     assert.throws(() => rollTeam({ pools, size: 1, rng: secureRandom }));
   });
 

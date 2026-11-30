@@ -24,12 +24,13 @@ function splinePath(pts) {
 }
 
 // Snake-like route: visit a few positions, sway between them, end on the target.
-function routeTo(target, from) {
-  const others = POSITIONS.filter((p) => p !== target);
-  const shuffled = others.sort(() => Math.random() - 0.5);
+// allowed: the roles in play; the trail only hops over those.
+function routeTo(target, from, allowed) {
+  const pool = allowed && allowed.length > 1 ? allowed : POSITIONS;
+  const shuffled = pool.filter((p) => p !== target).sort(() => Math.random() - 0.5);
   const start = from && from !== target ? from : shuffled[0];
   const hops = shuffled.filter((p) => p !== start).slice(0, 2);
-  const stops = [start, ...hops, target].map((p) => ANCHOR[p]);
+  const stops = [start ? ANCHOR[start] : [50, 50], ...hops.map((p) => ANCHOR[p]), ANCHOR[target]];
   const pts = [];
   for (let i = 0; i < stops.length - 1; i++) {
     const a = stops[i];
@@ -45,7 +46,7 @@ function routeTo(target, from) {
   return splinePath(pts);
 }
 
-export function createStage(board, { riftImage = null } = {}) {
+export function createStage(board, { riftImage = null, onBadge = null } = {}) {
   board.innerHTML = `
     <div class="rift">${riftSvg()}</div>
     <svg class="lanes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
@@ -60,6 +61,13 @@ export function createStage(board, { riftImage = null } = {}) {
     <div class="slots-layer"></div>
     <canvas class="fx"></canvas>`;
   enhanceRift(board.querySelector('.rift'), riftImage);
+  if (onBadge) {
+    board.classList.add('pickable');
+    board.querySelector('.badges').addEventListener('click', (e) => {
+      const b = e.target.closest('.badge');
+      if (b) onBadge(b.dataset.pos);
+    });
+  }
 
   const lanes = board.querySelector('.lanes');
   const trail = board.querySelector('.trail');
@@ -109,9 +117,9 @@ export function createStage(board, { riftImage = null } = {}) {
   }
 
   // The travelling dot trail. Resolves when the head reaches the target.
-  function runTrail(target, { duration = 2400, skip } = {}) {
+  function runTrail(target, { duration = 2400, skip, allowed } = {}) {
     clearTrail();
-    guide.setAttribute('d', routeTo(target, lastPos));
+    guide.setAttribute('d', routeTo(target, lastPos, allowed));
     const total = guide.getTotalLength();
     const step = 1.7;
     const count = Math.max(2, Math.floor(total / step));

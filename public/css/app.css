@@ -199,8 +199,24 @@ label.field { display: grid; gap: 6px; font: 700 13px/1 var(--body); letter-spac
 .room-chip { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font: 700 14px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; }
 .room-chip code { font: 700 15px/1 ui-monospace, monospace; color: var(--gold-2); letter-spacing: .14em; }
 
-.play { --board: min(760px, max(340px, calc(100vh - 250px))); }
-@supports (height: 100svh) { .play { --board: min(760px, max(340px, calc(100svh - 250px))); } }
+.play { --board: min(760px, max(340px, calc(100vh - 300px))); }
+@supports (height: 100svh) { .play { --board: min(760px, max(340px, calc(100svh - 300px))); } }
+.roles { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; max-width: var(--board); margin: 0 auto 12px; padding: 2px; }
+.roles::-webkit-scrollbar { display: none; }
+.role-chip {
+  flex: none; display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 13px; border-radius: 999px;
+  border: 1px solid var(--line); background: rgba(10, 26, 31, .85); color: var(--muted);
+  font: 700 14px/1 var(--body); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; transition: background .15s, color .15s, border-color .15s;
+}
+.role-chip img { width: 18px; height: 18px; object-fit: contain; }
+.role-chip:hover { color: var(--fg); }
+.role-chip[aria-pressed="true"] { color: var(--gold-2); border-color: rgba(240, 199, 102, .55); background: rgba(240, 199, 102, .12); }
+.roles.subset .role-chip:not([aria-pressed="true"]):not(.all) img { opacity: .4; filter: grayscale(1); }
+.roles.subset .role-chip:not([aria-pressed="true"]):not(.all) { color: var(--dim); }
+.roles-hint { max-width: var(--board); margin: -4px auto 12px; color: var(--gold-2); font-size: 15px; }
+.board.pickable .badge { cursor: pointer; }
+.badge.hidden-by-ring { pointer-events: none; }
+
 .board {
   position: relative; width: min(100%, var(--board)); aspect-ratio: 1; margin: 0 auto;
   border-radius: 18px; overflow: hidden; border: 1px solid rgba(200, 155, 60, .35);
@@ -633,6 +649,9 @@ table.lb { width: 100%; border-collapse: separate; border-spacing: 0 8px; font-v
   .pools-pop { position: fixed; left: 50%; right: auto; transform: translateX(-50%); bottom: calc(80px + env(safe-area-inset-bottom, 0px)); width: min(420px, calc(100vw - 32px)); }
 }
 @media (max-width: 520px) {
+  .role-chip { padding: 0 11px; gap: 0; }
+  .role-chip:not(.all) .rl { display: none; }
+  .role-chip.all { gap: 6px; }
   .nav { gap: 10px; }
   .nav-right { gap: 8px; }
   .brand { gap: 8px; }

@@ -178,6 +178,15 @@ test('Gold Spin: fun build checked from the timeline, +200, gold collection', as
   assert.equal(lb.body.entries[0].goldWins, 1);
 });
 
+test('team rolls respect the chosen roles', async () => {
+  const duo = await call('POST', 'spin', { body: { mode: 'team', size: 2, positions: ['BOTTOM', 'UTILITY'] } });
+  assert.equal(duo.status, 200);
+  assert.deepEqual(duo.body.slots.map((s) => s.position).sort(), ['BOTTOM', 'UTILITY']);
+  const tooFew = await call('POST', 'spin', { body: { mode: 'team', size: 3, positions: ['TOP'] } });
+  assert.equal(tooFew.status, 400);
+  assert.equal(tooFew.body.error, 'not_enough_positions');
+});
+
 test('team rooms: host-only spin, unique seats, linked members get their own challenge', async () => {
   const host = await call('POST', 'rooms', { body: { displayName: 'Host', size: 3 } });
   assert.equal(host.status, 200);
