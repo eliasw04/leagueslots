@@ -180,7 +180,9 @@ Items, Runen oder Zauber, die es nicht mehr gibt. Dann `data/pools.json` bzw. `d
 Neue Champions erscheinen automatisch in der Sammlung und sind sofort rollbar: Bis du sie in `pools.json` einträgst,
 schätzt LeagueSlots die Position anhand der Klasse (Schütze → ADC, Unterstützer → Support, Magier/Assassine → Mid,
 Kämpfer/Tank → Top).
-Bitte prüfen: Die Positionen von **Locke** und **Zaahen** sind meine Einschätzung.
+Die Pools stammen aus den Lane-Statistiken von Lolalytics (Patch 16.23, Emerald+): Ein Champion ist auf einer Rolle
+rollbar, wenn mindestens 5 % seiner Spiele dort stattfinden, er dort mindestens 1.000 Spiele und mindestens 46 %
+Winrate hat. Nach größeren Meta-Änderungen die Pools mit denselben Kriterien neu berechnen.
 
 ---
 
