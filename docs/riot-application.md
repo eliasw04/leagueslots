@@ -10,13 +10,27 @@ Text used for "Register Product" on https://developer.riotgames.com. Update the 
 **RSO redirect URI:** https://leagueslots.vercel.app/api/auth/callback (scopes: openid cpid)
 **Logo:** https://leagueslots.vercel.app/assets/icon-512.png
 
+## Description for the form (1,268 characters; the field stops at about 1,500)
+
+```
+LeagueSlots is a free randomizer and challenge tracker for League of Legends. Players roll a random position and champion (solo or for a premade of 2-5), play the game, and LeagueSlots checks the result to award points, unlock champions in a collection and rank players on an opt-in leaderboard. About 10% of rolls are "Gold Spins" with an off-meta fun build.
+
+Riot data: RSO (openid, cpid) links the player's own account; we never see passwords and discard the token after reading the Riot ID. Account-V1, Summoner-V4 (profile icon), Match-V5 (match ids since the roll, match details, timeline only for Gold Spins) and Data Dragon. Only Summoner's Rift games started after the roll count, remakes are ignored, each match counts once.
+
+Low volume: checks on site visit, a throttled "check now" button and a background job. Evaluated matches are cached; 429/Retry-After is respected.
+
+Privacy: we store PUUID, Riot ID, region, icon, challenges and points. Leaderboard only after opt-in; players can export or delete their data anytime.
+
+No gambling: free, no stakes, purchases, prizes or betting. The slot machine is only a visual metaphor; points have no monetary value. No in-game advantage; only the player's own matches are evaluated. Riot disclaimer on every page.
+```
+
 ## Short description
 
 LeagueSlots is a free randomizer and challenge tracker for League of Legends. Players roll a random position and
 champion, play the game, and LeagueSlots verifies the result from Match-V5 data to award points, unlock champions in a
 personal collection and rank players on an opt-in leaderboard.
 
-## Detailed description
+## Longer version (for follow-up questions from Riot)
 
 **What it does**
 Players roll a random position (Top, Jungle, Mid, ADC, Support) and a champion that fits it, either solo or for a
