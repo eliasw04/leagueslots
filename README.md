@@ -94,8 +94,12 @@ Match, Timeline), Data Dragon (Champions, Items, Runen, Beschwörerzauber, Bilde
 ## 2. Datenbank
 
 Eine kostenlose PostgreSQL-Datenbank reicht, z. B. **Neon** (<https://neon.tech>), **Supabase** oder Vercel Postgres
-(Marketplace). Den Connection-String als `DATABASE_URL` setzen (mit `?sslmode=require`). Das Schema wird beim ersten
-Aufruf automatisch angelegt; alternativ `npm run migrate`.
+(Marketplace). Den Connection-String als `DATABASE_URL` setzen (mit `?sslmode=require`). Bei Neon kannst du die
+angezeigte `.env` (mit `DATABASE_URL` und `DATABASE_URL_POOLED`) direkt in Vercel einfügen; die Pooled-Verbindung wird
+dann automatisch bevorzugt. Das Schema wird beim ersten Aufruf automatisch angelegt; alternativ `npm run migrate`.
+
+Die Serverfunktion läuft in Frankfurt (`"regions": ["fra1"]` in `vercel.json`), passend zur Neon-Region
+`eu-central-1`. Liegt die Datenbank woanders, die Region in `vercel.json` anpassen.
 
 ## 3. Veröffentlichen auf Vercel
 

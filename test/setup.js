@@ -9,6 +9,7 @@ process.env.RIOT_API_KEY = 'RGAPI-test-only';
 process.env.PUBLIC_BASE_URL = 'http://localhost:3000';
 process.env.GOLD_CHANCE = '0.1';
 delete process.env.DATABASE_URL;
+delete process.env.DATABASE_URL_POOLED;
 delete process.env.POSTGRES_URL;
 delete process.env.CRON_SECRET;
 delete process.env.RSO_CLIENT_ID;
