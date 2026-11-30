@@ -1,0 +1,193 @@
+# LeagueSlots
+
+Position und Champion rollen, das Spiel gewinnen, Punkte sammeln. LeagueSlots prüft jede Challenge automatisch anhand der
+offiziellen Riot-Match-Daten, färbt Champions in der Sammlung ein (Gold für geschaffte Fun Builds) und führt eine
+Rangliste. Der Spielautomat ist nur eine Metapher für den Zufallsgenerator: Es gibt keine Einsätze, kein Echtgeld und
+keine käuflichen Spins.
+
+- **Spielen**: Solo oder Team (Duo, Trio, Squad, Full Team), Raum per Einladungslink, Gold-Spin-Zähler oben rechts
+- **Sammlung**: alle Champions (neue kommen automatisch über Data Dragon dazu), grau → farbig → Gold
+- **Rangliste**: nur verbundene Spieler, die zugestimmt haben; Punkte ausschließlich aus verifizierten Matches
+- 7 Sprachen (DE, EN, ES, FR, ZH, JA, KO), Champion-, Item-, Runen- und Zaubernamen kommen lokalisiert von Riot
+
+---
+
+## Was schon fertig ist und was du noch tun musst
+
+| Bereich | Stand |
+|---|---|
+| Rollen, Animationen, Sounds, Solo/Team, Räume | fertig, ohne Account nutzbar |
+| Challenges, Match-Prüfung, Fun-Build-Prüfung, Punkte, Anti-Cheat | fertig und getestet (35 automatische Tests) |
+| Sammlung, Rangliste, Profile, Datenschutz-Einstellungen, Datenexport, Account löschen | fertig |
+| **Riot-Anmeldung (RSO)** | Code fertig. **Braucht Riots Produktionsfreigabe + RSO-Zugang** (siehe unten). Bis dahin zeigt die Seite ehrlich „noch nicht freigeschaltet“. |
+| **Automatisches Match-Tracking** | Code fertig. **Braucht einen Riot-API-Key.** |
+| **Datenbank** | Code fertig. **Braucht eine PostgreSQL-Datenbank** (z. B. Neon, kostenlos). |
+| **Domain leagueslots.gg** | Bei der letzten Prüfung gab es keinen DNS-Eintrag, sie war also wahrscheinlich noch frei. **Beim Registrar prüfen und kaufen.** |
+| Betreiberangaben für die Datenschutzseite | `OPERATOR_CONTACT` setzen (Name, Anschrift, E-Mail) |
+
+---
+
+## Lokal starten
+
+Voraussetzung: Node.js 22 oder neuer.
+
+```bash
+npm install
+cp .env.example .env.local     # Werte optional, lokal läuft alles ohne
+npm run dev                    # http://localhost:3000
+npm test                       # 35 Tests, laufen offline
+```
+
+Ohne `DATABASE_URL` nutzt die Entwicklungsumgebung eine eingebettete Datenbank in `.data/pglite`.
+
+**Entwicklungs-Login:** Solange kein RSO konfiguriert ist, bietet die lokale Seite (oben links mit **DEV** markiert)
+eine Test-Anmeldung per Riot-ID an. Solche Accounts sind als **Testdaten** markiert und erscheinen im Live-Betrieb nie.
+Unter der aktiven Challenge kannst du dann ein Match simulieren (Sieg mit Fun Build, Sieg mit Standard-Build,
+Niederlage). Der Simulator läuft durch genau dieselbe Prüfung wie echte Matches und ist im Live-Betrieb abgeschaltet.
+
+Mit einem Riot-Development-Key (`RIOT_API_KEY`) verknüpft der Entwicklungs-Login deine echte PUUID. Dann kannst du
+lokal ein echtes Spiel spielen und das automatische Tracking ausprobieren.
+
+`npm run seed:dev` legt vier klar benannte Testspieler an, damit Rangliste und Sammlung lokal gefüllt aussehen. Das
+Skript verweigert den Start im Live-Betrieb und gegen entfernte Datenbanken.
+
+---
+
+## Projektstruktur
+
+```
+api/router.js        Einzige Serverless-Funktion, alle /api/*-Routen (Vercel-Hobby-Limit)
+lib/                 Server: Konfiguration, DB, Riot-API, RSO, Spins, Challenges, Prüfung, Rangliste, Räume
+  verify.js          Match- und Fun-Build-Prüfung (reine Funktionen, vollständig getestet)
+  challenges.js      Challenge-Lebenszyklus, Abgleich mit Riot, Punktebuchung
+  schema.sql         Datenbankschema (wird beim Start automatisch angewendet)
+data/pools.json      Welche Champions auf welcher Position gerollt werden
+data/funbuilds.json  Fun Builds: kuratierte Builds + Themen für alle anderen Champions
+public/              Frontend (ohne Build-Schritt): index.html, css/, js/, assets/ (Logo, Icons, Schriften)
+scripts/             dev-server, migrate, validate-data, seed-dev
+test/                Tests + verkleinerte Riot-Daten (Patch 16.23.1) für Offline-Tests
+```
+
+---
+
+## 1. Riot Developer Portal
+
+1. Auf <https://developer.riotgames.com> mit deinem Riot-Account anmelden. Du bekommst sofort einen
+   **Development Key** (läuft alle 24 Stunden ab, niedrige Limits). Damit kannst du lokal testen.
+2. **Register Product → Production API Key** beantragen. Angaben:
+   - Name: LeagueSlots, URL: `https://leagueslots.gg`
+   - Beschreibung: Zufallsgenerator für Position und Champion, Challenges werden über Match-V5 und Timeline-V5
+     geprüft, Punkte und Sammlung, Rangliste nur mit Zustimmung.
+   - Schreib ausdrücklich dazu: **keine Einsätze, keine Echtgeldgewinne, keine käuflichen Spins, keine Wetten auf
+     Spielausgänge.** Der Spielautomat ist nur Optik. Riot prüft Produkte mit Glücksspiel-Anmutung genau.
+   - Der Name enthält „League“. Riot untersagt, die eigenen Marken irreführend im Produktnamen zu verwenden. Falls
+     Riot das anmerkt, musst du den Namen eventuell anpassen.
+   - Datenschutz-URL: `https://leagueslots.gg/privacy`
+3. **Riot Sign On (RSO)** separat anfragen (nur für Produktions-Apps). Redirect-URI:
+   `https://leagueslots.gg/api/auth/callback`, Scopes: `openid cpid`.
+   Danach `RSO_CLIENT_ID` und `RSO_CLIENT_SECRET` setzen. LeagueSlots sieht nie ein Riot-Passwort. Riots Tokens
+   werden nur einmal zum Auslesen der Riot-ID benutzt und danach verworfen.
+
+Genutzte APIs: Account-V1 (inkl. `accounts/me` und `region/by-game`), Summoner-V4 (Profilsymbol), Match-V5 (IDs,
+Match, Timeline), Data Dragon (Champions, Items, Runen, Beschwörerzauber, Bilder).
+
+## 2. Datenbank
+
+Eine kostenlose PostgreSQL-Datenbank reicht, z. B. **Neon** (<https://neon.tech>), **Supabase** oder Vercel Postgres
+(Marketplace). Den Connection-String als `DATABASE_URL` setzen (mit `?sslmode=require`). Das Schema wird beim ersten
+Aufruf automatisch angelegt; alternativ `npm run migrate`.
+
+## 3. Veröffentlichen auf Vercel
+
+1. Projekt in ein GitHub-Repository legen und auf <https://vercel.com> importieren (Framework Preset: **Other**,
+   keine Build-Einstellungen nötig; `vercel.json` regelt alles).
+2. Unter **Settings → Environment Variables** setzen:
+
+| Variable | Wert |
+|---|---|
+| `APP_ENV` | `production` |
+| `PUBLIC_BASE_URL` | `https://leagueslots.gg` |
+| `SESSION_SECRET` | Zufallswert, mind. 32 Zeichen (`openssl rand -base64 48`) |
+| `DATABASE_URL` | Connection-String der Datenbank |
+| `RIOT_API_KEY` | Production Key |
+| `RSO_CLIENT_ID`, `RSO_CLIENT_SECRET` | nach RSO-Freigabe |
+| `CRON_SECRET` | Zufallswert (schützt den Hintergrund-Abgleich) |
+| `OPERATOR_CONTACT` | Name, Anschrift, E-Mail (Zeilenumbruch als `\n`) |
+| `RIFT_IMAGE_URL` | optional, nur mit Nutzungsrecht (siehe Rechtliches) |
+
+3. **Domain**: leagueslots.gg bei einem Registrar kaufen, der .gg anbietet. Dann in Vercel unter **Settings → Domains**
+   hinzufügen und die angezeigten DNS-Einträge beim Registrar eintragen.
+
+### Automatischer Match-Abgleich
+
+- Beim Öffnen der Seite, minütlich während eine Challenge offen ist, und per **„Jetzt prüfen“** wird sofort abgeglichen.
+- Zusätzlich gibt es einen Hintergrund-Abgleich für alle offenen Challenges: `GET /api/cron/sync`.
+  Auf dem kostenlosen Vercel-Hobby-Plan laufen Cronjobs nur **einmal täglich** (ist in `vercel.json` eingetragen).
+  Für häufigeren Abgleich (z. B. alle 10 Minuten) entweder Vercel Pro (Schedule in `vercel.json` auf `*/10 * * * *`
+  ändern) oder einen externen Dienst wie cron-job.org die URL mit dem Header
+  `Authorization: Bearer <CRON_SECRET>` aufrufen lassen.
+- Riot veröffentlicht Match-Daten manchmal verzögert. Die Challenge steht dann auf „Match wird geprüft“ und wird
+  automatisch erneut versucht. Rate-Limits (429) werden mit `Retry-After` abgefangen.
+
+---
+
+## Regeln (serverseitig erzwungen)
+
+**Punkte:** Normal Spin gewonnen +50, Gold Spin mit erfülltem Fun Build +200 (insgesamt, nicht zusätzlich +50).
+Niederlage oder nicht erfüllte Challenge: 0. Jede Vergabe ist als Buchung in `point_events` protokolliert.
+
+**Anti-Manipulation**
+- Gerollt wird nur auf dem Server (kryptografischer Zufall). Der Browser animiert nur das Ergebnis.
+- Pro Spieler genau eine wertbare Challenge gleichzeitig (eindeutiger Datenbank-Index). Weitere Spins sind Übungs-Spins.
+- Aufgeben pausiert wertbare Spins 10 Minuten. So kann man nicht so lange neu rollen, bis ein Lieblingschampion kommt.
+- Nur Spiele, die **nach** dem Spin begonnen haben, zählen; Challenges laufen nach 24 Stunden ab.
+- Jedes Match zählt pro Spieler höchstens einmal (eindeutige Indizes auf Challenge und Punktebuchung).
+- Gewertet werden nur Summoner's-Rift-Warteschlangen (Normal Draft/Blind, Ranked Solo/Duo und Flex, Swiftplay,
+  Quickplay; anpassbar über `ALLOWED_QUEUES`). Remakes (unter 5 Minuten oder frühe Aufgabe) werden ignoriert, die
+  Challenge bleibt dann offen.
+- Im Team bekommt jedes verbundene Mitglied seine eigene Challenge und wird einzeln geprüft.
+
+**Fun-Build-Prüfung (Gold Spin).** Vorgaben werden beim Spin eingefroren und gelten auch nach einem Patch weiter.
+Geprüft wird:
+1. Champion, Position, Sieg
+2. Beschwörerzauber (im Jungle automatisch Smite), Schlüsselstein, sekundärer Runenpfad
+3. **Kernitems.** Wie viele nötig sind, richtet sich nach dem verdienten Gold:
+   `max(1, min(3, (Gold − 1500) / Ø-Kernitempreis))`. Ein kurzes Spiel braucht also weniger Items; ein 20-Minuten-Sieg
+   mit 2 Kernitems reicht. Ein zu mindestens 50 % gebautes Kernitem zählt halb, optionale und situative Items aus dem
+   Build ebenfalls halb, und ein halb fertiges Item darf das letzte fehlende ersetzen. Verkaufte Items zählen, rückgängig
+   gemachte Käufe nicht (Timeline).
+4. **Build-Identität:** mindestens 60 % der fertigen legendären Items stammen aus dem Fun Build.
+5. **Reihenfolge:** das erste legendäre Item gehört zum Build.
+
+Ein Standard-Build erfüllt Punkt 3 bis 5 nicht und bekommt deshalb kein Gold. Generierte Builds schließen das
+klassentypische Build aus (z. B. kein Crit für Schützen, kein Lethality für AD-Assassinen). Nach dem Spiel sieht der
+Spieler jede Bedingung mit ✓/✗ und Begründung.
+
+---
+
+## Pflege bei jedem League-Patch
+
+```bash
+npm run validate-data
+```
+
+Das Skript prüft die Pools und Fun Builds gegen den aktuellen Patch und meldet neue Champions ohne Position sowie
+Items, Runen oder Zauber, die es nicht mehr gibt. Dann `data/pools.json` bzw. `data/funbuilds.json` anpassen.
+Neue Champions erscheinen automatisch in der Sammlung und sind sofort rollbar: Bis du sie in `pools.json` einträgst,
+schätzt LeagueSlots die Position anhand der Klasse (Schütze → ADC, Unterstützer → Support, Magier/Assassine → Mid,
+Kämpfer/Tank → Top).
+Bitte prüfen: Die Positionen von **Locke** und **Zaahen** sind meine Einschätzung.
+
+---
+
+## Rechtliches
+
+- Der Riot-Hinweis („LeagueSlots isn’t endorsed by Riot Games …“) steht im Footer jeder Seite. Er ist für Produkte
+  mit Riot-API Pflicht. Grundlage ist Riots „Legal Jibber Jabber“-Richtlinie.
+- Logo und goldenes L sind eigene Entwürfe; das offizielle League-Logo wird nicht verwendet.
+- Champion-, Item- und Runenbilder werden zur Laufzeit von Riots Data Dragon geladen.
+- Die Karte ist eine eigene, stilisierte Darstellung. Offizielles Summoner's-Rift-Artwork nur mit Nutzungsrecht als
+  Bild in `public/assets/` ablegen und `RIFT_IMAGE_URL` setzen.
+- Die Schriften (Cinzel, Barlow Condensed) liegen selbst gehostet bei (OFL-Lizenz, keine Google-Anfragen, DSGVO).
+- Datenschutzseite: `/privacy` (DE/EN). Für eine öffentlich erreichbare Seite in Deutschland brauchst du außerdem
+  ein **Impressum** mit deinen Betreiberangaben.

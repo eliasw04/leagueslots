@@ -1,0 +1,222 @@
+{
+  "_about": "Gold Spin fun builds. Names are English Data Dragon names (patch-independent matching ignores case and punctuation). 'core' items define the build and are verified; 'optional' and 'situational' count toward the build identity. Jungle always requires Smite automatically. Run 'npm run validate-data' after every patch.",
+  "curated": {
+    "Teemo": {
+      "name": "Shroom Fortress",
+      "keystone": "Grasp of the Undying", "secondary": "Precision",
+      "spells": ["Flash", "Teleport"],
+      "core": ["Sunfire Aegis", "Thornmail", "Warmog's Armor"],
+      "optional": ["Jak'Sho, The Protean", "Randuin's Omen", "Heartsteel"],
+      "situational": ["Force of Nature", "Kaenic Rookern", "Frozen Heart", "Dead Man's Plate"],
+      "boots": ["Plated Steelcaps", "Mercury's Treads"],
+      "skill": "E > Q > W", "minCore": 1
+    },
+    "Shaco": {
+      "name": "AP Box Nuke",
+      "keystone": "Electrocute", "secondary": "Sorcery",
+      "spells": ["Flash", "Ignite"],
+      "core": ["Lich Bane", "Shadowflame", "Rabadon's Deathcap"],
+      "optional": ["Zhonya's Hourglass", "Void Staff", "Cryptbloom"],
+      "situational": ["Banshee's Veil", "Hextech Rocketbelt"],
+      "boots": ["Sorcerer's Shoes"],
+      "skill": "E > W > Q", "minCore": 1
+    },
+    "Garen": {
+      "name": "Lethality Judgement",
+      "keystone": "Electrocute", "secondary": "Precision",
+      "spells": ["Flash", "Ignite"],
+      "core": ["Eclipse", "Serylda's Grudge", "Hubris"],
+      "optional": ["Youmuu's Ghostblade", "Edge of Night", "Axiom Arc"],
+      "situational": ["Guardian Angel", "Death's Dance", "Maw of Malmortius"],
+      "boots": ["Ionian Boots of Lucidity", "Plated Steelcaps"],
+      "skill": "Q > E > W", "minCore": 1
+    },
+    "Malphite": {
+      "name": "AP Meteor",
+      "keystone": "Arcane Comet", "secondary": "Inspiration",
+      "spells": ["Flash", "Teleport"],
+      "core": ["Hextech Rocketbelt", "Shadowflame", "Rabadon's Deathcap"],
+      "optional": ["Zhonya's Hourglass", "Void Staff", "Stormsurge"],
+      "situational": ["Banshee's Veil", "Cryptbloom"],
+      "boots": ["Sorcerer's Shoes"],
+      "skill": "Q > E > W", "minCore": 1
+    },
+    "Kog'Maw": {
+      "name": "AP Artillery",
+      "keystone": "Arcane Comet", "secondary": "Inspiration",
+      "spells": ["Flash", "Heal"],
+      "core": ["Luden's Echo", "Shadowflame", "Rabadon's Deathcap"],
+      "optional": ["Void Staff", "Horizon Focus", "Blackfire Torch"],
+      "situational": ["Zhonya's Hourglass", "Banshee's Veil"],
+      "boots": ["Sorcerer's Shoes"],
+      "skill": "R > E > W", "minCore": 1
+    },
+    "Singed": {
+      "name": "Maximum Velocity",
+      "keystone": "Fleet Footwork", "secondary": "Sorcery",
+      "spells": ["Flash", "Ghost"],
+      "core": ["Dead Man's Plate", "Force of Nature", "Cosmic Drive"],
+      "optional": ["Hextech Rocketbelt", "Randuin's Omen", "Spirit Visage"],
+      "situational": ["Thornmail", "Kaenic Rookern"],
+      "boots": ["Boots of Swiftness", "Mercury's Treads", "Swiftmarch"],
+      "skill": "Q > E > W", "minCore": 1
+    },
+    "Master Yi": {
+      "name": "Lethality Blink",
+      "keystone": "Hail of Blades", "secondary": "Precision",
+      "spells": ["Flash", "Ignite"],
+      "core": ["Eclipse", "Youmuu's Ghostblade", "Hubris"],
+      "optional": ["Edge of Night", "Serylda's Grudge", "Axiom Arc"],
+      "situational": ["Guardian Angel", "Maw of Malmortius"],
+      "boots": ["Berserker's Greaves", "Ionian Boots of Lucidity"],
+      "skill": "Q > E > W", "minCore": 1
+    },
+    "Sion": {
+      "name": "One-Shot Colossus",
+      "keystone": "Electrocute", "secondary": "Precision",
+      "spells": ["Flash", "Teleport"],
+      "core": ["Eclipse", "Serylda's Grudge", "Black Cleaver"],
+      "optional": ["Youmuu's Ghostblade", "Edge of Night", "Hubris"],
+      "situational": ["Guardian Angel", "Death's Dance"],
+      "boots": ["Ionian Boots of Lucidity", "Plated Steelcaps"],
+      "skill": "Q > E > W", "minCore": 1
+    },
+    "Twitch": {
+      "name": "Lethality Rat",
+      "keystone": "Hail of Blades", "secondary": "Precision",
+      "spells": ["Flash", "Heal"],
+      "core": ["The Collector", "Youmuu's Ghostblade", "Serylda's Grudge"],
+      "optional": ["Edge of Night", "Lord Dominik's Regards", "Axiom Arc"],
+      "situational": ["Guardian Angel", "Mercurial Scimitar"],
+      "boots": ["Berserker's Greaves"],
+      "skill": "E > Q > W", "minCore": 1
+    },
+    "Vel'Koz": {
+      "name": "Slow-Burn Laser",
+      "keystone": "Arcane Comet", "secondary": "Inspiration",
+      "spells": ["Flash", "Ignite"],
+      "core": ["Rylai's Crystal Scepter", "Liandry's Torment", "Rod of Ages"],
+      "optional": ["Cosmic Drive", "Morellonomicon", "Riftmaker"],
+      "situational": ["Zhonya's Hourglass", "Banshee's Veil"],
+      "boots": ["Sorcerer's Shoes"],
+      "skill": "Q > E > W", "minCore": 1
+    },
+    "Nunu & Willump": {
+      "name": "AP Snowball",
+      "keystone": "Electrocute", "secondary": "Sorcery",
+      "spells": ["Flash", "Ignite"],
+      "core": ["Hextech Rocketbelt", "Liandry's Torment", "Shadowflame"],
+      "optional": ["Zhonya's Hourglass", "Cosmic Drive", "Void Staff"],
+      "situational": ["Banshee's Veil", "Abyssal Mask"],
+      "boots": ["Sorcerer's Shoes"],
+      "skill": "Q > E > W", "minCore": 1
+    },
+    "Soraka": {
+      "name": "Banana Artillery",
+      "keystone": "Arcane Comet", "secondary": "Inspiration",
+      "spells": ["Flash", "Ignite"],
+      "core": ["Luden's Echo", "Shadowflame", "Rabadon's Deathcap"],
+      "optional": ["Void Staff", "Liandry's Torment", "Rylai's Crystal Scepter"],
+      "situational": ["Zhonya's Hourglass", "Banshee's Veil"],
+      "boots": ["Sorcerer's Shoes"],
+      "skill": "Q > W > E", "minCore": 1
+    },
+    "Ezreal": {
+      "name": "AP Mystic Shot",
+      "keystone": "Arcane Comet", "secondary": "Inspiration",
+      "spells": ["Flash", "Heal"],
+      "core": ["Lich Bane", "Luden's Echo", "Rabadon's Deathcap"],
+      "optional": ["Shadowflame", "Void Staff", "Hextech Rocketbelt"],
+      "situational": ["Zhonya's Hourglass", "Banshee's Veil"],
+      "boots": ["Sorcerer's Shoes"],
+      "skill": "Q > W > E", "minCore": 1
+    },
+    "Jax": {
+      "name": "AP Grandmaster",
+      "keystone": "Lethal Tempo", "secondary": "Domination",
+      "spells": ["Flash", "Teleport"],
+      "core": ["Nashor's Tooth", "Riftmaker", "Lich Bane"],
+      "optional": ["Zhonya's Hourglass", "Rabadon's Deathcap", "Shadowflame"],
+      "situational": ["Banshee's Veil", "Abyssal Mask"],
+      "boots": ["Sorcerer's Shoes", "Mercury's Treads"],
+      "skill": "W > E > Q", "minCore": 1
+    }
+  },
+  "themes": {
+    "apnuke": {
+      "name": "AP Nuke", "keystone": "Electrocute", "secondary": "Sorcery", "spells": ["Flash", "Ignite"],
+      "core": ["Luden's Echo", "Shadowflame", "Rabadon's Deathcap", "Stormsurge", "Lich Bane", "Hextech Rocketbelt"],
+      "optional": ["Void Staff", "Zhonya's Hourglass", "Cryptbloom", "Horizon Focus"],
+      "situational": ["Banshee's Veil", "Morellonomicon"],
+      "boots": ["Sorcerer's Shoes"]
+    },
+    "apbruiser": {
+      "name": "AP Bruiser", "keystone": "Conqueror", "secondary": "Sorcery", "spells": ["Flash", "Teleport"],
+      "core": ["Riftmaker", "Liandry's Torment", "Rylai's Crystal Scepter", "Cosmic Drive", "Nashor's Tooth"],
+      "optional": ["Zhonya's Hourglass", "Spirit Visage", "Abyssal Mask", "Rod of Ages"],
+      "situational": ["Banshee's Veil", "Kaenic Rookern"],
+      "boots": ["Sorcerer's Shoes", "Mercury's Treads"]
+    },
+    "burntank": {
+      "name": "Burn Tank", "keystone": "Grasp of the Undying", "secondary": "Sorcery", "spells": ["Flash", "Teleport"],
+      "core": ["Sunfire Aegis", "Liandry's Torment", "Heartsteel", "Hollow Radiance", "Riftmaker"],
+      "optional": ["Thornmail", "Jak'Sho, The Protean", "Kaenic Rookern", "Spirit Visage"],
+      "situational": ["Randuin's Omen", "Force of Nature"],
+      "boots": ["Plated Steelcaps", "Mercury's Treads"]
+    },
+    "lethality": {
+      "name": "Full Lethality", "keystone": "Hail of Blades", "secondary": "Precision", "spells": ["Flash", "Ignite"],
+      "core": ["Youmuu's Ghostblade", "Eclipse", "Hubris", "The Collector", "Serylda's Grudge", "Umbral Glaive"],
+      "optional": ["Edge of Night", "Axiom Arc", "Lord Dominik's Regards", "Voltaic Cyclosword"],
+      "situational": ["Guardian Angel", "Maw of Malmortius"],
+      "boots": ["Ionian Boots of Lucidity", "Berserker's Greaves"]
+    },
+    "onhit": {
+      "name": "On-Hit Machine", "keystone": "Lethal Tempo", "secondary": "Domination", "spells": ["Flash", "Ignite"],
+      "core": ["Blade of The Ruined King", "Guinsoo's Rageblade", "Kraken Slayer", "Terminus", "Wit's End"],
+      "optional": ["Nashor's Tooth", "Runaan's Hurricane", "Statikk Shiv", "Zephyr"],
+      "situational": ["Mercurial Scimitar", "Guardian Angel"],
+      "boots": ["Berserker's Greaves"]
+    },
+    "crit": {
+      "name": "Crit Carry", "keystone": "Press the Attack", "secondary": "Domination", "spells": ["Flash", "Ignite"],
+      "core": ["Infinity Edge", "Navori Flickerblade", "The Collector", "Yun Tal Wildarrows", "Phantom Dancer"],
+      "optional": ["Lord Dominik's Regards", "Bloodthirster", "Rapid Firecannon", "Immortal Shieldbow"],
+      "situational": ["Mercurial Scimitar", "Guardian Angel"],
+      "boots": ["Berserker's Greaves"]
+    },
+    "juggernaut": {
+      "name": "Juggernaut", "keystone": "Conqueror", "secondary": "Resolve", "spells": ["Flash", "Teleport"],
+      "core": ["Sundered Sky", "Black Cleaver", "Sterak's Gage", "Overlord's Bloodmail", "Titanic Hydra", "Spear of Shojin"],
+      "optional": ["Death's Dance", "Spirit Visage", "Dead Man's Plate"],
+      "situational": ["Guardian Angel", "Maw of Malmortius", "Randuin's Omen"],
+      "boots": ["Plated Steelcaps", "Mercury's Treads"]
+    },
+    "tank": {
+      "name": "Unkillable Tank", "keystone": "Grasp of the Undying", "secondary": "Precision", "spells": ["Flash", "Teleport"],
+      "core": ["Sunfire Aegis", "Thornmail", "Warmog's Armor", "Heartsteel", "Jak'Sho, The Protean"],
+      "optional": ["Randuin's Omen", "Force of Nature", "Kaenic Rookern", "Frozen Heart", "Spirit Visage"],
+      "situational": ["Dead Man's Plate", "Gargoyle Stoneplate"],
+      "boots": ["Plated Steelcaps", "Mercury's Treads"]
+    }
+  },
+  "policy": {
+    "_about": "Which themes a generated build may use, by damage type (Data Dragon info.attack vs info.magic) and primary class tag. The class's usual build is excluded so a Gold Spin never asks for the standard build.",
+    "AD": {
+      "Marksman": ["lethality", "onhit"],
+      "Assassin": ["juggernaut", "crit"],
+      "Fighter": ["lethality", "onhit", "tank"],
+      "Tank": ["juggernaut", "apbruiser"],
+      "Mage": ["onhit", "lethality"],
+      "Support": ["tank", "juggernaut"]
+    },
+    "AP": {
+      "Mage": ["apbruiser", "burntank"],
+      "Assassin": ["apbruiser", "burntank"],
+      "Support": ["apnuke", "apbruiser"],
+      "Fighter": ["apnuke", "burntank"],
+      "Tank": ["apbruiser", "apnuke"],
+      "Marksman": ["apnuke", "onhit"]
+    }
+  }
+}

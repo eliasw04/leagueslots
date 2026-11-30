@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="LeagueSlots">
+  <defs>
+    <linearGradient id="ls-gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff4c2"/>
+      <stop offset=".45" stop-color="#f0c766"/>
+      <stop offset="1" stop-color="#a8792a"/>
+    </linearGradient>
+    <linearGradient id="ls-rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f6d98a"/>
+      <stop offset=".5" stop-color="#c89b3c"/>
+      <stop offset="1" stop-color="#8a6420"/>
+    </linearGradient>
+    <linearGradient id="ls-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#16363e"/>
+      <stop offset="1" stop-color="#081519"/>
+    </linearGradient>
+    <radialGradient id="ls-knob" cx=".35" cy=".3" r=".75">
+      <stop offset="0" stop-color="#ff9aa3"/>
+      <stop offset=".45" stop-color="#d6404e"/>
+      <stop offset="1" stop-color="#7a1621"/>
+    </radialGradient>
+    <linearGradient id="ls-glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#02090b"/>
+      <stop offset=".5" stop-color="#0a1d22"/>
+      <stop offset="1" stop-color="#02090b"/>
+    </linearGradient>
+  </defs>
+  <!-- lever -->
+  <path d="M53 41.5 L58.6 25.5" stroke="url(#ls-rim)" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+  <rect x="52" y="39" width="4" height="6" rx="1.4" fill="url(#ls-rim)"/>
+  <circle cx="59.2" cy="22.6" r="3.6" fill="url(#ls-knob)" stroke="#5a0f18" stroke-width=".6"/>
+  <!-- marquee arch -->
+  <path d="M12.5 22 C14 10 50 10 51.5 22 Z" fill="url(#ls-body)" stroke="url(#ls-rim)" stroke-width="1.6" stroke-linejoin="round"/>
+  <g fill="url(#ls-gold)">
+    <circle cx="19.5" cy="17.4" r="1.25"/><circle cx="25.6" cy="14.6" r="1.25"/><circle cx="32" cy="13.7" r="1.25"/>
+    <circle cx="38.4" cy="14.6" r="1.25"/><circle cx="44.5" cy="17.4" r="1.25"/>
+  </g>
+  <!-- cabinet -->
+  <rect x="10" y="21" width="44" height="36" rx="6.5" fill="url(#ls-body)" stroke="url(#ls-rim)" stroke-width="1.8"/>
+  <!-- reel window -->
+  <rect x="14" y="27" width="36" height="18" rx="3" fill="url(#ls-glass)" stroke="url(#ls-rim)" stroke-width="1.1"/>
+  <path d="M26 27.6 V44.4 M38 27.6 V44.4" stroke="#c89b3c" stroke-opacity=".55" stroke-width=".8"/>
+  <!-- pay line pointers -->
+  <path d="M11.2 34 L13.6 36 L11.2 38 Z M52.8 34 L50.4 36 L52.8 38 Z" fill="url(#ls-gold)"/>
+  <!-- three golden L -->
+  <g fill="url(#ls-gold)" stroke="#5c4110" stroke-width=".35" stroke-linejoin="round">
+    <path d="M16.4 30.6 H20.6 V31.5 H19.8 V38.6 H23 L23.8 37.5 V41.4 H16.4 V40.5 H17.2 V31.5 H16.4 Z"/>
+    <path d="M28.4 30.6 H32.6 V31.5 H31.8 V38.6 H35 L35.8 37.5 V41.4 H28.4 V40.5 H29.2 V31.5 H28.4 Z"/>
+    <path d="M40.4 30.6 H44.6 V31.5 H43.8 V38.6 H47 L47.8 37.5 V41.4 H40.4 V40.5 H41.2 V31.5 H40.4 Z"/>
+  </g>
+  <!-- payout tray -->
+  <rect x="17" y="49.2" width="30" height="4" rx="1.6" fill="#041014" stroke="url(#ls-rim)" stroke-width=".9"/>
+</svg>

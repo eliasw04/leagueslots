@@ -1,0 +1,83 @@
+// Public player profile (only for players who opted in; owners always see their own).
+import { api } from './api.js';
+import { t, getLang } from './i18n.js';
+import { esc, fmtNum, fmtDate, on } from './util.js';
+import { errorToast, positionPill, spinPill, statusPill, timeText } from './ui.js';
+import { state, settingsDialog } from './app.js';
+
+const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
+
+export async function mount(root, { params }) {
+  async function load() {
+    root.innerHTML = `<p class="empty">${esc(t('loading'))}</p>`;
+    let p;
+    try { p = await api(`profile/${encodeURIComponent(params.slug)}`); } catch (err) {
+      if (err.status === 404) {
+        root.innerHTML = `<div class="card empty" style="margin-top:20px">${esc(t('pr.notFound'))}<div style="margin-top:14px"><a class="btn btn-ghost btn-sm" href="/leaderboard" data-link>${esc(t('nav.leaderboard'))}</a></div></div>`;
+      } else {
+        errorToast(err);
+        root.innerHTML = `<p class="empty">${esc(t('err.generic'))}</p>`;
+      }
+      return;
+    }
+    document.title = `${p.gameName}#${p.tagLine} · LeagueSlots`;
+    const lang = getLang();
+    const s = p.stats;
+    const c = p.collection;
+    const done = pct(c.completed, c.total);
+    const gold = pct(c.gold, c.total);
+    const nf = (v) => new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(v);
+
+    root.innerHTML = `
+      <section class="card profile-head">
+        ${p.icon ? `<img src="${p.icon}" alt="">` : `<span class="avatar-fallback" style="font-size:32px">${esc(p.gameName[0] || '?')}</span>`}
+        <div>
+          <h1>${esc(p.gameName)} <small>#${esc(p.tagLine)}</small></h1>
+          <div class="result-meta" style="margin-top:10px">
+            ${p.rank ? `<span class="pill ${p.rank <= 3 ? 'gold' : ''}">${esc(t('pr.rank'))} #${fmtNum(p.rank, lang)}</span>` : ''}
+            ${p.isTest ? `<span class="pill">${esc(t('test'))}</span>` : ''}
+            ${p.isOwner ? `<button class="btn btn-ghost btn-sm" id="pr-settings">${esc(t('pr.edit'))}</button>` : ''}
+          </div>
+        </div>
+        <div class="big"><b>${fmtNum(s.points, lang)}</b><span>${esc(t('pr.points'))}</span></div>
+      </section>
+      ${p.isOwner && !p.isPublic ? `<p class="status-line" style="margin:0 0 18px"><span class="ico">ⓘ</span><span>${esc(t('pr.private'))}</span></p>` : ''}
+      <div class="stats">
+        <div class="card stat"><div class="k">${esc(t('lb.normal'))}</div><div class="v cyan">${fmtNum(s.normalWins, lang)}</div></div>
+        <div class="card stat"><div class="k">${esc(t('lb.gold'))}</div><div class="v gold">${fmtNum(s.goldWins, lang)}</div></div>
+        <div class="card stat"><div class="k">${esc(t('lb.champs'))}</div><div class="v">${fmtNum(c.completed, lang)}<small style="font-size:16px;color:var(--dim)"> / ${fmtNum(c.total, lang)}</small></div></div>
+        <div class="card stat"><div class="k">${esc(t('col.progress'))}</div><div class="v">${nf(done)} %</div><div class="bar-track"><div class="bar-fill" style="width:${done}%"></div></div></div>
+        <div class="card stat"><div class="k">${esc(t('col.goldProgress'))}</div><div class="v gold">${nf(gold)} %</div><div class="bar-track"><div class="bar-fill gold" style="width:${gold}%"></div></div></div>
+      </div>
+      <div class="two-col">
+        <section class="card panel">
+          <div class="eyebrow">${esc(t('pr.collection'))}</div>
+          ${c.champions.length ? `<div class="mini-album" style="margin-top:14px">${c.champions.map((ch) => `<img src="${ch.img}" alt="${esc(ch.name)}" title="${esc(`${ch.name} — ${t(`col.state.${ch.state}`)}`)}" class="${ch.state === 'gold' ? 'gold' : ''}" loading="lazy">`).join('')}</div>`
+            : `<p class="empty" style="padding:24px 0 8px">${esc(t('pr.none'))}</p>`}
+        </section>
+        <section class="card panel">
+          <div class="eyebrow">★ ${esc(t('pr.funBuilds'))}</div>
+          ${p.funBuilds.length ? `<ul class="fun-list">${p.funBuilds.map((f) => `
+            <li><img src="${f.champion.img}" alt=""><div><b>${esc(f.champion.name)}</b><span>${esc(f.buildName || t('spin.gold'))}</span></div>
+              <div class="when">${positionPill(f.position)}<small>${esc(fmtDate(f.at, lang))}</small></div></li>`).join('')}</ul>`
+            : `<p class="empty" style="padding:24px 0 8px">${esc(t('pr.none'))}</p>`}
+        </section>
+      </div>
+      ${p.history ? `<section class="card panel" style="margin-top:18px">
+        <div class="eyebrow">${esc(t('pr.history'))}</div>
+        ${p.history.length ? `<ul class="hist" style="margin-top:12px">${p.history.map((h) => `
+          <li><span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><img src="${h.champion.img}" alt="" style="width:32px;height:32px;border-radius:8px"><b style="color:var(--fg)">${esc(h.champion.name)}</b>${positionPill(h.position)}${spinPill(h.spinType)}${statusPill(h.status)}</span>
+            <span style="text-align:right;white-space:nowrap">${h.points ? `<b style="color:var(--gold-2)">+${fmtNum(h.points, lang)}</b> · ` : ''}<small style="color:var(--dim)">${esc(timeText(h.at))}</small></span></li>`).join('')}</ul>`
+          : `<p class="empty" style="padding:24px 0 8px">${esc(t('pr.none'))}</p>`}
+      </section>` : ''}`;
+    root.querySelector('#pr-settings')?.addEventListener('click', settingsDialog);
+  }
+
+  let lastKey = `${state.me?.user?.publicProfile}|${state.me?.user?.publicHistory}|${state.me?.stats?.points}`;
+  const off = on('me', () => {
+    const key = `${state.me?.user?.publicProfile}|${state.me?.user?.publicHistory}|${state.me?.stats?.points}`;
+    if (key !== lastKey) { lastKey = key; load(); }
+  });
+  await load();
+  return () => { off(); document.title = 'LeagueSlots'; };
+}

@@ -1,0 +1,104 @@
+// Rolling rules and game data integrity.
+import { test, describe, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { getCore } from '../lib/ddragon.js';
+import { getPools, rawBuildFor, resolveBuild, funbuildData } from '../lib/gamedata.js';
+import { rollSolo, rollTeam, rollSpinType } from '../lib/spin.js';
+import { secureRandom } from '../lib/security.js';
+import { POSITIONS } from '../lib/config.js';
+
+let core;
+let pools;
+before(async () => {
+  core = await getCore();
+  pools = getPools(core);
+});
+
+describe('spins', () => {
+  test('solo rolls only use the selected positions and that position\'s pool', () => {
+    for (let i = 0; i < 400; i++) {
+      const r = rollSolo({ pools, positions: ['JUNGLE', 'UTILITY'], rng: secureRandom });
+      assert.ok(['JUNGLE', 'UTILITY'].includes(r.position));
+      assert.ok(pools[r.position].some((c) => c.id === r.champion.id));
+    }
+  });
+
+  test('unknown positions are rejected', () => {
+    assert.throws(() => rollSolo({ pools, positions: ['SHOP'], rng: secureRandom }), /Select at least one position/);
+  });
+
+  test('team rolls: unique positions and unique champions for every size', () => {
+    for (const size of [2, 3, 4, 5]) {
+      for (let i = 0; i < 300; i++) {
+        const team = rollTeam({ pools, size, rng: secureRandom });
+        assert.equal(team.length, size);
+        assert.equal(new Set(team.map((s) => s.position)).size, size);
+        assert.equal(new Set(team.map((s) => s.champion.id)).size, size);
+        for (const s of team) assert.ok(pools[s.position].some((c) => c.id === s.champion.id));
+      }
+    }
+    assert.throws(() => rollTeam({ pools, size: 6, rng: secureRandom }));
+    assert.throws(() => rollTeam({ pools, size: 1, rng: secureRandom }));
+  });
+
+  test('Gold Spins are rare (10 %)', () => {
+    assert.equal(rollSpinType(() => 0.05), 'gold');
+    assert.equal(rollSpinType(() => 0.5), 'normal');
+    let gold = 0;
+    const n = 20_000;
+    for (let i = 0; i < n; i++) if (rollSpinType(secureRandom) === 'gold') gold++;
+    assert.ok(Math.abs(gold / n - 0.1) < 0.015, `gold rate ${gold / n}`);
+  });
+
+  test('server randomness stays in [0, 1)', () => {
+    for (let i = 0; i < 5000; i++) {
+      const v = secureRandom();
+      assert.ok(v >= 0 && v < 1);
+    }
+  });
+});
+
+describe('game data', () => {
+  test('every current champion can be rolled on at least one position', () => {
+    const pooled = new Set(POSITIONS.flatMap((p) => pools[p].map((c) => c.id)));
+    const missing = core.champions.filter((c) => !pooled.has(c.id)).map((c) => c.name);
+    assert.deepEqual(missing, []);
+  });
+
+  test('a brand-new champion is rollable before pools.json is updated', () => {
+    const newcomer = { id: 'Newcomer', key: 9999, name: 'Newcomer', tags: ['Marksman'], info: { attack: 8, magic: 2 } };
+    const fake = { ...core, version: 'test-newcomer', champions: [...core.champions, newcomer] };
+    const p = getPools(fake);
+    assert.ok(p.BOTTOM.some((c) => c.id === 'Newcomer'));
+    const b = resolveBuild(rawBuildFor(newcomer), 'BOTTOM', core);
+    assert.deepEqual(b.unresolved, []);
+  });
+
+  test('every Gold Spin build resolves to real items, runes and spells', () => {
+    const problems = [];
+    for (const pos of POSITIONS) {
+      for (const champ of pools[pos]) {
+        const b = resolveBuild(rawBuildFor(champ), pos, core);
+        if (b.unresolved.length) problems.push(`${champ.name}/${pos}: ${b.unresolved.join(', ')}`);
+        if (b.core.length < 1 || !b.keystone || !b.secondaryStyle || b.spells.length !== 2) problems.push(`${champ.name}/${pos}: incomplete`);
+        if (pos === 'JUNGLE' && !b.spells.some((s) => s.id === 'SummonerSmite')) problems.push(`${champ.name}: jungle without Smite`);
+        if (pos !== 'JUNGLE' && b.spells.some((s) => s.id === 'SummonerSmite')) problems.push(`${champ.name}/${pos}: Smite outside jungle`);
+      }
+    }
+    assert.deepEqual(problems, []);
+  });
+
+  test('generated builds never use the class\'s standard build', () => {
+    const STANDARD = {
+      AD: { Marksman: 'crit', Assassin: 'lethality', Fighter: 'juggernaut', Tank: 'tank', Support: 'lethality' },
+      AP: { Mage: 'apnuke', Assassin: 'apnuke', Fighter: 'apbruiser', Tank: 'burntank' },
+    };
+    for (const [type, byClass] of Object.entries(STANDARD)) {
+      for (const [cls, standard] of Object.entries(byClass)) {
+        assert.ok(!funbuildData.policy[type][cls].includes(standard), `${type} ${cls} may roll ${standard}`);
+      }
+    }
+    const jinx = rawBuildFor(core.championById.get('Jinx'));
+    assert.notEqual(jinx.theme, 'crit');
+  });
+});
