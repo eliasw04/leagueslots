@@ -12,6 +12,20 @@ import {
 import { state, champImg, setMe, refreshMe, connectFlow, navigate, bumpTracker } from './app.js';
 
 const SIZES = [2, 3, 4, 5];
+
+// Roll history: the last 20 rolls with their builds. Kept in this browser only, nothing is sent anywhere.
+const HISTORY_KEY = 'ls_history';
+const HISTORY_MAX = 20;
+const readHistory = () => { const h = store.get(HISTORY_KEY, []); return Array.isArray(h) ? h : []; };
+function remember(entry) {
+  const list = readHistory();
+  if (list.some((e) => e.id === entry.id)) return;
+  store.set(HISTORY_KEY, [entry, ...list].slice(0, HISTORY_MAX));
+}
+const pickOf = (s, i, extra = {}) => ({
+  champion: { id: s.champion.id, name: s.champion.name, img: s.champion.img },
+  position: s.position, spinType: s.spinType, build: s.build || null, seat: s.seat ?? i, ...extra,
+});
 // Why a team seat is not scored.
 const REASON = { open_seat: 'practice.open_seat', not_linked: 'team.r.not_linked', open_challenge: 'team.r.open_challenge', cooldown: 'team.r.cooldown' };
 
@@ -53,6 +67,7 @@ export async function mount(root, { params }) {
           <button class="btn-roll" id="roll">${esc(t('roll'))}</button>
           <div class="bar-links">
             <button class="link-btn" id="reset">${esc(t('reset'))}</button>
+            <button class="link-btn" id="history">${esc(t('hist.open'))}</button>
             <button class="link-btn" id="sound"></button>
           </div>
         </div>
@@ -318,6 +333,7 @@ export async function mount(root, { params }) {
       toast({ title: t('toast.goldSpin'), sub: t('toast.goldSpinSub'), kind: 'gold', icon: '★' });
     }
     lastSolo = res;
+    remember({ id: `s-${Date.now()}`, at: new Date().toISOString(), kind: 'solo', picks: [pickOf(s, 0, { scored: Boolean(res.scored) })] });
     if (state.me?.user) {
       await refreshMe();
       if (gold) bumpTracker();
@@ -370,6 +386,7 @@ export async function mount(root, { params }) {
     try { res = await api('spin', { method: 'POST', body: { mode: 'team', size: teamSize, positions: [...pools] } }); } catch (err) { errorToast(err); return; }
     await animateTeam(res.slots);
     lastTeam = { slots: res.slots, practice: 'local_team' };
+    remember({ id: `t-${Date.now()}`, at: new Date().toISOString(), kind: 'team', picks: res.slots.map((x, i) => pickOf(x, i, { scored: false })) });
     const golds = res.slots.filter((s) => s.spinType === 'gold').length;
     for (let i = 0; i < golds; i++) emit('gold-drawn');
     renderSide();
@@ -416,6 +433,12 @@ export async function mount(root, { params }) {
       const first = room.seenSeq === null;
       room.seenSeq = spin.seq;
       lastTeam = { slots: spin.slots, practice: null };
+      if (d.you) {
+        remember({
+          id: `r-${room.code}-${spin.seq}`, at: spin.at || new Date().toISOString(), kind: 'room', room: room.code,
+          picks: spin.slots.map((x, i) => pickOf(x, i, { scored: Boolean(x.scored), who: x.memberName || null, mine: x.seat === d.you.seat })),
+        });
+      }
       openRows.clear();
       if (first && !fromHostSpin) showTeamStatic(spin.slots);
       else if (!animating || fromHostSpin) {
@@ -534,6 +557,7 @@ export async function mount(root, { params }) {
     syncControls();
   }));
   $('#sound', root).addEventListener('click', () => { sfx.setSound(!sfx.soundOn()); syncControls(); });
+  $('#history', root).addEventListener('click', historyDialog);
   $('#reset', root).addEventListener('click', () => {
     if (animating) return;
     stage.reset();
@@ -572,4 +596,48 @@ export async function mount(root, { params }) {
     clearInterval(roomTimer);
     offMe();
   };
+}
+
+function historyDialog() {
+  const list = readHistory();
+  const kindLabel = (e) => (e.kind === 'room' ? t('hist.room', { code: e.room }) : e.kind === 'team' ? t(`size.${e.picks.length}`) : t('mode.solo'));
+  const who = (e, p) => p.who || (e.picks.length > 1 ? t('team.player', { n: (p.seat ?? 0) + 1 }) : '');
+  const title = (e) => (e.picks.length === 1
+    ? `${e.picks[0].champion.name} · ${t(`pos.${e.picks[0].position}`)}`
+    : e.picks.map((p) => p.champion.name).join(', '));
+  const detail = (e, p) => `<div class="rh-pick ${p.spinType === 'gold' ? 'gold' : ''}">
+      <div class="rh-pick-head"><img src="${esc(p.champion.img)}" alt=""><b>${esc(p.champion.name)}</b>
+        ${positionPill(p.position)}${spinPill(p.spinType)}${who(e, p) ? `<span class="pill ${p.mine ? 'cyan' : ''}">${esc(who(e, p))}</span>` : ''}
+        <span class="pill">${esc(p.scored ? t('team.tracked') : t('spin.practice'))}</span></div>
+      ${p.spinType === 'gold' && p.build ? buildHtml(p.build) : `<div class="section-label">${esc(t('build.recommended'))}</div>`}
+      ${buildLinks(p.champion.id, p.position)}
+    </div>`;
+  const dlg = modal(`<h2>${esc(t('hist.title'))}</h2>
+    <p style="color:var(--muted);margin:0 0 14px">${esc(t('hist.sub'))}</p>
+    ${list.length ? `<ul class="rh-list">${list.map((e, i) => `
+      <li class="rh ${e.picks.some((p) => p.spinType === 'gold') ? 'gold' : ''}">
+        <button class="rh-head" data-rh="${i}" aria-expanded="false" aria-controls="rh-${i}">
+          <span class="rh-pics">${e.picks.map((p) => `<img src="${esc(p.champion.img)}" alt="" class="${p.spinType === 'gold' ? 'gold' : ''}">`).join('')}</span>
+          <span class="rh-text"><b>${esc(title(e))}</b><small>${esc(kindLabel(e))} · ${esc(timeText(e.at))}</small></span>
+          <span class="chev" aria-hidden="true">▾</span>
+        </button>
+        <div class="rh-body" id="rh-${i}" hidden></div>
+      </li>`).join('')}</ul>
+      <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="link-btn" id="rh-clear">${esc(t('hist.clear'))}</button></div>`
+    : `<p class="empty" style="padding:24px 0">${esc(t('hist.empty'))}</p>`}`, { label: t('hist.title') });
+  dlg.el.querySelector('.rh-list')?.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-rh]');
+    if (!b) return;
+    const e = list[Number(b.dataset.rh)];
+    const body = dlg.el.querySelector(`#rh-${b.dataset.rh}`);
+    if (!body.innerHTML) body.innerHTML = e.picks.map((p) => detail(e, p)).join('');
+    body.hidden = !body.hidden;
+    b.setAttribute('aria-expanded', String(!body.hidden));
+  });
+  const clear = dlg.el.querySelector('#rh-clear');
+  clear?.addEventListener('click', () => {
+    if (!clear.dataset.armed) { clear.dataset.armed = '1'; clear.textContent = `${t('hist.clear')}?`; clear.style.color = 'var(--red)'; return; }
+    store.set(HISTORY_KEY, []);
+    historyDialog();
+  });
 }

@@ -1,0 +1,519 @@
+// Admin area (/admin): champion pools, Fun Builds and the patch check. The server checks the password
+// (ADMIN_PASSWORD, HttpOnly cookie) and validates every change; this page only edits drafts and shows the answer.
+import { api } from './api.js';
+import { t, getLang } from './i18n.js';
+import { $, esc } from './util.js';
+import { toast, errorToast, timeText, confirmDialog, modal, closeModal } from './ui.js';
+import { POSITIONS, ICON } from './positions.js';
+
+const norm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
+const LISTS = ['core', 'optional', 'situational', 'boots'];
+const CLASSES = ['Fighter', 'Mage', 'Assassin', 'Tank', 'Marksman', 'Support'];
+const clone = (o) => JSON.parse(JSON.stringify(o ?? {}));
+
+// Next automatic run of the weekly check (vercel.json: Mondays 06:41 UTC).
+function nextRun(now = new Date()) {
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 6, 41));
+  d.setUTCDate(d.getUTCDate() + ((8 - d.getUTCDay()) % 7));
+  if (d <= now) d.setUTCDate(d.getUTCDate() + 7);
+  return d;
+}
+
+export async function mount(root) {
+  document.title = 'Admin · LeagueSlots';
+  let data = null;
+  let tab = 'check';
+  let pools = null;   // draft: { TOP: Set(championId), … }
+  let builds = null;  // draft: { curated, themes, policy }
+  let open = null;    // build being edited, e.g. "curated:Teemo" or "theme:apnuke"
+  let dropped = [];   // pool entries that no longer exist on this patch
+  const filter = { q: '', none: false };
+  const dirty = { pools: false, builds: false };
+  const problems = { pools: [], builds: [] };
+  let champs = [];
+  let byNorm = new Map();
+  let byId = new Map();
+  let itemSet = new Set();
+
+  const champIcon = (id) => `https://ddragon.leagueoflegends.com/cdn/${data.version}/img/champion/${id}.png`;
+  const sourceText = (kind) => t(data.source[kind === 'pools' ? 'pools' : 'funbuilds'] === 'admin' ? 'adm.src.admin' : 'adm.src.file');
+
+  const onBeforeUnload = (e) => { if (dirty.pools || dirty.builds) { e.preventDefault(); e.returnValue = ''; } };
+  window.addEventListener('beforeunload', onBeforeUnload);
+
+  // Takes the server state; `which` says which drafts start over from it.
+  function adopt(d, which = ['pools', 'builds']) {
+    data = d;
+    champs = d.options.champions.slice().sort((a, b) => a.name.localeCompare(b.name, 'en'));
+    byNorm = new Map(champs.map((c) => [norm(c.name), c]));
+    byId = new Map(champs.map((c) => [c.id, c]));
+    itemSet = new Set(d.options.items.map((i) => norm(i.name)));
+    if (which.includes('pools')) {
+      dropped = [];
+      pools = Object.fromEntries(POSITIONS.map((p) => [p, new Set((d.pools[p] || []).map((name) => {
+        const c = byNorm.get(norm(name));
+        if (!c && !dropped.includes(name)) dropped.push(name);
+        return c?.id;
+      }).filter(Boolean))]));
+      dirty.pools = dropped.length > 0;
+      problems.pools = [];
+    }
+    if (which.includes('builds')) {
+      builds = { curated: clone(d.funbuilds.curated), themes: clone(d.funbuilds.themes), policy: clone(d.funbuilds.policy) };
+      dirty.builds = false;
+      problems.builds = [];
+    }
+  }
+
+  async function load() {
+    root.innerHTML = `<p class="empty">${esc(t('loading'))}</p>`;
+    try {
+      adopt(await api('admin/data'));
+      renderApp();
+    } catch (err) {
+      if (err.status === 401) renderLogin();
+      else if (err.code === 'admin_disabled') renderGate(t('adm.disabled'));
+      else { errorToast(err); renderGate(t(err.code === 'db_not_configured' ? 'err.db' : 'err.generic')); }
+    }
+  }
+
+  /* ---------- sign in ---------- */
+  function renderGate(text) {
+    root.innerHTML = `<section class="card panel adm-gate"><div class="eyebrow">LeagueSlots</div><h1>${esc(t('adm.title'))}</h1><p class="sub">${esc(text)}</p></section>`;
+  }
+
+  function renderLogin() {
+    root.innerHTML = `<section class="card panel adm-gate">
+      <div class="eyebrow">LeagueSlots</div>
+      <h1>${esc(t('adm.title'))}</h1>
+      <p class="sub">${esc(t('adm.loginSub'))}</p>
+      <form id="adm-login" class="adm-login">
+        <label class="field">${esc(t('adm.password'))}<input class="input" type="password" name="password" autocomplete="current-password" required></label>
+        <button class="btn btn-gold" type="submit">${esc(t('adm.login'))}</button>
+      </form>
+    </section>`;
+    const form = $('#adm-login', root);
+    form.password.focus();
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = form.querySelector('button');
+      btn.disabled = true;
+      try {
+        await api('admin/login', { method: 'POST', body: { password: form.password.value } });
+        await load();
+      } catch (err) {
+        btn.disabled = false;
+        if (err.code === 'wrong_password') { toast({ title: t('adm.wrong'), kind: 'error', icon: '!' }); form.password.select(); } else errorToast(err);
+      }
+    });
+  }
+
+  /* ---------- layout ---------- */
+  function renderApp() {
+    root.innerHTML = `
+      <header class="page-head">
+        <div><div class="eyebrow">LeagueSlots</div><h1>${esc(t('adm.title'))}</h1><p>${esc(t('adm.sub', { version: data.version }))}</p></div>
+        <div class="lb-me"><button class="btn btn-ghost btn-sm" id="adm-logout">${esc(t('adm.logout'))}</button></div>
+      </header>
+      <div class="lb-controls">
+        <div class="seg" id="adm-tabs" role="group">
+          <button data-tab="check">${esc(t('adm.tab.check'))}</button>
+          <button data-tab="pools">${esc(t('adm.tab.pools'))}<span class="count" data-dot="pools"></span></button>
+          <button data-tab="builds">${esc(t('adm.tab.builds'))}<span class="count" data-dot="builds"></span></button>
+        </div>
+      </div>
+      <section id="adm-body"></section>
+      <datalist id="adm-items">${data.options.items.map((i) => `<option value="${esc(i.name)}"></option>`).join('')}</datalist>
+      <datalist id="adm-champs">${champs.map((c) => `<option value="${esc(c.name)}"></option>`).join('')}</datalist>`;
+    $('#adm-logout', root).addEventListener('click', async () => {
+      if ((dirty.pools || dirty.builds) && !(await confirmDialog(t('adm.leaveConfirm'), { ok: t('adm.logout') }))) return;
+      try { await api('admin/logout', { method: 'POST' }); } catch { /* signed out anyway */ }
+      dirty.pools = false; dirty.builds = false;
+      renderLogin();
+    });
+    $('#adm-tabs', root).addEventListener('click', (e) => {
+      const b = e.target.closest('[data-tab]');
+      if (b && b.dataset.tab !== tab) { tab = b.dataset.tab; renderTab(); }
+    });
+    const body = $('#adm-body', root);
+    body.addEventListener('click', onClick);
+    body.addEventListener('change', onChange);
+    body.addEventListener('input', onInput);
+    body.addEventListener('keydown', onKeydown);
+    body.addEventListener('submit', onSubmit);
+    renderTab();
+  }
+
+  function renderTab() {
+    root.querySelectorAll('#adm-tabs [data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
+    const body = $('#adm-body', root);
+    body.innerHTML = tab === 'check' ? checkHtml() : tab === 'pools' ? poolsHtml() : buildsHtml();
+    if (tab === 'pools') applyFilter();
+    showDirty();
+  }
+
+  function showDirty() {
+    root.querySelectorAll('[data-dot]').forEach((el) => { el.textContent = dirty[el.dataset.dot] ? '●' : ''; });
+    root.querySelectorAll('[data-dirty]').forEach((el) => { el.hidden = !dirty[el.dataset.dirty]; });
+    // The save bar follows the window only while there is something to save.
+    root.querySelectorAll('[data-bar]').forEach((el) => el.classList.toggle('sticky', dirty[el.dataset.bar]));
+  }
+  const setDirty = (kind) => { dirty[kind] = true; showDirty(); };
+
+  const problemList = (list) => `<ul class="adm-problems">${list.map((p) => `<li><span class="pill mini">${esc(p.area === 'pools' ? t('adm.tab.pools') : t('adm.tab.builds'))}</span><span>${esc(p.message)}</span></li>`).join('')}</ul>`;
+
+  const saveBar = (kind) => `<div class="adm-save card" data-bar="${kind}">
+      <button class="btn btn-gold btn-sm" data-act="save" data-kind="${kind}">${esc(t('adm.save'))}</button>
+      <span class="adm-dirty" data-dirty="${kind}" hidden>${esc(t('adm.unsaved'))} · <button class="link-btn" data-act="discard" data-kind="${kind}">${esc(t('adm.discard'))}</button></span>
+      <span class="spacer"></span>
+      <small>${esc(sourceText(kind))}</small>
+      ${data.source[kind === 'pools' ? 'pools' : 'funbuilds'] === 'admin' ? `<button class="link-btn" data-act="reset" data-kind="${kind}">${esc(t('adm.reset'))}</button>` : ''}
+    </div>`;
+
+  /* ---------- patch check ---------- */
+  function checkHtml() {
+    const pc = data.patchCheck;
+    const when = new Intl.DateTimeFormat(getLang(), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(nextRun());
+    return `<div class="card panel">
+      <div class="adm-kv">
+        <div><span>${esc(t('adm.patch'))}</span><b>${esc(data.version)}</b></div>
+        <div><span>${esc(t('adm.lastCheck'))}</span><b>${esc(pc ? timeText(pc.checkedAt) : t('adm.never'))}</b></div>
+        <div><span>${esc(t('adm.result'))}</span><b class="${pc ? (pc.ok ? 'ok' : 'warn') : ''}">${esc(pc ? (pc.ok ? t('adm.ok') : t('adm.problemsN', { n: pc.problems.length })) : '—')}</b></div>
+        <div><span>${esc(t('adm.nextRun'))}</span><b>${esc(when)}</b></div>
+        <div><span>${esc(t('adm.webhook'))}</span><b>${esc(data.webhook ? t('on') : t('adm.webhookOff'))}</b></div>
+        <div><span>${esc(t('adm.tab.pools'))} · ${esc(t('adm.tab.builds'))}</span><b>${esc(sourceText('pools'))} · ${esc(sourceText('builds'))}</b></div>
+      </div>
+      <div class="ch-actions" style="margin-top:16px">
+        <button class="btn btn-gold btn-sm" data-act="run">${esc(t('adm.checkNow'))}</button>
+        <span class="ch-timer">${esc(t('adm.checkHint'))}</span>
+      </div>
+      ${pc?.previousVersion && pc.previousVersion !== pc.version ? `<p class="status-line"><span class="ico">ⓘ</span><span>${esc(t('adm.newPatch', { from: pc.previousVersion, to: pc.version }))}</span></p>` : ''}
+      ${pc?.problems?.length ? `<div class="section-label">${esc(t('adm.problems'))}</div>${problemList(pc.problems)}` : ''}
+      ${pc?.newChampions?.length ? `<div class="section-label">${esc(t('adm.newChamps'))}</div>
+        <p class="item-legend" style="margin-top:0">${esc(t('adm.newChampsHint'))}</p>
+        <ul class="adm-new">${pc.newChampions.map((c) => `<li><img src="${champIcon(c.id)}" alt=""><b>${esc(c.name)}</b><span class="pill"><img src="${ICON[c.position]}" alt="" style="width:16px;height:16px">${esc(t(`pos.${c.position}`))}</span></li>`).join('')}</ul>
+        <div class="ch-actions"><button class="btn btn-outline btn-sm" data-act="add-new">${esc(t('adm.addNew'))}</button></div>` : ''}
+    </div>`;
+  }
+
+  /* ---------- pools ---------- */
+  function poolsHtml() {
+    return `<div class="card panel">
+      <p class="sub" style="margin-top:0">${esc(t('adm.poolsHint'))}</p>
+      ${dropped.length ? `<p class="status-line warn"><span class="ico">!</span><span>${esc(t('adm.dropped', { names: dropped.join(', ') }))}</span></p>` : ''}
+      <div class="adm-toolbar">
+        <input class="input" id="adm-q" type="search" placeholder="${esc(t('adm.search'))}" value="${esc(filter.q)}" autocomplete="off">
+        <label class="adm-check"><input type="checkbox" id="adm-none" ${filter.none ? 'checked' : ''}> ${esc(t('adm.onlyNone'))}</label>
+      </div>
+      <div class="adm-pools-wrap"><table class="adm-pools">
+        <thead><tr><th scope="col">${esc(t('adm.champion'))}</th>${POSITIONS.map((p) => `<th scope="col" title="${esc(t(`pos.${p}`))}"><img src="${ICON[p]}" alt="${esc(t(`pos.${p}`))}"><span data-count="${p}">${pools[p].size}</span></th>`).join('')}</tr></thead>
+        <tbody>${champs.map((c) => {
+          const none = POSITIONS.every((p) => !pools[p].has(c.id));
+          return `<tr data-id="${esc(c.id)}" class="${none ? 'none' : ''}">
+            <th scope="row"><span class="adm-champ"><img src="${champIcon(c.id)}" alt="" loading="lazy">${esc(c.name)}</span></th>
+            ${POSITIONS.map((p) => `<td><input type="checkbox" data-pos="${p}" aria-label="${esc(`${c.name} · ${t(`pos.${p}`)}`)}" ${pools[p].has(c.id) ? 'checked' : ''}></td>`).join('')}
+          </tr>`;
+        }).join('')}</tbody>
+      </table></div>
+    </div>
+    ${problems.pools.length ? `<div class="card panel"><div class="section-label" style="margin-top:0">${esc(t('adm.problems'))}</div>${problemList(problems.pools)}</div>` : ''}
+    ${saveBar('pools')}`;
+  }
+
+  function applyFilter() {
+    const q = norm(filter.q);
+    root.querySelectorAll('.adm-pools tbody tr').forEach((tr) => {
+      const c = byId.get(tr.dataset.id);
+      tr.hidden = !((!q || norm(c.name).includes(q)) && (!filter.none || tr.classList.contains('none')));
+    });
+  }
+
+  const poolsBody = () => Object.fromEntries(POSITIONS.map((p) => [p, [...pools[p]].map((id) => byId.get(id)?.name).filter(Boolean).sort((a, b) => a.localeCompare(b, 'en'))]));
+
+  /* ---------- fun builds ---------- */
+  function buildForm(kind, raw) {
+    const o = data.options;
+    const sel = (name, options, value) => {
+      const list = value && !options.some((x) => norm(x) === norm(value)) ? [value, ...options] : options;
+      return `<select class="input" name="${name}"><option value="">—</option>${list.map((x) => `<option ${value && norm(x) === norm(value) ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
+    };
+    const label = (l) => t(kind === 'theme' && (l === 'core' || l === 'optional') ? `adm.${l}Pool` : `adm.${l}`);
+    return `<div class="bform">
+      <div class="bgrid">
+        <label class="field">${esc(t('adm.name'))}<input class="input" name="name" value="${esc(raw.name || '')}" maxlength="40"></label>
+        <label class="field">${esc(t('adm.keystone'))}${sel('keystone', o.keystones, raw.keystone)}</label>
+        <label class="field">${esc(t('adm.secondary'))}${sel('secondary', o.styles, raw.secondary)}</label>
+        <label class="field">${esc(t('adm.spell1'))}${sel('spell0', o.spells, raw.spells?.[0])}</label>
+        <label class="field">${esc(t('adm.spell2'))}${sel('spell1', o.spells, raw.spells?.[1])}</label>
+        ${kind === 'curated' ? `
+        <label class="field">${esc(t('adm.skill'))}<input class="input" name="skill" value="${esc(raw.skill || '')}" placeholder="Q > E > W" maxlength="20"></label>
+        <label class="field">${esc(t('adm.minCore'))}<input class="input" type="number" name="minCore" min="1" max="6" value="${esc(raw.minCore ?? '')}"></label>` : ''}
+      </div>
+      ${LISTS.map((l) => `<div class="section-label">${esc(label(l))}</div>
+        <div class="chips" data-list="${l}">${(raw[l] || []).map(chipHtml).join('')}<input class="input chip-input" list="adm-items" placeholder="${esc(t('adm.addItem'))}" aria-label="${esc(label(l))}" autocomplete="off"></div>`).join('')}
+      <p class="item-legend">${esc(t('adm.formHint'))}</p>
+    </div>`;
+  }
+
+  function chipHtml(name) {
+    return `<span class="chip ${itemSet.has(norm(name)) ? '' : 'bad'}" data-v="${esc(name)}">${esc(name)}<button type="button" data-act="chip-rm" aria-label="${esc(`${t('adm.delete')}: ${name}`)}">×</button></span>`;
+  }
+
+  function buildRow(kind, key, raw) {
+    const id = `${kind}:${key}`;
+    const c = kind === 'curated' ? byNorm.get(norm(key)) : null;
+    const isOpen = open === id;
+    return `<div class="adm-build ${isOpen ? 'open' : ''}" data-build="${esc(id)}">
+      <div class="adm-build-head">
+        ${c ? `<img src="${champIcon(c.id)}" alt="" loading="lazy">` : '<span class="adm-theme-ic" aria-hidden="true">◆</span>'}
+        <span class="adm-build-title"><b>${esc(c?.name || key)}</b><small>${esc(raw.name || '—')}</small></span>
+        <button class="btn btn-ghost btn-sm" data-act="toggle">${esc(isOpen ? t('adm.done') : t('adm.edit'))}</button>
+        <button class="link-btn" data-act="delete">${esc(t('adm.delete'))}</button>
+      </div>
+      ${isOpen ? buildForm(kind, raw) : ''}
+    </div>`;
+  }
+
+  function buildsHtml() {
+    const curated = Object.entries(builds.curated).sort(([a], [b]) => a.localeCompare(b, 'en'));
+    const themes = Object.entries(builds.themes);
+    return `
+      <div class="card panel">
+        <div class="eyebrow">${esc(t('adm.curated'))}</div>
+        <p class="sub">${esc(t('adm.curatedHint'))}</p>
+        <form class="adm-add" data-form="curated">
+          <input class="input" name="entry" list="adm-champs" placeholder="${esc(t('adm.champion'))}" required autocomplete="off" aria-label="${esc(t('adm.champion'))}">
+          <button class="btn btn-outline btn-sm" type="submit">${esc(t('adm.newBuild'))}</button>
+        </form>
+        <div class="adm-builds">${curated.map(([key, raw]) => buildRow('curated', key, raw)).join('')}</div>
+      </div>
+      <div class="card panel">
+        <div class="eyebrow">${esc(t('adm.themes'))}</div>
+        <p class="sub">${esc(t('adm.themesHint'))}</p>
+        <form class="adm-add" data-form="theme">
+          <input class="input" name="entry" placeholder="${esc(t('adm.themeKey'))}" pattern="[a-z0-9_]{2,30}" required autocomplete="off" aria-label="${esc(t('adm.themeKey'))}">
+          <button class="btn btn-outline btn-sm" type="submit">${esc(t('adm.newTheme'))}</button>
+        </form>
+        <div class="adm-builds">${themes.map(([key, raw]) => buildRow('theme', key, raw)).join('')}</div>
+      </div>
+      <div class="card panel">
+        <div class="eyebrow">${esc(t('adm.policy'))}</div>
+        <p class="sub">${esc(t('adm.policyHint'))}</p>
+        <div class="table-wrap"><table class="adm-policy">
+          <thead><tr><th></th><th scope="col">${esc(t('adm.dmg.AD'))}</th><th scope="col">${esc(t('adm.dmg.AP'))}</th></tr></thead>
+          <tbody>${CLASSES.map((cls) => `<tr><th scope="row">${esc(t(`adm.class.${cls}`))}</th>${['AD', 'AP'].map((type) => `<td><div class="adm-tchips">${themes.map(([key, th]) => `
+            <button type="button" class="tchip" data-act="policy" data-type="${type}" data-cls="${cls}" data-theme="${esc(key)}" aria-pressed="${(builds.policy[type]?.[cls] || []).includes(key)}">${esc(th.name || key)}</button>`).join('')}</div></td>`).join('')}</tr>`).join('')}</tbody>
+        </table></div>
+      </div>
+      ${problems.builds.length ? `<div class="card panel"><div class="section-label" style="margin-top:0">${esc(t('adm.problems'))}</div>${problemList(problems.builds)}</div>` : ''}
+      ${saveBar('builds')}`;
+  }
+
+  const buildStore = (kind) => (kind === 'curated' ? builds.curated : builds.themes);
+  const rowKey = (el) => {
+    const id = el.closest('[data-build]').dataset.build;
+    const i = id.indexOf(':');
+    return { kind: id.slice(0, i), key: id.slice(i + 1) };
+  };
+
+  // Copies the open form into the draft (unknown fields of the build are kept).
+  function syncForm(form) {
+    const { kind, key } = rowKey(form);
+    const store = buildStore(kind);
+    const v = (n) => form.querySelector(`[name="${n}"]`)?.value.trim() ?? '';
+    const next = { ...store[key], name: v('name'), keystone: v('keystone'), secondary: v('secondary'), spells: [v('spell0'), v('spell1')].filter(Boolean) };
+    for (const l of LISTS) next[l] = [...form.querySelectorAll(`[data-list="${l}"] .chip`)].map((c) => c.dataset.v);
+    if (kind === 'curated') {
+      if (v('skill')) next.skill = v('skill'); else delete next.skill;
+      const min = parseInt(v('minCore'), 10);
+      if (min >= 1) next.minCore = min; else delete next.minCore;
+    }
+    store[key] = next;
+    const small = form.closest('[data-build]').querySelector('.adm-build-title small');
+    if (small) small.textContent = next.name || '—';
+    setDirty('builds');
+  }
+
+  // Picking from the list adds the item; Enter also adds unknown names (shown in red, the server rejects them).
+  function addChip(input, { onlyKnown = false } = {}) {
+    const value = input.value.trim();
+    if (!value) return;
+    const known = data.options.items.find((i) => norm(i.name) === norm(value));
+    if (onlyKnown && !known) return;
+    const name = known ? known.name : value;
+    const list = input.closest('[data-list]');
+    if (![...list.querySelectorAll('.chip')].some((c) => norm(c.dataset.v) === norm(name))) input.insertAdjacentHTML('beforebegin', chipHtml(name));
+    input.value = '';
+    syncForm(input.closest('.bform'));
+  }
+
+  /* ---------- events ---------- */
+  async function onClick(e) {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const act = b.dataset.act;
+    if (act === 'run') {
+      b.disabled = true;
+      try { data.patchCheck = await api('admin/patch-check', { method: 'POST' }); renderTab(); } catch (err) { errorToast(err); b.disabled = false; }
+    } else if (act === 'add-new') {
+      const list = data.patchCheck?.newChampions || [];
+      for (const c of list) if (pools[c.position] && byId.has(c.id)) pools[c.position].add(c.id);
+      dirty.pools = true;
+      tab = 'pools';
+      filter.q = '';
+      filter.none = false;
+      renderTab();
+      toast({ title: t('adm.addedNew', { n: list.length }), icon: '+' });
+    } else if (act === 'save') {
+      await save(b.dataset.kind, b);
+    } else if (act === 'discard') {
+      adopt(data, [b.dataset.kind]);
+      open = null;
+      renderTab();
+    } else if (act === 'reset') {
+      if (!(await confirmDialog(t('adm.resetConfirm'), { ok: t('adm.reset') }))) return;
+      const kind = b.dataset.kind;
+      try {
+        adopt(await api(`admin/overrides/${kind === 'pools' ? 'pools' : 'funbuilds'}`, { method: 'DELETE' }), [kind]);
+        open = null;
+        await recheck();
+        renderTab();
+        toast({ title: t('adm.saved') });
+      } catch (err) { errorToast(err); }
+    } else if (act === 'toggle') {
+      const id = b.closest('[data-build]').dataset.build;
+      open = open === id ? null : id;
+      renderTab();
+      if (open) root.querySelector(`[data-build="${CSS.escape(open)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    } else if (act === 'delete') {
+      const { kind, key } = rowKey(b);
+      const store = buildStore(kind);
+      if (!(await confirmDialog(t('adm.deleteConfirm', { name: kind === 'curated' ? key : (store[key]?.name || key) }), { ok: t('adm.delete') }))) return;
+      delete store[key];
+      if (kind === 'theme') {
+        for (const type of ['AD', 'AP']) for (const cls of Object.keys(builds.policy[type] || {})) builds.policy[type][cls] = builds.policy[type][cls].filter((x) => x !== key);
+      }
+      if (open === `${kind}:${key}`) open = null;
+      dirty.builds = true;
+      renderTab();
+    } else if (act === 'chip-rm') {
+      const form = b.closest('.bform');
+      b.closest('.chip').remove();
+      syncForm(form);
+    } else if (act === 'policy') {
+      const { type, cls, theme } = b.dataset;
+      builds.policy[type] = builds.policy[type] || {};
+      const list = builds.policy[type][cls] || [];
+      builds.policy[type][cls] = list.includes(theme) ? list.filter((x) => x !== theme) : [...list, theme];
+      b.setAttribute('aria-pressed', String(builds.policy[type][cls].includes(theme)));
+      setDirty('builds');
+    }
+  }
+
+  function onChange(e) {
+    const el = e.target;
+    if (el.matches('[data-pos]')) {
+      const tr = el.closest('tr');
+      const set = pools[el.dataset.pos];
+      if (el.checked) set.add(tr.dataset.id); else set.delete(tr.dataset.id);
+      tr.classList.toggle('none', POSITIONS.every((p) => !pools[p].has(tr.dataset.id)));
+      root.querySelector(`[data-count="${el.dataset.pos}"]`).textContent = set.size;
+      setDirty('pools');
+    } else if (el.id === 'adm-none') {
+      filter.none = el.checked;
+      applyFilter();
+    } else if (el.matches('.chip-input')) {
+      addChip(el, { onlyKnown: true });
+    } else if (el.closest('.bform')) {
+      syncForm(el.closest('.bform'));
+    }
+  }
+
+  function onInput(e) {
+    const el = e.target;
+    if (el.id === 'adm-q') { filter.q = el.value; applyFilter(); } else if (el.closest('.bform') && !el.matches('.chip-input')) syncForm(el.closest('.bform'));
+  }
+
+  function onKeydown(e) {
+    if (e.key === 'Enter' && e.target.matches('.chip-input')) { e.preventDefault(); addChip(e.target); }
+  }
+
+  function onSubmit(e) {
+    const form = e.target.closest('[data-form]');
+    if (!form) return;
+    e.preventDefault();
+    const value = form.elements.entry.value.trim();
+    if (form.dataset.form === 'curated') {
+      const c = byNorm.get(norm(value));
+      if (!c) { toast({ title: t('adm.unknownChamp'), kind: 'error', icon: '!' }); return; }
+      const existing = Object.keys(builds.curated).find((k) => norm(k) === norm(c.name));
+      if (!existing) builds.curated[c.name] = { name: '', keystone: '', secondary: '', spells: ['Flash'], core: [], optional: [], situational: [], boots: [], minCore: 1 };
+      open = `curated:${existing || c.name}`;
+    } else {
+      const key = value.toLowerCase();
+      if (!builds.themes[key]) builds.themes[key] = { name: '', keystone: '', secondary: '', spells: ['Flash'], core: [], optional: [], situational: [], boots: [] };
+      open = `theme:${key}`;
+    }
+    dirty.builds = true;
+    renderTab();
+    root.querySelector(`[data-build="${CSS.escape(open)}"] input[name="name"]`)?.focus();
+  }
+
+  // After a save the stored check result is refreshed, so the overview shows the current state.
+  async function recheck() {
+    try { data.patchCheck = await api('admin/patch-check', { method: 'POST' }); } catch { /* shown on the next manual check */ }
+  }
+
+  async function save(kind, btn) {
+    btn.disabled = true;
+    try {
+      const res = kind === 'pools'
+        ? await api('admin/pools', { method: 'PUT', body: { pools: poolsBody() } })
+        : await api('admin/funbuilds', { method: 'PUT', body: { funbuilds: builds } });
+      adopt(res, [kind]);
+      if (kind === 'builds') open = null;
+      await recheck();
+      renderTab();
+      toast({ title: t('adm.saved') });
+    } catch (err) {
+      btn.disabled = false;
+      if (err.code === 'invalid_data') {
+        problems[kind] = err.data?.problems || [];
+        renderTab();
+        root.querySelector('.adm-problems')?.closest('.card')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        toast({ title: t('adm.invalid'), kind: 'error', icon: '!' });
+      } else if (err.status === 401) {
+        if (await relogin()) await save(kind, btn);
+      } else errorToast(err);
+    }
+  }
+
+  // The admin cookie lasts 8 hours; sign in again without losing the drafts.
+  function relogin() {
+    return new Promise((resolve) => {
+      let ok = false;
+      const dlg = modal(`<h2>${esc(t('adm.expired'))}</h2>
+        <form id="adm-relogin" class="adm-login">
+          <label class="field">${esc(t('adm.password'))}<input class="input" type="password" name="password" autocomplete="current-password" required></label>
+          <button class="btn btn-gold" type="submit">${esc(t('adm.login'))}</button>
+        </form>`, { onClose: () => resolve(ok), label: t('adm.expired') });
+      const form = dlg.el.querySelector('#adm-relogin');
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await api('admin/login', { method: 'POST', body: { password: form.password.value } });
+          ok = true;
+          closeModal();
+        } catch (err) {
+          if (err.code === 'wrong_password') { toast({ title: t('adm.wrong'), kind: 'error', icon: '!' }); form.password.select(); } else errorToast(err);
+        }
+      });
+    });
+  }
+
+  await load();
+  return () => {
+    window.removeEventListener('beforeunload', onBeforeUnload);
+    document.title = 'LeagueSlots';
+  };
+}

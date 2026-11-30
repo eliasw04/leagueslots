@@ -127,3 +127,46 @@ export function checksHtml(result, lang = getLang()) {
 }
 
 export const timeText = (date) => relTime(date, getLang());
+
+// Achievement medallions (own icons). Locked badges show their progress.
+const ACH_ICON = {
+  first_win: '<path d="M14.5 4.5 20 4l-.5 5.5-8.8 8.8-4.9-4.9z"/><path d="M8.6 13.6 5 17.2M10.4 15.4 6.8 19M4 20l1.5-1.5"/>',
+  first_gold: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/>',
+  all_roles: '<path d="M12 3.5l8.1 5.9-3.1 9.6H7l-3.1-9.6z"/><circle cx="12" cy="12" r="1.6"/>',
+  team_win: '<circle cx="9" cy="8.5" r="2.8"/><circle cx="16.2" cy="9.4" r="2.3"/><path d="M3.8 19.5c.4-3.2 2.6-5.2 5.2-5.2s4.8 2 5.2 5.2M14.6 14.4c2.8-.3 5 1.6 5.6 4.6"/>',
+  streak_3: '<path d="M12 3.5c.8 3.8 5.2 5.4 5.2 10.2a5.2 5.2 0 0 1-10.4 0c0-2.6 1.5-3.8 2-5.4 1 1.6 1.9 2.1 2.6 2.1-.6-2.6.2-4.8.6-6.9z"/>',
+  collector_10: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  gold_5: '<path d="M7 4h10l3.5 5.5L12 20 3.5 9.5z"/><path d="M3.5 9.5h17M9.5 4 12 9.5 14.5 4M12 9.5V20"/>',
+  all_classes: '<path d="M12 3.5l7.5 2.8v5.5c0 4.6-3.2 7.6-7.5 8.7-4.3-1.1-7.5-4.1-7.5-8.7V6.3z"/><path d="M12 8v8M8 12h8"/>',
+  points_1000: '<path d="M8 20h8M12 16.5V20M7 4h10v4.5a5 5 0 0 1-10 0z"/><path d="M7 6H4.5v1a3 3 0 0 0 3 3M17 6h2.5v1a3 3 0 0 1-3 3"/>',
+  season_podium: '<path d="M3.5 8.5 8 12.2l4-6.7 4 6.7 4.5-3.7-1.8 10H5.3z"/>',
+};
+ACH_ICON.collector_25 = ACH_ICON.collector_10;
+ACH_ICON.collector_50 = ACH_ICON.collector_10;
+
+export function achievementHtml(a, lang = getLang(), { extra = false } = {}) {
+  const nf = new Intl.NumberFormat(lang);
+  const title = `${t(`ach.${a.id}.name`)} – ${t(`ach.${a.id}.desc`)}`;
+  return `<div class="ach ${a.tier} ${a.unlocked ? 'on' : 'off'} ${extra ? 'extra' : ''}" title="${esc(title)}">
+    <span class="medal" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${ACH_ICON[a.id] || ''}</svg></span>
+    <span class="ach-text"><b>${esc(t(`ach.${a.id}.name`))}</b><span>${esc(t(`ach.${a.id}.desc`))}</span>
+      ${a.unlocked
+        ? `<small>✓ ${esc(a.at ? new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(new Date(a.at)) : '')}</small>`
+        : `<span class="ach-bar"><span style="width:${Math.round((a.progress / a.target) * 100)}%"></span></span><small>${esc(nf.format(a.progress))} / ${esc(nf.format(a.target))}</small>`}
+    </span>
+  </div>`;
+}
+
+// Small yes/no dialog. Resolves true only when the action button is pressed.
+export function confirmDialog(text, { ok = t('close'), danger = true } = {}) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => { if (!done) { done = true; resolve(v); } };
+    const dlg = modal(`<p style="color:var(--fg-2);margin:4px 32px 0 0;line-height:1.5">${esc(text)}</p>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap">
+        <button class="btn btn-ghost" data-close>${esc(t('cancel'))}</button>
+        <button class="btn ${danger ? 'btn-danger' : 'btn-gold'}" id="cf-ok">${esc(ok)}</button>
+      </div>`, { onClose: () => finish(false), label: text });
+    dlg.el.querySelector('#cf-ok').addEventListener('click', () => { finish(true); closeModal(); });
+  });
+}

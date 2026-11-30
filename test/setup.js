@@ -8,6 +8,8 @@ process.env.PGLITE_DIR = ':memory:';
 process.env.RIOT_API_KEY = 'RGAPI-test-only';
 process.env.PUBLIC_BASE_URL = 'http://localhost:3000';
 process.env.GOLD_CHANCE = '0.1';
+process.env.ADMIN_PASSWORD = 'admin-test-password';
+delete process.env.PATCH_WEBHOOK_URL;
 delete process.env.DATABASE_URL;
 delete process.env.DATABASE_URL_POOLED;
 delete process.env.POSTGRES_URL;

@@ -11,7 +11,7 @@ const vercel = JSON.parse(readFileSync(join(projectRoot, 'vercel.json'), 'utf8')
 const globalHeaders = vercel.headers.find((h) => h.source === '/(.*)').headers;
 
 const publicDir = join(projectRoot, 'public');
-const SPA = [/^\/$/, /^\/play$/, /^\/collection$/, /^\/leaderboard$/, /^\/privacy$/, /^\/impressum$/, /^\/u\/[^/]+$/, /^\/room\/[^/]+$/];
+const SPA = [/^\/$/, /^\/play$/, /^\/collection$/, /^\/leaderboard$/, /^\/privacy$/, /^\/impressum$/, /^\/admin$/, /^\/u\/[^/]+$/, /^\/room\/[^/]+$/];
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',

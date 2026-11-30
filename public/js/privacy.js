@@ -20,12 +20,16 @@ const DE = (contact) => `
 
   <h2>Rangliste und öffentliches Profil</h2>
   <p>In der Rangliste und auf öffentlichen Profilen erscheinst du nur, wenn du zustimmst (Art. 6 Abs. 1 lit. a DSGVO). Sichtbar sind dann Riot-ID, Profilsymbol, Punkte, Sammlung und geschaffte Fun Builds; die Challenge-Historie nur, wenn du sie zusätzlich freigibst. Die Zustimmung kannst du jederzeit unter „Datenschutz &amp; Einstellungen“ widerrufen.</p>
+  <p>Saison-Ranglisten (ein Kalendermonat) und Abzeichen werden aus denselben verifizierten Matches berechnet; dafür speichern wir nichts zusätzlich.</p>
+
+  <h2>Freunde</h2>
+  <p>Andere angemeldete Spieler können dir über deine Riot-ID eine Freundschaftsanfrage schicken. Wir speichern die offene Anfrage (wer, an wen, wann) und nach deiner Annahme die Freundschaft. Erst wenn du annimmst, seht ihr euch gegenseitig in der Freundes-Rangliste und könnt eure Profile öffnen – auch wenn eines davon nicht öffentlich ist. Abgelehnte Anfragen werden sofort gelöscht, Freundschaften kannst du jederzeit beenden. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.</p>
 
   <h2>Cookies und lokaler Speicher</h2>
   <ul>
     <li><code>ls_session</code> – hält dich angemeldet (30 Tage, HttpOnly). Auf dem Server liegt nur ein Hash davon.</li>
     <li><code>ls_oauth</code> – schützt die Riot-Anmeldung vor Fälschung (10 Minuten).</li>
-    <li>Im lokalen Speicher deines Browsers merken wir uns Sprache, Sound, Positionsfilter, Spielmodus, Teamgröße, Sammlungsfilter, den Gold-Spin-Zähler ohne Account und Zugangsschlüssel zu Team-Räumen. Diese Daten verlassen dein Gerät nicht.</li>
+    <li>Im lokalen Speicher deines Browsers merken wir uns Sprache, Sound, Positionsfilter, Spielmodus, Teamgröße, Sammlungsfilter, den Gold-Spin-Zähler ohne Account und Zugangsschlüssel zu Team-Räumen. Außerdem liegt dort dein Roll-Verlauf (die letzten 20 Rolls mit Builds). Diese Daten verlassen dein Gerät nicht.</li>
   </ul>
   <p>Es gibt keine Werbe- oder Analyse-Cookies und kein Tracking.</p>
 
@@ -36,7 +40,7 @@ const DE = (contact) => `
   </ul>
 
   <h2>Speicherdauer</h2>
-  <p>Deine Daten bleiben gespeichert, bis du deinen Account löschst. Sitzungen laufen nach 30 Tagen ab, Team-Räume nach 12 Stunden Inaktivität.</p>
+  <p>Deine Daten bleiben gespeichert, bis du deinen Account löschst; dabei werden auch Freundschaften und Anfragen gelöscht. Sitzungen laufen nach 30 Tagen ab, Team-Räume nach 12 Stunden Inaktivität.</p>
 
   <h2>Deine Rechte</h2>
   <p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit und Widerspruch sowie auf Beschwerde bei einer Datenschutz-Aufsichtsbehörde. Unter „Datenschutz &amp; Einstellungen“ kannst du alle Daten als Datei herunterladen und deinen Account sofort vollständig löschen.</p>
@@ -61,12 +65,16 @@ const EN = (contact) => `
 
   <h2>Leaderboard and public profile</h2>
   <p>You only appear on the leaderboard and on public profiles if you agree (Art. 6(1)(a) GDPR). Shown are your Riot ID, profile icon, points, collection and completed Fun Builds; your challenge history only if you also enable it. You can withdraw consent any time under “Privacy &amp; settings”.</p>
+  <p>Season rankings (one calendar month) and badges are calculated from the same verified matches; nothing extra is stored for them.</p>
+
+  <h2>Friends</h2>
+  <p>Other signed-in players can send you a friend request using your Riot ID. We store the open request (who, to whom, when) and, once you accept, the friendship. Only after you accept do you see each other in the friends ranking and can open each other’s profiles — even if one of them is not public. Declined requests are deleted immediately, and you can end a friendship at any time. Legal basis: Art. 6(1)(b) GDPR.</p>
 
   <h2>Cookies and local storage</h2>
   <ul>
     <li><code>ls_session</code> – keeps you signed in (30 days, HttpOnly). The server only keeps a hash of it.</li>
     <li><code>ls_oauth</code> – protects the Riot sign-in against forgery (10 minutes).</li>
-    <li>Your browser’s local storage remembers language, sound, position pools, play mode, team size, collection filter, the guest Gold Spin counter and team room keys. This data never leaves your device.</li>
+    <li>Your browser’s local storage remembers language, sound, position pools, play mode, team size, collection filter, the guest Gold Spin counter and team room keys. It also holds your roll history (your last 20 rolls with their builds). This data never leaves your device.</li>
   </ul>
   <p>There are no advertising or analytics cookies and no tracking.</p>
 
@@ -77,7 +85,7 @@ const EN = (contact) => `
   </ul>
 
   <h2>Retention</h2>
-  <p>Your data is kept until you delete your account. Sessions expire after 30 days, team rooms after 12 hours of inactivity.</p>
+  <p>Your data is kept until you delete your account; friendships and requests are deleted with it. Sessions expire after 30 days, team rooms after 12 hours of inactivity.</p>
 
   <h2>Your rights</h2>
   <p>You have the right to access, rectification, erasure, restriction, data portability and objection, and to lodge a complaint with a data protection authority. Under “Privacy &amp; settings” you can download all your data and delete your account immediately.</p>

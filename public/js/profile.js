@@ -1,11 +1,20 @@
 // Public player profile (only for players who opted in; owners always see their own).
 import { api } from './api.js';
 import { t, getLang } from './i18n.js';
-import { esc, fmtNum, fmtDate, on } from './util.js';
-import { errorToast, positionPill, spinPill, statusPill, timeText } from './ui.js';
-import { state, settingsDialog } from './app.js';
+import { esc, fmtNum, fmtDate, on, emit } from './util.js';
+import { errorToast, toast, positionPill, spinPill, statusPill, timeText, achievementHtml, confirmDialog } from './ui.js';
+import { state, settingsDialog, refreshMe } from './app.js';
 
 const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
+
+// Friend button on other players' profiles; both players have to agree.
+function friendHtml(f) {
+  if (!f) return '';
+  if (f === 'friends') return `<span class="pill ok">✓ ${esc(t('fr.friends'))}</span><button class="link-btn" data-fr="remove">${esc(t('fr.remove'))}</button>`;
+  if (f === 'outgoing') return `<span class="pill">${esc(t('fr.pending'))}</span><button class="link-btn" data-fr="cancel">${esc(t('fr.cancel'))}</button>`;
+  if (f === 'incoming') return `<button class="btn btn-gold btn-sm" data-fr="accept">${esc(t('fr.acceptProfile'))}</button><button class="link-btn" data-fr="decline">${esc(t('fr.decline'))}</button>`;
+  return `<button class="btn btn-outline btn-sm" data-fr="add">+ ${esc(t('fr.addProfile'))}</button>`;
+}
 
 export async function mount(root, { params }) {
   async function load() {
@@ -27,6 +36,9 @@ export async function mount(root, { params }) {
     const done = pct(c.completed, c.total);
     const gold = pct(c.gold, c.total);
     const nf = (v) => new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(v);
+    // On phones only the unlocked badges and the three closest ones are shown at first.
+    const closest = p.achievements.filter((a) => !a.unlocked).sort((x, y) => y.progress / y.target - x.progress / x.target).slice(0, 3).map((a) => a.id);
+    const extraBadges = new Set(p.achievements.filter((a) => !a.unlocked && !closest.includes(a.id)).map((a) => a.id));
 
     root.innerHTML = `
       <section class="card profile-head">
@@ -37,9 +49,13 @@ export async function mount(root, { params }) {
             ${p.rank ? `<span class="pill ${p.rank <= 3 ? 'gold' : ''}">${esc(t('pr.rank'))} #${fmtNum(p.rank, lang)}</span>` : ''}
             ${p.isTest ? `<span class="pill">${esc(t('test'))}</span>` : ''}
             ${p.isOwner ? `<button class="btn btn-ghost btn-sm" id="pr-settings">${esc(t('pr.edit'))}</button>` : ''}
+            ${state.me?.user ? friendHtml(p.friendship) : ''}
           </div>
         </div>
-        <div class="big"><b>${fmtNum(s.points, lang)}</b><span>${esc(t('pr.points'))}</span></div>
+        <div class="bigs">
+          <div class="big"><b>${fmtNum(s.points, lang)}</b><span>${esc(t('pr.points'))}</span></div>
+          <div class="big season"><b>${fmtNum(p.season.points, lang)}</b><span>${esc(t('pr.season'))}${p.season.rank ? ` · #${fmtNum(p.season.rank, lang)}` : ''}</span></div>
+        </div>
       </section>
       ${p.isOwner && !p.isPublic ? `<p class="status-line" style="margin:0 0 18px"><span class="ico">ⓘ</span><span>${esc(t('pr.private'))}</span></p>` : ''}
       <div class="stats">
@@ -49,6 +65,11 @@ export async function mount(root, { params }) {
         <div class="card stat"><div class="k">${esc(t('col.progress'))}</div><div class="v">${nf(done)} %</div><div class="bar-track"><div class="bar-fill" style="width:${done}%"></div></div></div>
         <div class="card stat"><div class="k">${esc(t('col.goldProgress'))}</div><div class="v gold">${nf(gold)} %</div><div class="bar-track"><div class="bar-fill gold" style="width:${gold}%"></div></div></div>
       </div>
+      <section class="card panel" style="margin-bottom:18px">
+        <div class="eyebrow">★ ${esc(t('ach.title'))} <span class="ach-count">${esc(t('ach.count', { n: p.achievements.filter((a) => a.unlocked).length, total: p.achievements.length }))}</span></div>
+        <div class="ach-grid">${p.achievements.map((a) => achievementHtml(a, lang, { extra: extraBadges.has(a.id) })).join('')}</div>
+        ${extraBadges.size ? `<button class="link-btn ach-more" id="ach-more">${esc(t('ach.showAll', { n: p.achievements.length }))}</button>` : ''}
+      </section>
       <div class="two-col">
         <section class="card panel">
           <div class="eyebrow">${esc(t('pr.collection'))}</div>
@@ -71,6 +92,32 @@ export async function mount(root, { params }) {
           : `<p class="empty" style="padding:24px 0 8px">${esc(t('pr.none'))}</p>`}
       </section>` : ''}`;
     root.querySelector('#pr-settings')?.addEventListener('click', settingsDialog);
+    root.querySelector('#ach-more')?.addEventListener('click', (e) => {
+      root.querySelector('.ach-grid').classList.add('all');
+      e.currentTarget.remove();
+    });
+    root.querySelector('.profile-head')?.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-fr]');
+      if (!b) return;
+      const slug = encodeURIComponent(p.slug);
+      const kind = b.dataset.fr;
+      if (kind === 'remove' && !(await confirmDialog(t('fr.removeConfirm', { name: `${p.gameName}#${p.tagLine}` }), { ok: t('fr.remove') }))) return;
+      b.disabled = true;
+      try {
+        if (kind === 'add') {
+          const r = await api('friends/requests', { method: 'POST', body: { slug: p.slug } });
+          toast({ title: t(r.status === 'friends' ? 'fr.nowFriends' : 'fr.sent'), icon: '✓' });
+        } else if (kind === 'accept') {
+          await api(`friends/requests/${slug}/accept`, { method: 'POST' });
+          toast({ title: t('fr.nowFriends'), icon: '✓' });
+        } else if (kind === 'decline') await api(`friends/requests/${slug}/decline`, { method: 'POST' });
+        else if (kind === 'cancel') await api(`friends/requests/${slug}`, { method: 'DELETE' });
+        else if (kind === 'remove') await api(`friends/${slug}`, { method: 'DELETE' });
+        await refreshMe();
+        emit('friends-changed');
+        load();
+      } catch (err) { errorToast(err); b.disabled = false; }
+    });
   }
 
   let lastKey = `${state.me?.user?.publicProfile}|${state.me?.user?.publicHistory}|${state.me?.stats?.points}`;
@@ -78,6 +125,7 @@ export async function mount(root, { params }) {
     const key = `${state.me?.user?.publicProfile}|${state.me?.user?.publicHistory}|${state.me?.stats?.points}`;
     if (key !== lastKey) { lastKey = key; load(); }
   });
+  const offFriends = on('friends-changed', (e) => { if (e.detail?.from === 'dialog') load(); });
   await load();
-  return () => { off(); document.title = 'LeagueSlots'; };
+  return () => { off(); offFriends(); document.title = 'LeagueSlots'; };
 }

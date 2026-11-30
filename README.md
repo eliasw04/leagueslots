@@ -7,7 +7,13 @@ keine käuflichen Spins.
 
 - **Spielen**: Solo oder Team (Duo, Trio, Squad, Full Team), Raum per Einladungslink, Gold-Spin-Zähler oben rechts
 - **Sammlung**: alle Champions (neue kommen automatisch über Data Dragon dazu), grau → farbig → Gold
-- **Rangliste**: nur verbundene Spieler, die zugestimmt haben; Punkte ausschließlich aus verifizierten Matches
+- **Rangliste**: nur verbundene Spieler, die zugestimmt haben; Punkte ausschließlich aus verifizierten Matches.
+  Monatliche Saison (Kalendermonat, Europe/Berlin) oder Gesamt, für alle oder nur mit Freunden
+- **Abzeichen**: 12 Stück (z. B. Erster Sieg, Goldrausch, Allrounder, Sammler I–III, Saison-Podium), berechnet aus
+  verifizierten Matches, gesperrte zeigen den Fortschritt
+- **Freunde**: Anfrage per Riot-ID oder Profil, erst nach Annahme in der Freundes-Rangliste
+- **Roll-Verlauf**: die letzten 20 Rolls mit Builds, nur im Browser gespeichert
+- **Admin-Seite** `/admin`: Pools und Fun Builds ohne Code pflegen, wöchentlicher automatischer Patch-Check
 - 7 Sprachen (DE, EN, ES, FR, ZH, JA, KO), Champion-, Item-, Runen- und Zaubernamen kommen lokalisiert von Riot
 
 ---
@@ -17,7 +23,7 @@ keine käuflichen Spins.
 | Bereich | Stand |
 |---|---|
 | Rollen, Animationen, Sounds, Solo/Team, Räume | fertig, ohne Account nutzbar |
-| Challenges, Match-Prüfung, Fun-Build-Prüfung, Punkte, Anti-Cheat | fertig und getestet (35 automatische Tests) |
+| Challenges, Match-Prüfung, Fun-Build-Prüfung, Punkte, Anti-Cheat | fertig und getestet (automatische Tests) |
 | Sammlung, Rangliste, Profile, Datenschutz-Einstellungen, Datenexport, Account löschen | fertig |
 | **Riot-Anmeldung (RSO)** | Code fertig. **Braucht Riots Produktionsfreigabe + RSO-Zugang** (siehe unten). Bis dahin zeigt die Seite ehrlich „noch nicht freigeschaltet“. |
 | **Automatisches Match-Tracking** | Code fertig. **Braucht einen Riot-API-Key.** |
@@ -118,6 +124,8 @@ Die Serverfunktion läuft in Frankfurt (`"regions": ["fra1"]` in `vercel.json`),
 | `CRON_SECRET` | Zufallswert (schützt den Hintergrund-Abgleich) |
 | `OPERATOR_CONTACT` | Name, Anschrift, E-Mail (Zeilenumbruch als `\n`) |
 | `RIFT_IMAGE_URL` | optional, nur mit Nutzungsrecht (siehe Rechtliches) |
+| `ADMIN_PASSWORD` | Passwort für `/admin`, mind. 12 Zeichen, als **Secret** anlegen |
+| `PATCH_WEBHOOK_URL` | optional: Discord-Webhook, der das Ergebnis des wöchentlichen Patch-Checks bekommt |
 
 3. **Domain**: leagueslots.gg bei einem Registrar kaufen, der .gg anbietet. Dann in Vercel unter **Settings → Domains**
    hinzufügen und die angezeigten DNS-Einträge beim Registrar eintragen.
@@ -170,6 +178,21 @@ Spieler jede Bedingung mit ✓/✗ und Begründung.
 ---
 
 ## Pflege bei jedem League-Patch
+
+**Ohne Code über `/admin`** (Passwort aus `ADMIN_PASSWORD`; die Anmeldung gilt 8 Stunden, 5 Fehlversuche pro
+15 Minuten):
+- **Patch-Check**: läuft automatisch jeden Montag (`/api/cron/patch-check`, 06:41 UTC) und auf Knopfdruck. Er meldet
+  neue Champions ohne Pool sowie Items, Runen oder Zauber, die es nicht mehr gibt. Mit `PATCH_WEBHOOK_URL` kommt bei
+  Problemen oder einem neuen Patch eine Discord-Nachricht.
+- **Pools**: pro Champion die rollbaren Positionen anhaken.
+- **Fun Builds**: handgemachte Builds pro Champion, Themen für generierte Builds und welche Themen zu welcher Klasse
+  passen.
+
+Gespeichert wird nur, was zum aktuellen Patch passt (sonst zeigt die Seite die Probleme). Änderungen liegen in der
+Datenbank (`app_settings`) und sind nach spätestens einer Minute live; „Auf Standard zurücksetzen“ nimmt wieder die
+Dateien aus `data/`. Bereits gerollte Challenges behalten ihren Build.
+
+**Oder im Code:**
 
 ```bash
 npm run validate-data

@@ -13,6 +13,7 @@ const VIEWS = {
   leaderboard: () => import('./leaderboard.js'),
   profile: () => import('./profile.js'),
   privacy: () => import('./privacy.js'),
+  admin: () => import('./admin.js'),
   imprint: () => import('./imprint.js'),
 };
 
@@ -23,6 +24,7 @@ function routeOf(path) {
   if (path.startsWith('/collection')) return { view: 'collection', params: {} };
   if (path.startsWith('/leaderboard')) return { view: 'leaderboard', params: {} };
   if (path.startsWith('/privacy')) return { view: 'privacy', params: {} };
+  if (path.startsWith('/admin')) return { view: 'admin', params: {} };
   if (path.startsWith('/impressum')) return { view: 'imprint', params: {} };
   return { view: 'play', params: {} };
 }
@@ -54,7 +56,8 @@ function accountHtml() {
   const me = state.me?.user;
   if (!me) return `<button class="btn btn-outline btn-sm connect-btn" id="connect" aria-label="${esc(t('connect'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="8" r="4"/><path d="M3 20c0-3.6 3.1-6 7-6s7 2.4 7 6M19 8v6M16 11h6"/></svg><span class="lbl">${esc(t('connect'))}</span></button>`;
   const avatar = me.icon ? `<img src="${me.icon}" alt="">` : `<span class="avatar-fallback">${esc(me.gameName[0] || '?')}</span>`;
-  return `<button class="account" id="account" aria-haspopup="true">${avatar}<span class="rid">${esc(me.gameName)}<small>#${esc(me.tagLine)}</small></span></button>`;
+  const req = state.me.friendRequests || 0;
+  return `<button class="account" id="account" aria-haspopup="true">${avatar}<span class="rid">${esc(me.gameName)}<small>#${esc(me.tagLine)}</small></span>${req ? `<span class="req-dot" aria-label="${esc(t('fr.incoming'))}">${req}</span>` : ''}</button>`;
 }
 
 export function renderNav() {
@@ -118,12 +121,14 @@ function bindNav() {
     const u = state.me.user;
     const menu = popMenu(e.currentTarget, `
       <a href="/u/${u.slug}" data-link role="menuitem">${esc(t('menu.profile'))}</a>
+      <button data-act="friends" role="menuitem">${esc(t('menu.friends'))}${state.me.friendRequests ? ` <span class="req-dot inline">${state.me.friendRequests}</span>` : ''}</button>
       <button data-act="settings" role="menuitem">${esc(t('menu.settings'))}</button>
       <button data-act="lang" role="menuitem">🌐 ${esc(t('menu.language'))}</button>
       <button data-act="logout" role="menuitem">${esc(t('menu.disconnect'))}</button>`);
     menu.addEventListener('click', (ev) => {
       const act = ev.target.closest('[data-act]')?.dataset.act;
       if (act === 'settings') { menu.remove(); settingsDialog(); }
+      if (act === 'friends') { menu.remove(); friendsDialog(); }
       if (act === 'lang') { menu.remove(); languageMenu(e.currentTarget); }
       if (act === 'logout') { menu.remove(); logout(); }
     });
@@ -197,6 +202,78 @@ function maybeConsent() {
   });
 }
 
+// Friends: add by Riot ID, answer requests, remove friends. Both players have to agree.
+export function friendsDialog() {
+  if (!state.me?.user) { connectFlow(); return; }
+  const dlg = modal(`
+    <h2>${esc(t('fr.title'))}</h2>
+    <p style="color:var(--fg-2);margin:0 0 14px">${esc(t('fr.hint'))}</p>
+    <form id="fr-add" class="fr-add">
+      <input class="input" name="riotId" placeholder="Name#TAG" autocomplete="off" required aria-label="${esc(t('fr.riotId'))}">
+      <button class="btn btn-gold btn-sm" type="submit">${esc(t('fr.send'))}</button>
+    </form>
+    <div id="fr-body"><p class="empty" style="padding:18px 0">${esc(t('loading'))}</p></div>`, { label: t('fr.title') });
+  const body = dlg.el.querySelector('#fr-body');
+  const person = (p, actions) => `<li class="fr-row">
+      ${p.icon ? `<img src="${p.icon}" alt="">` : `<span class="avatar-fallback">${esc((p.gameName || '?')[0])}</span>`}
+      <a href="/u/${esc(p.slug)}" data-link class="fr-name">${esc(p.gameName)}<small>#${esc(p.tagLine)}</small></a>
+      ${p.points !== undefined ? `<span class="fr-pts">${fmtNum(p.points, getLang())}</span>` : ''}
+      <span class="fr-act">${actions}</span></li>`;
+  const act = (slug, kind, label, cls = 'btn-ghost') => `<button class="btn ${cls} btn-sm" data-fr="${kind}" data-slug="${esc(slug)}">${esc(label)}</button>`;
+  async function load() {
+    let d;
+    try { d = await api('friends'); } catch (err) { errorToast(err); return; }
+    body.innerHTML = `
+      ${d.incoming.length ? `<div class="section-label">${esc(t('fr.incoming'))}</div><ul class="fr-list">${d.incoming.map((p) => person(p, act(p.slug, 'accept', t('fr.accept'), 'btn-gold') + act(p.slug, 'decline', t('fr.decline')))).join('')}</ul>` : ''}
+      <div class="section-label">${esc(t('fr.list'))}</div>
+      ${d.friends.length ? `<ul class="fr-list">${d.friends.map((p) => person(p, act(p.slug, 'remove', t('fr.remove')))).join('')}</ul>` : `<p style="color:var(--muted);margin:0">${esc(t('fr.none'))}</p>`}
+      ${d.outgoing.length ? `<div class="section-label">${esc(t('fr.outgoing'))}</div><ul class="fr-list">${d.outgoing.map((p) => person(p, act(p.slug, 'cancel', t('fr.cancel')))).join('')}</ul>` : ''}`;
+  }
+  const changed = async () => { await load(); await refreshMe(); emit('friends-changed', { from: 'dialog' }); };
+  dlg.el.querySelector('#fr-add').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const input = e.target.riotId;
+    try {
+      const r = await api('friends/requests', { method: 'POST', body: { riotId: input.value.trim() } });
+      toast({ title: t(r.status === 'friends' ? 'fr.nowFriends' : 'fr.sent'), icon: '✓' });
+      input.value = '';
+      await changed();
+    } catch (err) {
+      if (err.code === 'player_not_found') toast({ title: t('fr.notFound'), kind: 'error', icon: '!' });
+      else if (err.code === 'invalid_riot_id') toast({ title: t('fr.riotId'), kind: 'error', icon: '!' });
+      else if (err.code === 'cannot_add_self') toast({ title: t('fr.self'), kind: 'error', icon: '!' });
+      else if (err.code === 'too_many_requests') toast({ title: t('err.rate'), kind: 'error', icon: '!' });
+      else errorToast(err);
+    }
+  });
+  body.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-fr]');
+    if (!b) return;
+    // Removing a friend needs a second tap (a confirm dialog would close this one).
+    if (b.dataset.fr === 'remove' && !b.dataset.armed) {
+      b.dataset.armed = '1';
+      b.textContent = `${t('fr.remove')}?`;
+      b.classList.replace('btn-ghost', 'btn-danger');
+      setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = t('fr.remove'); b.classList.replace('btn-danger', 'btn-ghost'); } }, 4000);
+      return;
+    }
+    const slug = encodeURIComponent(b.dataset.slug);
+    const calls = {
+      accept: () => api(`friends/requests/${slug}/accept`, { method: 'POST' }),
+      decline: () => api(`friends/requests/${slug}/decline`, { method: 'POST' }),
+      cancel: () => api(`friends/requests/${slug}`, { method: 'DELETE' }),
+      remove: () => api(`friends/${slug}`, { method: 'DELETE' }),
+    };
+    b.disabled = true;
+    try {
+      await calls[b.dataset.fr]();
+      if (b.dataset.fr === 'accept') toast({ title: t('fr.nowFriends'), icon: '✓' });
+      await changed();
+    } catch (err) { errorToast(err); b.disabled = false; }
+  });
+  load();
+}
+
 export function settingsDialog() {
   const u = state.me?.user;
   if (!u) return;
@@ -253,6 +330,18 @@ function notifyTransitions(prev, next) {
   if (next.rank && lastRank && next.rank < lastRank) toast({ title: t('toast.rank'), sub: t('toast.rankSub', { rank: next.rank }), kind: 'gold', icon: '▲' });
 }
 
+// New badges and friend requests since the last update (never on the first load).
+function notifySocial(prev, next) {
+  if (!prev?.user || !next?.user || prev.user.slug !== next.user.slug) return;
+  const had = new Set(prev.achievements || []);
+  for (const id of (next.achievements || []).filter((a) => !had.has(a)).slice(0, 3)) {
+    toast({ title: t('toast.achievement'), sub: t(`ach.${id}.name`), kind: 'gold', icon: '★' });
+  }
+  if ((next.friendRequests || 0) > (prev.friendRequests || 0)) {
+    toast({ title: t('toast.friendRequest'), sub: t('menu.friends'), icon: '+' });
+  }
+}
+
 export async function refreshMe({ manual = false } = {}) {
   const prev = state.me;
   try {
@@ -263,8 +352,10 @@ export async function refreshMe({ manual = false } = {}) {
   }
   if (!state.me?.user) state.me = null;
   notifyTransitions(prev, state.me);
+  notifySocial(prev, state.me);
   if (state.me?.rank) store.set('ls_rank', state.me.rank);
-  const navChanged = Boolean(prev?.user) !== Boolean(state.me?.user) || prev?.goldTracker?.drawn !== state.me?.goldTracker?.drawn;
+  const navChanged = Boolean(prev?.user) !== Boolean(state.me?.user) || prev?.goldTracker?.drawn !== state.me?.goldTracker?.drawn
+    || (prev?.friendRequests || 0) !== (state.me?.friendRequests || 0);
   if (navChanged) renderNav();
   emit('me', state.me);
   schedulePoll();
@@ -275,6 +366,7 @@ export function setMe(me) {
   const prev = state.me;
   state.me = me?.user ? me : null;
   notifyTransitions(prev, state.me);
+  notifySocial(prev, state.me);
   renderNav();
   emit('me', state.me);
   schedulePoll();
@@ -282,8 +374,9 @@ export function setMe(me) {
 
 function schedulePoll() {
   clearTimeout(pollTimer);
-  if (!state.me?.challenge) return;
-  pollTimer = setTimeout(() => { if (document.visibilityState === 'visible') refreshMe(); else schedulePoll(); }, 60_000);
+  if (!state.me?.user) return;
+  const wait = state.me.challenge ? 60_000 : 180_000;
+  pollTimer = setTimeout(() => { if (document.visibilityState === 'visible') refreshMe(); else schedulePoll(); }, wait);
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.me?.challenge) refreshMe(); });
 
