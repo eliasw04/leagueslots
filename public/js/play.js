@@ -300,7 +300,7 @@ export async function mount(root, { params }) {
     const s = res.spin;
     const gold = s.spinType === 'gold';
     stage.reset();
-    if (pools.size > 1) await stage.runTrail(s.position, { skip, allowed: [...pools] });
+    await stage.rollRole(s.position, { skip, allowed: [...pools] });
     sfx.land();
     stage.ring(s.position);
     stage.drawLane(s.position);
@@ -329,7 +329,7 @@ export async function mount(root, { params }) {
   async function animateTeam(slots) {
     stage.reset();
     for (let i = 0; i < slots.length; i++) {
-      await stage.runTrail(slots[i].position, { duration: skip?.skipped ? 0 : 1600, skip, allowed: slots.map((x) => x.position), profile: [0.15, 1.8] });
+      await stage.rollRole(slots[i].position, { duration: skip?.skipped ? 0 : 1500, skip, allowed: slots.slice(i).map((x) => x.position) });
       sfx.land();
       stage.ring(slots[i].position, { label: label(slots[i], i), team: true });
       stage.addLane(slots[i].position, 'normal');
