@@ -217,6 +217,14 @@ Winrate hat. Nach größeren Meta-Änderungen die Pools mit denselben Kriterien 
 - Die Karte ist das Summoner's-Rift-Artwork aus dem League-Client (`public/assets/rift/`, Quelle in `SOURCE.md`).
   Riots „Legal Jibber Jabber“ erlaubt kostenlosen Fan-Projekten die Nutzung von Riot-Grafiken mit dem Hinweis im
   Footer. Champion-Artworks (Ladebildschirm, Splash) kommen zur Laufzeit von Data Dragon.
+- **Winterkarte:** dasselbe Artwork unter Schnee (`rift-winter.jpg`, erzeugt mit `scripts/make-winter-rift.py`).
+  Die Bühne folgt Leagues eigener Winterkarte (`lib/maptheme.js`): Riot nennt nirgends offiziell, welche Karte
+  aktiv ist, aber jeder Patch liefert die Liste der Karten-Varianten in den Spieldateien mit. In den Winterwochen
+  (15. November – 31. Januar) liest der tägliche Cron diese Liste über CommunityDragon. Winter-Variante im Spiel →
+  Winterkarte; in dieser Saison gesehen und wieder weg → sofort normale Karte; kein Signal → Kalender
+  (1. Dezember – 6. Januar). Unter `/admin` → Patch-Check → **Karte** lässt sich das fest einstellen
+  (Automatisch / Winter / Normal). Mit `PATCH_WEBHOOK_URL` kommt bei jedem Wechsel eine Discord-Nachricht.
+  Spieler können im Winter über „❄ Winter: An/Aus“ selbst zur normalen Karte wechseln.
 - Die Schriften (Cinzel, Barlow Condensed) liegen selbst gehostet bei (OFL-Lizenz, keine Google-Anfragen, DSGVO).
 - Datenschutzseite: `/privacy`, Impressum: `/impressum` (beide DE/EN). Beide zeigen die Angaben aus
   `OPERATOR_CONTACT` (Name, ladungsfähige Anschrift, E-Mail; ein Postfach reicht fürs Impressum nicht).

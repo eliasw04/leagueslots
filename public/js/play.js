@@ -98,7 +98,8 @@ export async function mount(root, { params }) {
     </aside>`;
 
   const board = $('#board', root);
-  const stage = createStage(board, { onBadge: (pos) => pickRole(pos), theme: mapTheme() });
+  const serverTheme = state.config?.mapTheme; // follows League's own winter map
+  const stage = createStage(board, { onBadge: (pos) => pickRole(pos), theme: mapTheme(serverTheme) });
   const rollButtons = [...root.querySelectorAll('.js-roll')];
   const head = $('#phead', root);
   const body = $('#pbody', root);
@@ -145,9 +146,9 @@ export async function mount(root, { params }) {
     $('#sound', root).setAttribute('aria-pressed', String(sfx.soundOn()));
     // Winter map: offered during the winter season only.
     const winter = $('#winter', root);
-    winter.hidden = !themeChoice();
-    winter.textContent = `❄ ${t('theme.winter')}: ${mapTheme() === 'winter' ? t('on') : t('off')}`;
-    winter.setAttribute('aria-pressed', String(mapTheme() === 'winter'));
+    winter.hidden = !themeChoice(serverTheme);
+    winter.textContent = `❄ ${t('theme.winter')}: ${mapTheme(serverTheme) === 'winter' ? t('on') : t('off')}`;
+    winter.setAttribute('aria-pressed', String(mapTheme(serverTheme) === 'winter'));
     // Role choice: solo, local team, or the host of a room (members only watch).
     const pick = canPick();
     const all = pools.size === POSITIONS.length;
@@ -695,8 +696,8 @@ export async function mount(root, { params }) {
   }));
   $('#sound', root).addEventListener('click', () => { sfx.setSound(!sfx.soundOn()); syncControls(); });
   $('#winter', root).addEventListener('click', () => {
-    setMapTheme(mapTheme() === 'winter' ? 'classic' : 'winter');
-    stage.setTheme(mapTheme());
+    setMapTheme(mapTheme(serverTheme) === 'winter' ? 'classic' : 'winter', serverTheme);
+    stage.setTheme(mapTheme(serverTheme));
     syncControls();
   });
   $('#reset', root).addEventListener('click', () => {

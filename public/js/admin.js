@@ -193,6 +193,32 @@ export async function mount(root) {
         <p class="item-legend" style="margin-top:0">${esc(t('adm.newChampsHint'))}</p>
         <ul class="adm-new">${pc.newChampions.map((c) => `<li><img src="${champIcon(c.id)}" alt=""><b>${esc(c.name)}</b><span class="pill"><img src="${ICON[c.position]}" alt="" style="width:16px;height:16px">${esc(t(`pos.${c.position}`))}</span></li>`).join('')}</ul>
         <div class="ch-actions"><button class="btn btn-outline btn-sm" data-act="add-new">${esc(t('adm.addNew'))}</button></div>` : ''}
+    </div>
+    ${mapHtml()}`;
+  }
+
+  // Which map the stage shows: it follows League's winter map on its own; the operator can decide instead.
+  function mapHtml() {
+    const m = data.map;
+    if (!m) return '';
+    const sig = m.signal;
+    const found = !sig?.okAt ? t('adm.map.unknown') : sig.winter.length ? sig.winter.join(', ') : t('adm.map.noWinter');
+    return `<div class="card panel">
+      <div class="eyebrow">${esc(t('adm.map.title'))}</div>
+      <p class="sub">${esc(t('adm.map.hint'))}</p>
+      <div class="adm-kv" style="margin-top:14px">
+        <div><span>${esc(t('adm.map.now'))}</span><b class="${m.theme === 'winter' ? 'ok' : ''}">${esc(m.theme === 'winter' ? `❄ ${t('adm.map.winter')}` : t('adm.map.classic'))}</b></div>
+        <div><span>${esc(t('adm.map.why'))}</span><b>${esc(t(`adm.map.reason.${m.reason}`))}</b></div>
+        <div><span>${esc(t('adm.map.inGame'))}</span><b>${esc(found)}</b></div>
+        <div><span>${esc(t('adm.map.checked'))}</span><b class="${sig?.error ? 'warn' : ''}">${esc(sig?.checkedAt ? `${timeText(sig.checkedAt)}${sig.error ? ` · ${t('adm.map.failed')}` : ''}` : t('adm.never'))}</b></div>
+      </div>
+      ${sig?.added?.length || sig?.removed?.length ? `<p class="status-line"><span class="ico">ⓘ</span><span>${sig.added.length ? `${esc(t('adm.map.added'))} ${esc(sig.added.join(', '))}. ` : ''}${sig.removed.length ? `${esc(t('adm.map.removed'))} ${esc(sig.removed.join(', '))}.` : ''}</span></p>` : ''}
+      <div class="ch-actions" style="margin-top:16px">
+        <div class="seg" id="adm-map" role="group" aria-label="${esc(t('adm.map.title'))}">
+          ${['auto', 'winter', 'classic'].map((mode) => `<button data-act="map-mode" data-mode="${mode}" aria-pressed="${m.mode === mode}">${esc(t(`adm.map.mode.${mode}`))}</button>`).join('')}
+        </div>
+        <span class="ch-timer">${esc(t('adm.map.modeHint'))}</span>
+      </div>
     </div>`;
   }
 
@@ -354,7 +380,19 @@ export async function mount(root) {
     const act = b.dataset.act;
     if (act === 'run') {
       b.disabled = true;
-      try { data.patchCheck = await api('admin/patch-check', { method: 'POST' }); renderTab(); } catch (err) { errorToast(err); b.disabled = false; }
+      try {
+        const { map, ...check } = await api('admin/patch-check', { method: 'POST' });
+        data.patchCheck = check;
+        if (map) data.map = map;
+        renderTab();
+      } catch (err) { errorToast(err); b.disabled = false; }
+    } else if (act === 'map-mode') {
+      if (b.dataset.mode === data.map?.mode) return;
+      try {
+        data.map = await api('admin/map-theme', { method: 'PUT', body: { mode: b.dataset.mode } });
+        renderTab();
+        toast({ title: t('adm.saved') });
+      } catch (err) { errorToast(err); }
     } else if (act === 'add-new') {
       const list = data.patchCheck?.newChampions || [];
       for (const c of list) if (pools[c.position] && byId.has(c.id)) pools[c.position].add(c.id);
@@ -461,7 +499,11 @@ export async function mount(root) {
 
   // After a save the stored check result is refreshed, so the overview shows the current state.
   async function recheck() {
-    try { data.patchCheck = await api('admin/patch-check', { method: 'POST' }); } catch { /* shown on the next manual check */ }
+    try {
+      const { map, ...check } = await api('admin/patch-check', { method: 'POST' });
+      data.patchCheck = check;
+      if (map) data.map = map;
+    } catch { /* shown on the next manual check */ }
   }
 
   async function save(kind, btn) {
