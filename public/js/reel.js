@@ -62,7 +62,20 @@ export function wallClock() {
 }
 
 const pickFrom = (pool) => pool[Math.floor(Math.random() * pool.length)];
-const cellHtml = (c) => `<div class="reel-cell${c.gold ? ' gold' : ''}"><img src="${c.img}" alt="" decoding="async" draggable="false">${c.gold ? '<span class="gstar" aria-hidden="true">★</span>' : ''}</div>`;
+const cellHtml = (c) => `<div class="reel-cell${c.gold ? ' gold' : ''}"><img src="${c.img}" alt="" draggable="false">${c.gold ? '<span class="gstar" aria-hidden="true">★</span>' : ''}</div>`;
+
+// Loads and decodes the pictures of the cards, so none of that happens while the reel is spinning.
+const loaded = new Map(); // url → Image (kept, so the decoded pictures stay around)
+function preload(items) {
+  for (const { img } of items) {
+    if (loaded.has(img)) continue;
+    const el = new Image();
+    el.src = img;
+    el.decode?.().catch(() => { /* shows up when it arrives */ });
+    loaded.set(img, el);
+    if (loaded.size > 400) loaded.delete(loaded.keys().next().value);
+  }
+}
 
 // Other cells turn gold at the real Gold Spin rate (purely visual, like rare items passing by in a case).
 // The winning cell shows the actual result.
@@ -77,26 +90,68 @@ function fillItems(pool, winner, count, k, goldRate = 0.1) {
   return items;
 }
 
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 // The visible cards curve like a drum: big and bright in the middle, turned away and dimmer at the edges.
-function drum(cells, x, W, cell, pitch) {
+// (Only what changed is written, so cards that stand still cost nothing.)
+function writeDrum(cells, x, W, cell, pitch) {
   const first = Math.max(0, Math.floor(-x / pitch) - 1);
   const last = Math.min(cells.length - 1, Math.ceil((W - x) / pitch) + 1);
   for (let i = first; i <= last; i++) {
     const d = (x + i * pitch + cell / 2 - W / 2) / (W / 2);
     const a = Math.min(1, Math.abs(d));
     const scale = 1 + 0.14 * Math.max(0, 1 - a * 2.4);
-    cells[i].style.transform = `perspective(640px) rotateY(${(-d * 26).toFixed(1)}deg) scale(${scale.toFixed(3)})`;
-    cells[i].style.opacity = (1 - a * 0.5).toFixed(2);
+    const transform = `perspective(640px) rotateY(${(-d * 26).toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+    const el = cells[i];
+    if (el.__t !== transform) { el.style.transform = transform; el.__t = transform; }
+    const opacity = (1 - a * 0.5).toFixed(2);
+    if (el.__o !== opacity) { el.style.opacity = opacity; el.__o = opacity; }
   }
 }
-const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// How much show a device gets. Touch devices never get the motion blur (re-blurring the whole strip on every
+// frame is costly, above all in Safari on iPad). And where frames still come in too slowly, the drum goes too:
+// the reel then is a plain strip, which every device moves smoothly. That is remembered for the session.
+const LITE_KEY = 'ls_reel_plain';
+const touchDevice = () => navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches;
+let plain = null;
+function isPlain() {
+  if (plain === null) { try { plain = sessionStorage.getItem(LITE_KEY) === '1'; } catch { plain = false; } }
+  return plain;
+}
+function goPlain() {
+  plain = true;
+  try { sessionStorage.setItem(LITE_KEY, '1'); } catch { /* private mode */ }
+}
+// Watches the first frames of a roll: true once more than a third of them took longer than 24 ms.
+function frameWatch() {
+  let prev = null; let slow = 0; let seen = 0;
+  return (now) => {
+    if (prev !== null && seen < 45) {
+      const dt = now - prev;
+      if (dt < 250) { seen++; if (dt > 24) slow++; } // a longer gap is a hidden tab, not a slow device
+    }
+    prev = now;
+    return seen >= 24 && seen <= 45 && slow > seen / 3;
+  };
+}
+
+const REEL_START = 2; // the marker starts on the middle of card 2
+// Picks the cards of a reel and loads their pictures. Call it as soon as the result is known (the role roulette
+// runs for a few seconds first), then hand the result to runReel as `cards`.
+export function prepareReel({ pool, winner, goldRate = 0.1 }) {
+  const k = REEL_START + TIMELINE.ticks.length;
+  const items = fillItems(pool, winner, k + 8, k, goldRate);
+  preload(items);
+  return items;
+}
 
 // clock: seconds since the roll sound started (the audio clock when the sample plays, else the wall clock).
 // onTick fires for every card passing the marker (for the built-in tick when the sample is not playing).
 // onFocus fires once when the clunks begin (the stage dims).
 // gold: the frame charges with gold light during the clunks.
 // Resolves with the winning cell at the reveal (or at once when skipped).
-export function runReel(layer, { pool, winner, skip, clock = wallClock(), onTick, onFocus, gold = false, goldRate = 0.1 }) {
+export function runReel(layer, { pool, winner, cards, skip, clock = wallClock(), onTick, onFocus, gold = false, goldRate = 0.1 }) {
   layer.classList.remove('gold', 'charging', 'focus', 'done');
   layer.innerHTML = '<div class="reel-frame"><div class="reel-strip"></div></div><div class="marker"></div>';
   const frame = layer.querySelector('.reel-frame');
@@ -113,18 +168,20 @@ export function runReel(layer, { pool, winner, skip, clock = wallClock(), onTick
   const pitch = cell + gap;
   // Positions in cards: p = (marker − strip start) / pitch. The marker starts on the middle of card 2;
   // card m passes it when p = m; the winner is card k and the reel rests somewhere inside it.
-  const start = 2;
+  const start = REEL_START;
   const cross = TIMELINE.ticks;
   const k = start + cross.length;
-  const count = k + 8;
-  strip.innerHTML = fillItems(pool, winner, count, k, goldRate).map(cellHtml).join('');
+  strip.innerHTML = (cards || prepareReel({ pool, winner, goldRate })).map(cellHtml).join('');
   const half = cell / (2 * pitch);
   const rest = k + half + ((Math.random() - 0.5) * cell * 0.6) / pitch;
   const stopAt = cross[cross.length - 1] + TIMELINE.settle;
   const pos = curve([0, ...cross, stopAt], [start + half, ...cross.map((_, j) => start + 1 + j), rest], 0);
   const xOf = (p) => W / 2 - p * pitch;
-  const fancy = !calm();
-  const blurOk = fancy && W > 520; // motion blur only where there is power to spare
+  let fancy = !calm() && !isPlain();
+  const blurOk = fancy && W > 520 && !touchDevice(); // motion blur only where there is power to spare
+  layer.classList.toggle('plain', !fancy);
+  const tooSlow = frameWatch();
+  let blurNow = 0;
   return new Promise((resolve) => {
     let last = null;
     let prevX = xOf(start + half);
@@ -132,7 +189,7 @@ export function runReel(layer, { pool, winner, skip, clock = wallClock(), onTick
       const x = xOf(rest);
       strip.style.transform = `translate3d(${x.toFixed(1)}px,0,0)`;
       strip.style.filter = 'none';
-      if (fancy) drum(strip.children, x, W, cell, pitch);
+      if (fancy) writeDrum(strip.children, x, W, cell, pitch);
       const win = strip.children[k];
       win.classList.add('win');
       layer.classList.add('done');
@@ -144,10 +201,20 @@ export function runReel(layer, { pool, winner, skip, clock = wallClock(), onTick
       if (t >= TIMELINE.reveal) { finish(); return; }
       const x = xOf(pos(t));
       strip.style.transform = `translate3d(${x.toFixed(1)}px,0,0)`;
-      if (fancy) drum(strip.children, x, W, cell, pitch);
-      if (blurOk) {
+      if (fancy && tooSlow(performance.now())) {
+        // this device cannot keep up: a plain strip from here on
+        fancy = false;
+        goPlain();
+        layer.classList.add('plain');
+        strip.style.filter = 'none';
+        for (const el of strip.children) { el.style.transform = ''; el.style.opacity = ''; }
+      }
+      if (fancy) writeDrum(strip.children, x, W, cell, pitch);
+      if (fancy && blurOk) {
+        // in steps of half a pixel, so the strip is not blurred anew on every frame
         const speed = Math.abs(x - prevX);
-        strip.style.filter = speed > 6 ? `blur(${Math.min(2.6, speed / 16).toFixed(2)}px)` : 'none';
+        const blur = speed > 6 ? Math.min(2.5, Math.round(speed / 8) / 2) : 0;
+        if (blur !== blurNow) { strip.style.filter = blur ? `blur(${blur}px)` : 'none'; blurNow = blur; }
       }
       prevX = x;
       const idx = Math.floor((W / 2 - x) / pitch + 1e-6);
@@ -163,11 +230,24 @@ export function runReel(layer, { pool, winner, skip, clock = wallClock(), onTick
   });
 }
 
+// Picks the cards of every team column and loads their pictures (see prepareReel); hand the result to runSlots
+// as `cards`.
+const SLOT_START = 1;
+const slotStop = (i, n) => TIMELINE.ticks.length - (n - i); // the tick on which column i of n locks in
+export function prepareSlots({ columns, goldRate = 0.1 }) {
+  return columns.map((c, i) => {
+    const k = SLOT_START + slotStop(i, columns.length) + 1;
+    const items = fillItems(c.pool, c.winner, k + 3, k, goldRate);
+    preload(items);
+    return items;
+  });
+}
+
 // columns: [{ pool, winner }] → resolves with the winning cell elements at the reveal. onStop(i, cell, col)
 // fires per column. The columns spin together, one card per tick; then one column locks in on each clunk (the
 // last column on the last clunk) while the others move on. With fewer than five columns the first clunks only
 // move the cards on.
-export function runSlots(layer, { columns, skip, clock = wallClock(), onTick, onStop, goldRate = 0.1 }) {
+export function runSlots(layer, { columns, cards, skip, clock = wallClock(), onTick, onStop, goldRate = 0.1 }) {
   layer.innerHTML = columns.map(() => '<div class="slot-col"><div class="slot-strip"></div><div class="payline"></div></div>').join('');
   layer.classList.add('on');
   const H = layer.clientHeight;
@@ -180,14 +260,15 @@ export function runSlots(layer, { columns, skip, clock = wallClock(), onTick, on
   layer.style.setProperty('--gap', `${gap}px`);
   const pitch = cell + gap;
   const half = cell / (2 * pitch);
-  const start = 1;
+  const start = SLOT_START;
+  const items = cards || prepareSlots({ columns, goldRate });
   const cols = [...layer.querySelectorAll('.slot-col')].map((col, i) => {
     const strip = col.querySelector('.slot-strip');
     // This column comes to rest exactly on its clunk; until then one card passes on every earlier tick.
-    const own = TIMELINE.ticks.length - (n - i);
+    const own = slotStop(i, n);
     const cross = TIMELINE.ticks.slice(0, own);
     const k = start + cross.length + 1;
-    strip.innerHTML = fillItems(columns[i].pool, columns[i].winner, k + 3, k, goldRate).map(cellHtml).join('');
+    strip.innerHTML = items[i].map(cellHtml).join('');
     const stopAt = TIMELINE.ticks[own];
     const pos = curve([0, ...cross, stopAt], [start + half, ...cross.map((_, j) => start + 1 + j), k + half], 0);
     return { col, strip, k, pos, stopAt, done: false, last: null };

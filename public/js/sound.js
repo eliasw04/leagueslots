@@ -260,16 +260,32 @@ export function playRoll({ from = 0 } = {}) {
 export function stopRoll() { current?.stop(); }
 
 // Seconds since the roll started: by the sound while it plays, so picture and sound stay together, otherwise by
-// the wall clock. If the audio clock stalls (the browser suspended audio), the wall clock takes over.
+// the wall clock.
+// The audio clock itself moves in steps (a few milliseconds in most browsers, 20 ms and more in Safari on iPad
+// and iPhone), which makes anything that follows it directly stutter. So the reel runs on the smooth wall clock
+// and is only kept in line with the sound: `lead` is how far the sound is ahead of the wall clock, read at the
+// moments the audio clock steps. If the audio clock stalls (the browser suspended audio), the wall clock goes on
+// alone.
 export function rollClock(sample) {
   const p0 = performance.now();
   if (!sample) return () => (performance.now() - p0) / 1000;
-  let last = -Infinity; let lastAt = p0; let wall = null;
+  let lead = null; let lastAudio = -Infinity; let lastStep = p0; let alone = false; let out = 0;
   return () => {
     const now = performance.now();
-    if (wall !== null) return (now - wall) / 1000;
-    const t = sample.time();
-    if (t > last) { last = t; lastAt = now; } else if (now - lastAt > 300) { wall = now - Math.max(0, last) * 1000; }
-    return Math.max(0, t);
+    const wall = (now - p0) / 1000;
+    if (!alone) {
+      const a = sample.time();
+      if (a > lastAudio) {
+        // Just after a step the audio clock is exact; between steps it lags. So the largest lead seen is the
+        // true one: follow it up quickly, and come down only when the sound is clearly behind (a glitch).
+        const d = a - wall;
+        if (lead === null) lead = d;
+        else if (d > lead) lead += (d - lead) * 0.5;
+        else if (d < lead - 0.03) lead += (d - lead + 0.03) * 0.1;
+        lastAudio = a; lastStep = now;
+      } else if (now - lastStep > 300) alone = true;
+    }
+    out = Math.max(out, wall + (lead ?? 0)); // never backwards
+    return out;
   };
 }

@@ -5,7 +5,7 @@ import { t, getLang } from './i18n.js';
 import { $, esc, store, sleep, preload, on, emit } from './util.js';
 import { POSITIONS, ICON } from './positions.js';
 import { createStage } from './stage.js';
-import { runReel, runSlots, hideLayer } from './reel.js';
+import { prepareReel, prepareSlots, runReel, runSlots, hideLayer } from './reel.js';
 import * as sfx from './sound.js';
 import { toast, errorToast, modal, closeModal, statusPill, checksHtml, timeText } from './ui.js';
 import { headlineHtml, crumbHtml, layoutHtml, loadoutHtml, actionsHtml, copyShare, ambience, art } from './result.js';
@@ -414,6 +414,8 @@ export async function mount(root, { params }) {
     const gold = s.spinType === 'gold';
     const splash = art.splash(s.champion.id);
     const splashReady = preload(splash).catch(() => {}); // for the champion intro, ready long before it is needed
+    // The reel's cards are picked now and their pictures load during the role roulette.
+    const cards = prepareReel({ pool: poolFor(s.position), winner: { id: s.champion.id, img: s.champion.img, gold }, goldRate });
     stage.reset();
     rolling = 'role';
     renderAll();
@@ -430,7 +432,7 @@ export async function mount(root, { params }) {
     // The reel runs by the roll sound: rattle, five clunks (one card each), a pause, the reveal.
     let sample = skip.skipped ? null : sfx.playRoll();
     const winCell = await runReel(stage.reelLayer, {
-      pool: poolFor(s.position), winner: { id: s.champion.id, img: s.champion.img, gold }, skip, gold, goldRate,
+      cards, skip, gold,
       clock: sfx.rollClock(sample), onTick: sample ? null : sfx.tick,
     });
     if (disposed) { sfx.stopRoll(); return; }
@@ -475,6 +477,8 @@ export async function mount(root, { params }) {
 
   /* ---------- team roll ---------- */
   async function animateTeam(slots) {
+    const columns = slots.map((s) => ({ pool: poolFor(s.position), winner: { id: s.champion.id, img: s.champion.img, gold: s.spinType === 'gold' } }));
+    const cards = prepareSlots({ columns, goldRate }); // their pictures load during the role roulette
     stage.reset();
     for (let i = 0; i < slots.length; i++) {
       await stage.rollRole(slots[i].position, { duration: skip?.skipped ? 0 : 1500, skip, allowed: slots.slice(i).map((x) => x.position) });
@@ -486,8 +490,8 @@ export async function mount(root, { params }) {
     // The slots run by the roll sound: all spin through the rattle, then one column locks in on each clunk.
     let sample = skip?.skipped ? null : sfx.playRoll();
     const cells = await runSlots(stage.slotsLayer, {
-      columns: slots.map((s) => ({ pool: poolFor(s.position), winner: { id: s.champion.id, img: s.champion.img, gold: s.spinType === 'gold' } })),
-      goldRate,
+      columns,
+      cards,
       skip,
       clock: sfx.rollClock(sample),
       onTick: sample ? null : sfx.tick,
