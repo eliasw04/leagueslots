@@ -159,3 +159,34 @@ export function flip() {
 export function buzz(pattern) {
   try { if (enabled && navigator.vibrate) navigator.vibrate(pattern); } catch { /* not supported */ }
 }
+
+// Role roulette: a soft pluck that climbs a pentatonic ladder as the roulette slows down (u: 0 → 1).
+const LADDER = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+export function note(u) {
+  const c = audio(); if (!c) return;
+  const t = c.currentTime;
+  const step = LADDER[Math.min(LADDER.length - 1, Math.max(0, Math.floor(u * LADDER.length)))];
+  const o = c.createOscillator(); const g = c.createGain(); o.type = 'triangle';
+  o.frequency.value = 392 * Math.pow(2, step / 12);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.08, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+  o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.24);
+}
+
+// The final bolt: a bright crack, then a short roll of thunder.
+export function zap() {
+  const c = audio(); if (!c) return;
+  const t = c.currentTime;
+  const o = c.createOscillator(); const g = c.createGain(); o.type = 'sawtooth';
+  o.frequency.setValueAtTime(2600, t); o.frequency.exponentialRampToValueAtTime(180, t + 0.14);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.13, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+  o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.18);
+  const n = Math.floor(c.sampleRate * 0.9);
+  const buf = c.createBuffer(1, n, c.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.2);
+  const s = c.createBufferSource(); s.buffer = buf;
+  const lp = c.createBiquadFilter(); lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(900, t); lp.frequency.exponentialRampToValueAtTime(140, t + 0.8);
+  const ng = c.createGain(); ng.gain.value = 0.28;
+  s.connect(lp).connect(ng).connect(c.destination); s.start(t + 0.03); s.stop(t + 0.95);
+}

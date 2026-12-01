@@ -20,6 +20,9 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
           <img src="${ICON[p]}" alt="${esc(t(`pos.${p}`))}" draggable="false">
         </span>`).join('')}
       </div>
+      <svg class="laneflash" viewBox="0 0 160 90" preserveAspectRatio="none" aria-hidden="true">${POSITIONS.map((p) => `<path data-pos="${p}" d="${LANE[p]}"/>`).join('')}</svg>
+      <div class="pillars" aria-hidden="true">${POSITIONS.map((p) => `<i class="pillar" data-pos="${p}" style="left:${ANCHOR[p][0]}%;height:${ANCHOR[p][1] + 2}%"></i>`).join('')}</div>
+      <div class="strike-flash" aria-hidden="true"></div>
       <div class="roleball" aria-hidden="true"></div>
       <div class="rings"></div>
       <canvas class="fx"></canvas>
@@ -52,6 +55,10 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
 
   function reset() {
     ball.classList.remove('on');
+    board.classList.remove('roulette');
+    world.style.transition = '';
+    world.style.transform = '';
+    board.querySelectorAll('.pillar').forEach((el) => el.classList.remove('zap', 'charge', 'final'));
     board.querySelectorAll('.badge.hot, .badge.locked').forEach((b) => b.classList.remove('hot', 'locked'));
     lanes.innerHTML = '';
     rings.innerHTML = '';
@@ -82,9 +89,44 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     lanes.insertAdjacentHTML('beforeend', `<path class="lane-glow" d="${LANE[position]}" stroke="${color}" opacity=".5"/><path class="lane-core" d="${LANE[position]}" stroke="${color}" opacity=".7"/>`);
   }
 
-  // Role roulette: a glowing selector hops from role to role with a tick, fast at first and then slower and
-  // slower (each pause a little longer than the last) until it locks onto the drawn role.
-  // With "reduce motion" the selector jumps without travelling, but the roll keeps its timing.
+  /* ---------- role roulette ---------- */
+  // Lightning roulette: on every hop a bolt of light drops on a role and its lane flashes. The stage darkens and
+  // the camera creeps closer while the hops slow down (each pause a little longer than the last) and the bolts
+  // grow; the last one charges for a moment and then strikes with a flash, a shockwave and a camera punch.
+  // With "reduce motion" a plain selector jumps from role to role instead, with the same timing.
+  const pillar = (p) => board.querySelector(`.pillar[data-pos="${p}"]`);
+  const laneFlash = (p) => board.querySelector(`.laneflash path[data-pos="${p}"]`);
+  // Restart a CSS animation (getBoundingClientRect forces the style update for SVG elements, too).
+  const restart = (el, cls) => { el.classList.remove(cls); el.getBoundingClientRect(); el.classList.add(cls); };
+  // Zoom the world by `scale` around a point given in % of the artwork.
+  const zoomAbout = (x, y, scale) => `translate(${(x * (1 - scale)).toFixed(2)}%, ${(y * (1 - scale)).toFixed(2)}%) scale(${scale})`;
+  function camera(transform, ms, ease = 'cubic-bezier(.2, .7, .2, 1)') {
+    world.style.transition = `transform ${ms}ms ${ease}, filter .7s ease`;
+    world.style.transform = transform;
+  }
+
+  function bolt(position, power) {
+    for (const el of [pillar(position), laneFlash(position)]) {
+      el.style.setProperty('--k', power.toFixed(2));
+      restart(el, 'zap');
+    }
+  }
+
+  function strike(position) {
+    const [x, y] = ANCHOR[position];
+    const el = pillar(position);
+    el.classList.remove('charge', 'zap');
+    restart(el, 'final');
+    const flash = board.querySelector('.strike-flash');
+    flash.style.left = `${x}%`;
+    flash.style.top = `${y}%`;
+    restart(flash, 'on');
+    restart(laneFlash(position), 'zap');
+    camera(zoomAbout(x, y, 1.13), 130, 'cubic-bezier(.2, .9, .3, 1)');
+    setTimeout(() => camera('none', 850), 190);
+    sfx.zap();
+  }
+
   function rollRole(target, { allowed = POSITIONS, duration = 5200, skip } = {}) {
     const pool = allowed.filter((p) => POSITIONS.includes(p));
     if (!pool.includes(target)) pool.push(target);
@@ -95,15 +137,20 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
       clearHot();
       ball.classList.remove('on');
       badgesEl.classList.remove('rolling');
+      board.classList.remove('roulette');
       const b = badge(target);
       b.classList.add('locked');
       setTimeout(() => b.classList.remove('locked'), 1000);
       lastPos = target;
+      if (calm || skip?.skipped) {
+        pillar(target).classList.remove('charge');
+        camera('none', 200);
+      } else strike(target);
       shockwave(target);
       shake();
     };
     if (pool.length < 2 || duration <= 0 || skip?.skipped) {
-      // Only one role possible: no roll, just a short lock-in.
+      // Only one role possible: no roulette, the bolt strikes right away.
       lockIn();
       return new Promise((r) => setTimeout(r, skip?.skipped || duration <= 0 ? 0 : 650));
     }
@@ -134,27 +181,38 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     for (let k = 1; k < hops; k++) times.push(times[k - 1] + first * Math.pow(ratio, k - 1));
     badgesEl.classList.add('rolling');
     ball.style.transitionDuration = '0ms';
+    if (!calm) {
+      board.classList.add('roulette');
+      camera(zoomAbout(49, 45, 1.07), duration + 480, 'cubic-bezier(.3, 0, .7, 1)');
+    }
     return new Promise((resolve) => {
       const start = performance.now();
       let k = -1;
-      const show = (p, pause) => {
+      const show = (p) => {
         clearHot();
         badge(p).classList.add('hot');
-        ball.style.transitionDuration = calm || k === 0 ? '0ms' : `${Math.round(Math.min(280, Math.max(45, pause * 0.7)))}ms`;
-        ball.style.left = `${ANCHOR[p][0]}%`;
-        ball.style.top = `${ANCHOR[p][1]}%`;
-        ball.classList.add('on');
+        const u = times[k] / duration; // how far the roulette is, 0 → 1
+        if (calm) {
+          ball.style.left = `${ANCHOR[p][0]}%`;
+          ball.style.top = `${ANCHOR[p][1]}%`;
+          ball.classList.add('on');
+        } else {
+          bolt(p, 0.15 + 0.85 * u * u);
+        }
         sfx.tick();
+        sfx.note(u);
       };
       const frame = (now) => {
         if (skip?.skipped) { lockIn(); resolve(); return; }
         const t = now - start;
         while (k + 1 < hops && times[k + 1] <= t) {
           k++;
-          show(seq[k], k + 1 < hops ? times[k + 1] - times[k] : 500);
+          show(seq[k]);
         }
         if (k === hops - 1) {
-          setTimeout(() => { lockIn(); resolve(); }, 480); // the selector rests on the final role, then locks in
+          // The last bolt hangs over the role and charges, then strikes.
+          if (!calm) pillar(target).classList.add('charge');
+          setTimeout(() => { lockIn(); resolve(); }, 480);
           return;
         }
         requestAnimationFrame(frame);

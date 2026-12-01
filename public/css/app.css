@@ -841,6 +841,34 @@ body.drawer-open { overflow: hidden; }
 .winter .roleball { border-color: #2aa8ee; box-shadow: 0 0 0 2px rgba(2, 22, 60, .5), 0 0 24px rgba(20, 130, 230, .9), inset 0 0 16px rgba(20, 130, 230, .5); }
 .winter .shock { border-color: #2aa8ee; box-shadow: 0 0 0 2px rgba(2, 22, 60, .35), 0 0 26px rgba(20, 130, 230, .9), inset 0 0 18px rgba(20, 130, 230, .5); }
 
+/* ---------- lightning roulette ---------- */
+.board.rift3d .world { transform-origin: 0 0; }
+.world .rift-art { transition: filter .45s ease; }
+.board.roulette .rift-art { filter: brightness(.58) saturate(.85); }
+.laneflash, .pillars { z-index: 2; pointer-events: none; }
+.laneflash path { fill: none; stroke: #d6fbff; stroke-width: .85; stroke-linecap: round; stroke-linejoin: round; opacity: 0; filter: drop-shadow(0 0 1.1px #5ccfe0) drop-shadow(0 0 2.2px rgba(92, 207, 224, .7)); }
+.laneflash path.zap { animation: laneflash .5s ease-out; }
+@keyframes laneflash { from { opacity: calc(.4 + .6 * var(--k, .5)); } to { opacity: 0; } }
+.pillar { position: absolute; top: -2%; width: calc(.3% + .95% * var(--k, .5)); transform: translateX(-50%); opacity: 0; border-radius: 0 0 50% 50% / 0 0 2% 2%;
+  background: linear-gradient(180deg, rgba(120, 225, 255, 0), rgba(160, 238, 255, .75) 40%, #fff 100%);
+  box-shadow: 0 0 calc(6px + 18px * var(--k, .5)) calc(1px + 3px * var(--k, .5)) rgba(92, 207, 224, .75); }
+/* the pool of light where the bolt meets the ground */
+.pillar::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 1100%; aspect-ratio: 2.3; transform: translate(-50%, 50%); border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(220, 250, 255, .8), rgba(92, 207, 224, .3) 42%, transparent 70%); }
+.pillar.zap { animation: zap .34s ease-out; }
+@keyframes zap { from { opacity: calc(.4 + .6 * var(--k, .5)); } to { opacity: 0; } }
+.pillar.charge { --k: .45; opacity: .8; animation: charge .11s steps(2, jump-none) infinite; }
+@keyframes charge { 50% { opacity: .45; } }
+.pillar.final { --k: 1; animation: strike .95s cubic-bezier(.2, .8, .3, 1); }
+@keyframes strike { 0% { opacity: 1; width: 3.6%; } 22% { opacity: 1; width: 1.9%; } 100% { opacity: 0; width: .5%; } }
+.strike-flash { inset: auto; z-index: 4; width: 46%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); opacity: 0; pointer-events: none; mix-blend-mode: screen;
+  background: radial-gradient(circle, rgba(255, 255, 255, .95), rgba(170, 240, 255, .55) 22%, rgba(92, 207, 224, .18) 48%, transparent 68%); }
+.strike-flash.on { animation: strikeflash .6s ease-out; }
+@keyframes strikeflash { from { opacity: 1; transform: translate(-50%, -50%) scale(.45); } to { opacity: 0; transform: translate(-50%, -50%) scale(1.25); } }
+/* winter: bluer bolts so they stand out against the snow */
+.winter .pillar { box-shadow: 0 0 calc(6px + 18px * var(--k, .5)) calc(1px + 3px * var(--k, .5)) rgba(30, 140, 235, .85); }
+.winter .laneflash path { stroke: #8fd6ff; filter: drop-shadow(0 0 1.1px #1193dd) drop-shadow(0 0 2.2px rgba(17, 147, 221, .8)); }
+
 /* ---------- roll show ---------- */
 .show-layer { position: absolute; inset: 0; z-index: 7; pointer-events: none; overflow: hidden; border-radius: inherit; }
 .shock { position: absolute; z-index: 4; width: 4.4%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%) scale(.7); pointer-events: none;
