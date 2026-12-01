@@ -877,6 +877,13 @@ body.drawer-open { overflow: hidden; }
 .back-chip img { border-radius: 50%; border: 1px solid rgba(200, 155, 60, .6); }
 .back-chip b { color: var(--gold-2); }
 @media (max-width: 640px) { .back-chip { flex: 1 0 100%; } } /* its own row on phones */
+/* On phones all five roles have to be in sight (the row used to scroll sideways without showing it, so the last
+   role was cut off): the chips share the width, and "all roles" may take two lines. */
+@media (max-width: 640px) {
+  .dock .roles { display: grid; grid-template-columns: minmax(0, 1.9fr) repeat(5, minmax(0, 1fr)); gap: 5px; width: 100%; max-width: 420px; overflow: visible; }
+  .dock .role-chip { padding: 0; min-width: 0; justify-content: center; }
+  .dock .role-chip.all { padding: 0 5px; gap: 0; font-size: 12px; letter-spacing: .03em; line-height: 1.1; white-space: normal; text-align: center; }
+}
 
 /* ---------- lit lanes ---------- */
 /* The ground of a rolled position glows and the rest of the map dims. Nothing in here is redrawn while it is on
@@ -1233,6 +1240,15 @@ table.adm-policy { width: 100%; border-collapse: collapse; }
   .brand-word { font-size: 17px; }
   .tracker { padding: 0 10px; gap: 6px; }
   .tracker .done { display: none; }
+}
+/* the smallest phones: the header has to fit the screen, or the whole page scrolls sideways */
+@media (max-width: 360px) {
+  .nav { gap: 8px; }
+  .nav-right { gap: 6px; }
+  .brand { gap: 7px; }
+  .brand img { width: 30px; height: 30px; }
+  .brand-word { font-size: 15px; }
+  .brand .dev-pill { display: none; }
 }
 @media (max-width: 640px) {
   .board.rift3d { aspect-ratio: 4 / 3; border-radius: 16px; }
