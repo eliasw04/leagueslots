@@ -37,7 +37,7 @@ export function cardHtml(spin, { reveal = false } = {}) {
   const front = `<div class="ccard ${gold ? 'gold' : ''}"><div class="cc-in">
       <picture><source media="(max-width: 860px)" srcset="${art.splash(spin.champion.id)}"><img src="${art.loading(spin.champion.id)}" alt="${esc(spin.champion.name)}"></picture>
       ${gold ? '<div class="cc-holo" aria-hidden="true"></div>' : ''}
-      <span class="cc-gem">${gold ? `★ ${esc(t('spin.gold'))}` : esc(t('spin.normal'))}</span>
+      <span class="cc-gem">${gold ? `★ ${esc(t('spin.goldShort'))}` : esc(t('spin.normal'))}</span>
       <span class="cc-pos" title="${esc(t(`pos.${spin.position}`))}"><img src="${ICON[spin.position]}" alt="${esc(t(`pos.${spin.position}`))}"></span>
       <div class="cc-name"><b>${esc(spin.champion.name)}</b>${m.title ? `<span>${esc(m.title)}</span>` : ''}${tags ? `<small>${tags}</small>` : ''}</div>
     </div></div>`;

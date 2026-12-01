@@ -23,11 +23,9 @@ export function createStage(board, { onBadge = null } = {}) {
     </div>
     <div class="reel-layer"></div>
     <div class="slots-layer"></div>
-    <div class="show-layer"></div>
-    <canvas class="fx2"></canvas>`;
+    <div class="show-layer"></div>`;
   const world = board.querySelector('.world');
   const show = board.querySelector('.show-layer');
-  const fx2 = board.querySelector('.fx2');
   if (onBadge) {
     board.classList.add('pickable');
     board.querySelector('.badges').addEventListener('click', (e) => {
@@ -262,58 +260,9 @@ export function createStage(board, { onBadge = null } = {}) {
     setTimeout(() => board.classList.remove('shake'), 450);
   }
 
-  // Gold: light rays behind the winning reel card, a banner that slams in and gold confetti.
-  function goldMoment(cell, label) {
-    if (reduceMotion()) return false;
-    const b = board.getBoundingClientRect();
-    if (cell) {
-      const c = cell.getBoundingClientRect();
-      const rays = document.createElement('div');
-      rays.className = 'godrays';
-      rays.style.left = `${c.left + c.width / 2 - b.left}px`;
-      rays.style.top = `${c.top + c.height / 2 - b.top}px`;
-      show.appendChild(rays);
-      setTimeout(() => rays.remove(), 1900);
-    }
-    const banner = document.createElement('div');
-    banner.className = 'gold-banner';
-    banner.innerHTML = `<span>★ ${esc(label)} ★</span>`;
-    show.appendChild(banner);
-    setTimeout(() => banner.remove(), 1900);
-    confetti();
-    return true;
-  }
-
-  function confetti(count = 140) {
-    const rect = board.getBoundingClientRect();
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    fx2.width = rect.width * dpr; fx2.height = rect.height * dpr;
-    const ctx = fx2.getContext('2d');
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const colors = ['#fff4c2', '#f0c766', '#ffd76a', '#c89b3c', '#ffe9a6'];
-    const bits = Array.from({ length: count }, () => ({
-      x: Math.random() * rect.width, y: -20 - Math.random() * rect.height * 0.5,
-      vx: (Math.random() - 0.5) * 2.2, vy: 2 + Math.random() * 3.2, rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.3,
-      w: 5 + Math.random() * 6, h: 3 + Math.random() * 4, c: colors[(Math.random() * colors.length) | 0],
-    }));
-    const t0 = performance.now();
-    const frame = (now) => {
-      const age = now - t0;
-      ctx.clearRect(0, 0, rect.width, rect.height);
-      ctx.globalAlpha = Math.max(0, Math.min(1, (2600 - age) / 600));
-      for (const p of bits) {
-        p.x += p.vx + Math.sin((now + p.rot * 300) / 380) * 0.6; p.y += p.vy; p.rot += p.vr;
-        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.c;
-        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, Math.abs(Math.cos(p.rot)) * p.h + 1); ctx.restore();
-      }
-      if (age < 2600) requestAnimationFrame(frame); else ctx.clearRect(0, 0, rect.width, rect.height);
-    };
-    requestAnimationFrame(frame);
-  }
-
   // Cinematic intro: the champion's splash art sweeps over the stage with the name, then fades away.
   function intro({ splash, name, title = '', eyebrow = '', gold = false, skip }) {
-    if (reduceMotion() || skip?.skipped) return Promise.resolve();
+    if (reduceMotion() || skip?.skipped) return Promise.resolve(false);
     const el = document.createElement('div');
     el.className = `intro ${gold ? 'gold' : ''}`;
     el.innerHTML = `<div class="intro-art" style="background-image:url('${splash}')"></div><div class="intro-shade"></div>
@@ -327,7 +276,7 @@ export function createStage(board, { onBadge = null } = {}) {
         if (done) return;
         done = true;
         el.classList.add('out');
-        setTimeout(() => { el.remove(); resolve(); }, 380);
+        setTimeout(() => { el.remove(); resolve(true); }, 380);
       };
       requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
       const start = performance.now();
@@ -340,7 +289,7 @@ export function createStage(board, { onBadge = null } = {}) {
   }
 
   return {
-    board, setPools, reset, drawLane, addLane, setLanes, rollRole, ring, setPortrait, fly, burst, shockwave, shake, goldMoment, intro,
+    board, setPools, reset, drawLane, addLane, setLanes, rollRole, ring, setPortrait, fly, burst, shockwave, shake, intro,
     reelLayer: board.querySelector('.reel-layer'),
     slotsLayer: board.querySelector('.slots-layer'),
     land: sfx.land,

@@ -167,6 +167,7 @@ const en = {
   'share.note': 'Just to look at — opening a build link doesn’t start a challenge.', 'share.cta': 'Roll your own',
   'share.invalid': 'This build link is broken or outdated.', 'nav.patch': 'Patch {v}', 'class.Fighter': 'Fighter', 'class.Mage': 'Mage',
   'class.Assassin': 'Assassin', 'class.Tank': 'Tank', 'class.Marksman': 'Marksman', 'class.Support': 'Support',
+  'spin.goldShort': 'Gold',
 };
 
 const de = {
@@ -327,6 +328,7 @@ const de = {
   'roll.h2': '{position}. Wer wird es?', 'share.eyebrow': 'Geteilter Build', 'share.note': 'Nur zum Ansehen – ein Build-Link startet keine Challenge.',
   'share.cta': 'Selbst rollen', 'share.invalid': 'Dieser Build-Link ist kaputt oder veraltet.', 'nav.patch': 'Patch {v}', 'class.Fighter': 'Kämpfer',
   'class.Mage': 'Magier', 'class.Assassin': 'Assassine', 'class.Tank': 'Tank', 'class.Marksman': 'Schütze', 'class.Support': 'Unterstützer',
+  'spin.goldShort': 'Gold',
 };
 
 const es = {
@@ -455,6 +457,7 @@ const es = {
   'roll.h2': '{position}. ¿Quién será?', 'share.eyebrow': 'Build compartido', 'share.note': 'Solo para ver: abrir un enlace no inicia ningún desafío.',
   'share.cta': 'Sortea el tuyo', 'share.invalid': 'Este enlace de build está roto o caducado.', 'nav.patch': 'Parche {v}', 'class.Fighter': 'Luchador',
   'class.Mage': 'Mago', 'class.Assassin': 'Asesino', 'class.Tank': 'Tanque', 'class.Marksman': 'Tirador', 'class.Support': 'Apoyo',
+  'spin.goldShort': 'Oro',
 };
 
 const fr = {
@@ -582,6 +585,7 @@ const fr = {
   'roll.h2': '{position}. Qui sera-ce ?', 'share.eyebrow': 'Build partagé', 'share.note': 'Juste pour voir — ouvrir un lien ne lance aucun défi.',
   'share.cta': 'Tirer le tien', 'share.invalid': 'Ce lien de build est cassé ou périmé.', 'nav.patch': 'Patch {v}', 'class.Fighter': 'Combattant',
   'class.Mage': 'Mage', 'class.Assassin': 'Assassin', 'class.Tank': 'Tank', 'class.Marksman': 'Tireur', 'class.Support': 'Support',
+  'spin.goldShort': 'Or',
 };
 
 const zh = {
@@ -696,6 +700,7 @@ const zh = {
   'roll.h2': '{position}。会是谁？', 'share.eyebrow': '分享的出装', 'share.note': '仅供查看——打开出装链接不会开始挑战。', 'share.cta': '自己抽一个', 'share.invalid': '此出装链接已损坏或过期。',
   'nav.patch': '版本 {v}', 'class.Fighter': '战士', 'class.Mage': '法师', 'class.Assassin': '刺客', 'class.Tank': '坦克', 'class.Marksman': '射手',
   'class.Support': '辅助',
+  'spin.goldShort': '金色',
 };
 
 const ja = {
@@ -813,6 +818,7 @@ const ja = {
   'roll.h1': 'どのロールになる？', 'roll.e2': 'ロール決定 · チャンピオンを抽選中', 'roll.h2': '{position}。誰になる？', 'share.eyebrow': '共有されたビルド',
   'share.note': '閲覧のみ — ビルドのリンクを開いてもチャレンジは始まりません。', 'share.cta': '自分もロール', 'share.invalid': 'このビルドのリンクは壊れているか古くなっています。', 'nav.patch': 'パッチ {v}',
   'class.Fighter': 'ファイター', 'class.Mage': 'メイジ', 'class.Assassin': 'アサシン', 'class.Tank': 'タンク', 'class.Marksman': 'マークスマン', 'class.Support': 'サポート',
+  'spin.goldShort': 'ゴールド',
 };
 
 const ko = {
@@ -929,6 +935,7 @@ const ko = {
   'roll.h1': '어떤 역할일까?', 'roll.e2': '역할 확정 · 챔피언 추첨 중', 'roll.h2': '{position}. 누가 될까?', 'share.eyebrow': '공유된 빌드',
   'share.note': '보기 전용 — 빌드 링크를 열어도 챌린지가 시작되지 않습니다.', 'share.cta': '나도 롤하기', 'share.invalid': '이 빌드 링크가 손상되었거나 오래되었습니다.', 'nav.patch': '패치 {v}',
   'class.Fighter': '전사', 'class.Mage': '마법사', 'class.Assassin': '암살자', 'class.Tank': '탱커', 'class.Marksman': '원거리 딜러', 'class.Support': '서포터',
+  'spin.goldShort': '골드',
 };
 
 const DICT = { en, de, es, fr, zh, ja, ko };

@@ -419,7 +419,6 @@ export async function mount(root, { params }) {
     stage.drawLane(s.position);
     if (!skip.skipped) await sleep(380);
     await preload(s.champion.img);
-    let bannerShown = false;
     const winCell = await runReel(stage.reelLayer, {
       pool: poolFor(s.position), winner: { id: s.champion.id, img: s.champion.img, gold }, skip, onTick: sfx.tick, gold, goldRate,
       onFocus: () => { if (!skip.skipped) sfx.riser(1.5); },
@@ -428,8 +427,7 @@ export async function mount(root, { params }) {
       stage.reelLayer.classList.add('gold');
       sfx.gold();
       sfx.buzz([40, 60, 90]);
-      bannerShown = stage.goldMoment(winCell, t('spin.gold'));
-      if (!skip.skipped) await sleep(1400);
+      if (!skip.skipped) await sleep(950); // the winning card glows gold for a moment
     } else {
       sfx.reveal();
       sfx.buzz(30);
@@ -438,10 +436,9 @@ export async function mount(root, { params }) {
     let introShown = false;
     if (!skip.skipped) {
       await Promise.race([splashReady, sleep(900)]);
-      introShown = !skip.skipped;
-      await stage.intro({
+      introShown = await stage.intro({
         splash, name: s.champion.name, title: state.champs.get(s.champion.id)?.title || '', gold, skip,
-        eyebrow: `${gold ? `★ ${t('spin.gold')} · ` : ''}${t(`pos.${s.position}`)}`,
+        eyebrow: `${gold ? `★ ${t('spin.goldShort')} · ` : ''}${t(`pos.${s.position}`)}`,
       });
     }
     const ringEl = stage.ring(s.position, { kind: s.spinType, name: s.champion.name });
@@ -451,7 +448,7 @@ export async function mount(root, { params }) {
     if (gold) {
       stage.drawLane(s.position, 'gold');
       stage.burst(s.position);
-      if (!bannerShown) toast({ title: t('toast.goldSpin'), sub: t('toast.goldSpinSub'), kind: 'gold', icon: '★' });
+      if (!introShown) toast({ title: t('toast.goldSpin'), sub: t('toast.goldSpinSub'), kind: 'gold', icon: '★' });
     }
     lastSolo = res;
     hideRecent = false;
@@ -482,12 +479,10 @@ export async function mount(root, { params }) {
       onStop: (i, cell, col) => { if (slots[i].spinType === 'gold') col.classList.add('gold'); },
     });
     const anyGold = slots.some((s) => s.spinType === 'gold');
-    let bannerShown = false;
     if (anyGold) {
       sfx.gold();
       sfx.buzz([40, 60, 90]);
-      bannerShown = stage.goldMoment(cells[slots.findIndex((s) => s.spinType === 'gold')], t('spin.gold'));
-      if (!skip?.skipped) await sleep(1300);
+      if (!skip?.skipped) await sleep(900);
     } else {
       sfx.reveal();
       if (!skip?.skipped) await sleep(600);
@@ -496,7 +491,7 @@ export async function mount(root, { params }) {
     hideLayer(stage.slotsLayer);
     stage.setLanes(slots.map((s) => ({ position: s.position, kind: s.spinType })));
     slots.forEach((s) => { if (s.spinType === 'gold') stage.burst(s.position); });
-    if (anyGold && !bannerShown) toast({ title: t('toast.goldSpin'), sub: t('toast.goldSpinSub'), kind: 'gold', icon: '★' });
+    if (anyGold) toast({ title: t('toast.goldSpin'), sub: t('toast.goldSpinSub'), kind: 'gold', icon: '★' });
   }
 
   function showTeamStatic(slots) {
