@@ -28,15 +28,18 @@ SS = 2                               # the warp is rendered at twice that and sc
 REAL = [[920, 97], [2962, 70], [3362, 2035], [449, 2045]]
 # ... and where they belong on the island of the artwork (inside its walls).
 ART = [[408, 197], [835, 196], [885, 472], [324, 478]]
-# The top of the island in the artwork: what the real map covers.
-SURFACE = [[440, 197], [700, 195], [838, 196], [842, 236], [878, 432], [876, 456], [862, 470], [520, 472], [430, 479], [338, 480], [350, 400], [396, 240], [420, 208]]
+# The top of the island in the artwork: what the real map covers. Along the bottom it runs over the painted wall top
+# to the outer edge of the island, so the wall of the real map is the rim there (the painted one is pale snow).
+SURFACE = [[440, 197], [700, 195], [838, 196], [842, 236], [878, 432], [877, 458], [866, 476], [700, 481], [520, 484], [432, 487], [336, 488], [350, 400], [396, 240], [420, 208]]
 # What stays from the artwork inside that: the crystal of the red base.
 KEEP = [[[786, 190], [788, 212], [800, 221], [822, 221], [836, 212], [838, 190]]]
-# The wall around the real field (its corners at the top left and bottom right are cut). In the picture's pixels.
-FIELD = [[1140, 95], [2962, 70], [3010, 440], [3140, 770], [3245, 1459], [3215, 1640], [3100, 1800], [2900, 1985], [2000, 2032], [520, 2050], [575, 1650], [650, 1210], [700, 1000], [880, 260]]
-# The painted tower under the blue corner of the island (it carries the corner; the real base is on top).
+# The wall around the real field (its corners at the top left and bottom right are cut); along the bottom the wall
+# itself is part of it. In the picture's pixels.
+FIELD = [[1140, 95], [2962, 70], [3010, 440], [3140, 770], [3245, 1459], [3215, 1640], [3100, 1800], [2930, 1990], [2890, 2085], [2000, 2105], [505, 2125], [575, 1650], [650, 1210], [700, 1000], [880, 260]]
+# The painted tower under the blue corner of the island (it carries the corner; the real base is on top). It is
+# taken back into the dark: as pale snow it looked like a piece cut out next to the real map.
 TOWER = [[282, 404], [346, 404], [340, 480], [452, 480], [452, 566], [282, 566]]
-TOWER_TINT = [0.5, 0.6, 0.78]
+TOWER_TINT = [0.26, 0.3, 0.34]
 # The nexus of the blue base in the picture.
 NEXUS = [720, 1810]
 BEAM_TOP = 196                       # above this line of the artwork the painted beam of light goes on

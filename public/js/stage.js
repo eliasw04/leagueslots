@@ -9,7 +9,7 @@ import * as sfx from './sound.js';
 import { esc, reduceMotion, sleep } from './util.js';
 
 // (assets are cached for a week: a changed picture needs a new ?v= to show up at once)
-const ART = { classic: '/assets/rift/rift.jpg', winter: '/assets/rift/rift-winter.jpg?v=3' };
+const ART = { classic: '/assets/rift/rift.jpg', winter: '/assets/rift/rift-winter.jpg?v=4' };
 
 export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
   // where the badges, lanes and jungle are on the map that is showing (it changes with the theme, see setTheme)
