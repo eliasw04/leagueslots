@@ -18,14 +18,19 @@ export const ANCHOR = {
   BOTTOM: [66.6, 62.1],
 };
 
-// Lane highlight drawn when a position is rolled (viewBox 0 0 160 90 = artwork pixels / 8).
+// The ground that lights up when a position is rolled, in units of the artwork / 8 (viewBox 0 0 160 90).
+// Lanes are the middle of the sandy paths, from the blue base to the red one; the jungle is the two areas
+// between the lanes (forests and river).
 export const LANE = {
-  TOP: 'M49.4 46.9 L51.3 29 Q51.5 26.5 53.8 26.3 L88.1 25',
-  JUNGLE: 'M56.9 47.3 C60 43.1 63.1 41.9 61.9 38.1 S56.9 31.9 60 28.5',
-  MIDDLE: 'M62.5 48.1 L71.3 43.1 L77.5 38.8 L83.8 35 L89.4 31.5',
-  BOTTOM: 'M63.1 56.9 L105 56.5 Q107.3 56.3 107.3 54 L106.3 35',
-  UTILITY: 'M63.1 56.9 L105 56.5 Q107.3 56.3 107.3 54 L106.3 35',
+  TOP: 'M50.4 48.6 L51.6 43 L52.8 35 L53.3 30 Q53.6 26.4 57.2 26.3 L89.6 25.9',
+  MIDDLE: 'M62.3 49.4 L90.6 31.3',
+  BOTTOM: 'M63.4 57.5 L101 56.9 Q107.5 56.9 107 51.6 L105.3 39.5 L104.5 33.9',
+  UTILITY: 'M63.4 57.5 L101 56.9 Q107.5 56.9 107 51.6 L105.3 39.5 L104.5 33.9',
 };
+export const JUNGLE_GROUND = [
+  'M55.5 30.2 L57 28.5 L87.8 28.2 L89.3 29.6 L61.4 47.5 L56 47.3 L55 40 Z',
+  'M64.6 51.4 L91.6 33.5 L101.4 34.7 L104.4 50 L103.9 53.4 L101 54.9 L66.2 55.2 L64.3 53.6 Z',
+];
 
 // Lolalytics lane names (existing build links are kept).
 export const LOLA_LANE = { TOP: 'top', JUNGLE: 'jungle', MIDDLE: 'middle', BOTTOM: 'bottom', UTILITY: 'support' };

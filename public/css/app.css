@@ -234,10 +234,6 @@ label.field { display: grid; gap: 6px; font: 700 13px/1 var(--body); letter-spac
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse at 50% 50%, transparent 46%, rgba(3, 9, 10, .72) 100%);
 }
-.lanes { z-index: 2; pointer-events: none; }
-.lanes path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.lanes .lane-glow { stroke-width: 2.8; opacity: .35; filter: blur(1.4px); }
-.lanes .lane-core { stroke-width: 1.05; }
 
 .badges { z-index: 3; pointer-events: none; }
 .badge {
@@ -687,8 +683,6 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .world > * { position: absolute; inset: 0; }
 .world .rift-art { width: 100%; height: 100%; object-fit: cover; user-select: none; }
 .board.rift3d::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse at 50% 44%, transparent 44%, rgba(2, 5, 8, .7) 100%); }
-.world .lanes .lane-glow { stroke-width: 2.2; opacity: .5; filter: blur(.9px); }
-.world .lanes .lane-core { stroke-width: .55; }
 .world .badge { width: 4.4%; border-width: 2px; }
 .world .roleball { width: 6.4%; border-width: 2px; }
 .world .ring { width: 7.4%; }
@@ -833,11 +827,34 @@ body.drawer-open { overflow: hidden; }
 .board.rift3d:not(.winter) .snow, .stage-slot.mini .snow { display: none; }
 .board.rift3d.winter { background: #030712; border-color: rgba(190, 225, 255, .42); }
 .board.rift3d.winter::after { background: radial-gradient(ellipse at 50% 44%, transparent 46%, rgba(3, 8, 20, .72) 100%); }
-/* on snow the lights need deeper colours and a dark edge to stay readable */
-.winter .lanes path[stroke="#5ccfe0"] { stroke: #1193dd; }
-.winter .lanes path[stroke="#f0c766"] { stroke: #e2930a; }
-.winter .lanes .lane-glow { opacity: .85; }
-.winter .lanes .lane-core { filter: drop-shadow(0 0 .25px rgba(2, 22, 60, .95)); }
+/* ---------- lit lanes ---------- */
+/* The ground of a rolled position glows and the rest of the map dims. Nothing in here is redrawn while it is on
+   screen: fading, flashing and the spreading light only change opacity and clip-path of whole elements. */
+.laneshade { z-index: 1; pointer-events: none; opacity: 0; transition: opacity .5s ease; }
+.laneshade.on { opacity: .46; }
+.laneshade .shade { fill: #020a10; }
+.lanes, .laneflash { z-index: 2; pointer-events: none; }
+.laneshade svg, .lanelight { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lanelight { --c: #2fd0ee; --hot: #b8f6ff; opacity: 0; mix-blend-mode: screen; }
+.lanelight.gold { --c: #f2b632; --hot: #ffe9a6; }
+.lanelight path { fill: none; stroke: var(--c); stroke-linejoin: round; }
+.lanelight .band { stroke-width: 3.4; opacity: .13; }
+.lanelight .hot { stroke: var(--hot); stroke-width: 1.1; opacity: .15; }
+.lanelight .area { fill: var(--c); stroke: none; opacity: .24; }
+.lanelight.on { opacity: 1; }
+/* the light spreads from the blue base */
+.lanelight.wipe { animation: lanewipe .6s cubic-bezier(.3, .6, .3, 1) backwards; }
+@keyframes lanewipe { from { opacity: 0; clip-path: circle(2% at 33% 59%); } 35% { opacity: 1; } to { opacity: 1; clip-path: circle(54% at 33% 59%); } }
+/* on snow, light does not show: there the lanes are tinted blue instead, and the shade is deeper */
+.winter .lanelight { --c: #1583ee; --hot: #0a5fd0; mix-blend-mode: normal; }
+.winter .lanelight.gold { --c: #e08a00; --hot: #c96a00; }
+.winter .lanelight .band { opacity: .2; }
+.winter .lanelight .hot { opacity: .12; }
+.winter .lanelight[data-pos="JUNGLE"] { --c: #55c6ff; mix-blend-mode: screen; }
+.winter .lanelight .area { opacity: .3; }
+.winter .laneshade.on { opacity: .62; }
+.winter .laneshade .shade { fill: #04102a; }
+@media (prefers-reduced-motion: reduce) { .lanelight.wipe { animation: none; } }
 .winter .roleball { border-color: #2aa8ee; box-shadow: 0 0 0 2px rgba(2, 22, 60, .5), 0 0 24px rgba(20, 130, 230, .9), inset 0 0 16px rgba(20, 130, 230, .5); }
 .winter .shock { border-color: #2aa8ee; box-shadow: 0 0 0 2px rgba(2, 22, 60, .35), 0 0 26px rgba(20, 130, 230, .9), inset 0 0 18px rgba(20, 130, 230, .5); }
 
@@ -845,10 +862,10 @@ body.drawer-open { overflow: hidden; }
 .board.rift3d .world { transform-origin: 0 0; }
 .world .rift-art { transition: filter .45s ease; }
 .board.roulette .rift-art { filter: brightness(.58) saturate(.85); }
-.laneflash, .pillars { z-index: 2; pointer-events: none; }
-.laneflash path { fill: none; stroke: #d6fbff; stroke-width: .85; stroke-linecap: round; stroke-linejoin: round; opacity: 0; filter: drop-shadow(0 0 1.1px #5ccfe0) drop-shadow(0 0 2.2px rgba(92, 207, 224, .7)); }
-.laneflash path.zap { animation: laneflash .5s ease-out; }
-@keyframes laneflash { from { opacity: calc(.4 + .6 * var(--k, .5)); } to { opacity: 0; } }
+.pillars { z-index: 2; pointer-events: none; }
+/* every bolt lights the ground of its role for a moment */
+.lanelight.flash.zap { animation: laneflash .5s ease-out; }
+@keyframes laneflash { from { opacity: calc(.45 + .55 * var(--k, .5)); } to { opacity: 0; } }
 .pillar { position: absolute; top: -2%; width: calc(.3% + .95% * var(--k, .5)); transform: translateX(-50%); opacity: 0; border-radius: 0 0 50% 50% / 0 0 2% 2%;
   background: linear-gradient(180deg, rgba(120, 225, 255, 0), rgba(160, 238, 255, .75) 40%, #fff 100%);
   box-shadow: 0 0 calc(6px + 18px * var(--k, .5)) calc(1px + 3px * var(--k, .5)) rgba(92, 207, 224, .75); }
@@ -867,7 +884,6 @@ body.drawer-open { overflow: hidden; }
 @keyframes strikeflash { from { opacity: 1; transform: translate(-50%, -50%) scale(.45); } to { opacity: 0; transform: translate(-50%, -50%) scale(1.25); } }
 /* winter: bluer bolts so they stand out against the snow */
 .winter .pillar { box-shadow: 0 0 calc(6px + 18px * var(--k, .5)) calc(1px + 3px * var(--k, .5)) rgba(30, 140, 235, .85); }
-.winter .laneflash path { stroke: #8fd6ff; filter: drop-shadow(0 0 1.1px #1193dd) drop-shadow(0 0 2.2px rgba(17, 147, 221, .8)); }
 
 /* ---------- roll show ---------- */
 .show-layer { position: absolute; inset: 0; z-index: 7; pointer-events: none; overflow: hidden; border-radius: inherit; }

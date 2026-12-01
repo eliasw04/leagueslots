@@ -1,8 +1,9 @@
 // Map stage on the floating Summoner's Rift (Riot's client artwork): position badges on the real lanes,
-// role roulette, rings, lane glow, flying portraits and particles. Everything that sits on the map lives in a
+// role roulette, rings, lit lanes, flying portraits and particles. Everything that sits on the map lives in a
 // 16:9 "world" that matches the artwork; on phones the world is larger than the frame, so the island is zoomed in.
 // Themes: 'classic' and 'winter' (the same artwork under snow, with snow falling over the stage).
-import { ANCHOR, ICON, LANE, POSITIONS } from './positions.js';
+import { ANCHOR, ICON, POSITIONS } from './positions.js';
+import { laneLight, laneShade } from './lanes.js';
 import { t } from './i18n.js';
 import * as sfx from './sound.js';
 import { esc, reduceMotion, sleep } from './util.js';
@@ -14,13 +15,14 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
   board.innerHTML = `
     <div class="world">
       <img class="rift-art" src="${ART[theme] || ART.classic}" alt="" draggable="false">
-      <svg class="lanes" viewBox="0 0 160 90" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="laneshade" aria-hidden="true"></div>
+      <div class="lanes" aria-hidden="true"></div>
       <div class="badges">${POSITIONS.map((p) => `
         <span class="badge" data-pos="${p}" style="left:${ANCHOR[p][0]}%;top:${ANCHOR[p][1]}%" title="${esc(t(`pos.${p}`))}">
           <img src="${ICON[p]}" alt="${esc(t(`pos.${p}`))}" draggable="false">
         </span>`).join('')}
       </div>
-      <svg class="laneflash" viewBox="0 0 160 90" preserveAspectRatio="none" aria-hidden="true">${POSITIONS.map((p) => `<path data-pos="${p}" d="${LANE[p]}"/>`).join('')}</svg>
+      <div class="laneflash" aria-hidden="true">${POSITIONS.map((p) => laneLight(p, 'normal', 'flash')).join('')}</div>
       <div class="pillars" aria-hidden="true">${POSITIONS.map((p) => `<i class="pillar" data-pos="${p}" style="left:${ANCHOR[p][0]}%;height:${ANCHOR[p][1] + 2}%"></i>`).join('')}</div>
       <div class="strike-flash" aria-hidden="true"></div>
       <div class="roleball" aria-hidden="true"></div>
@@ -43,6 +45,8 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
   }
 
   const lanes = board.querySelector('.lanes');
+  const shade = board.querySelector('.laneshade');
+  let lit = []; // the positions whose ground is lit: [{ position, kind }]
   const ball = board.querySelector('.roleball');
   const rings = board.querySelector('.rings');
   const fx = board.querySelector('.fx');
@@ -60,33 +64,40 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     world.style.transform = '';
     board.querySelectorAll('.pillar').forEach((el) => el.classList.remove('zap', 'charge', 'final'));
     board.querySelectorAll('.badge.hot, .badge.locked').forEach((b) => b.classList.remove('hot', 'locked'));
+    lit = [];
     lanes.innerHTML = '';
+    shade.classList.remove('on');
     rings.innerHTML = '';
     board.querySelectorAll('.badge').forEach((b) => b.classList.remove('hidden-by-ring', 'flash'));
   }
 
+  /* ---------- lit lanes ---------- */
+  // The ground of a rolled position glows and the rest of the map dims (see lanes.js). The light spreads from
+  // the blue base when a lane is lit.
+  function shadeLanes() {
+    if (lit.length) shade.innerHTML = laneShade(lit.map((l) => l.position));
+    shade.classList.toggle('on', lit.length > 0);
+  }
+
+  // One position on its own (solo): replaces what was lit before.
   function drawLane(position, kind = 'normal') {
-    const color = kind === 'gold' ? '#f0c766' : '#5ccfe0';
-    lanes.innerHTML = `<path class="lane-glow" d="${LANE[position]}" stroke="${color}"/><path class="lane-core" d="${LANE[position]}" stroke="${color}"/>`;
-    for (const path of lanes.querySelectorAll('path')) {
-      const len = path.getTotalLength();
-      path.style.strokeDasharray = `${len}`;
-      path.style.strokeDashoffset = `${len}`;
-      path.getBoundingClientRect();
-      path.style.transition = reduceMotion() ? 'none' : 'stroke-dashoffset .9s cubic-bezier(.3,.7,.2,1)';
-      path.style.strokeDashoffset = '0';
-    }
+    lit = [{ position, kind }];
+    lanes.innerHTML = laneLight(position, kind, 'on wipe');
+    shadeLanes();
   }
 
-  // Redraw all lanes at once, e.g. to recolour Gold Spin lanes after a team reveal.
+  // One more position (team).
+  function addLane(position, kind = 'normal') {
+    lit.push({ position, kind });
+    lanes.insertAdjacentHTML('beforeend', laneLight(position, kind, 'on wipe'));
+    shadeLanes();
+  }
+
+  // All positions at once, without the light spreading again, e.g. to recolour Gold lanes after a team reveal.
   function setLanes(list) {
-    lanes.innerHTML = '';
-    for (const { position, kind } of list) addLane(position, kind);
-  }
-
-  function addLane(position, kind) {
-    const color = kind === 'gold' ? '#f0c766' : '#5ccfe0';
-    lanes.insertAdjacentHTML('beforeend', `<path class="lane-glow" d="${LANE[position]}" stroke="${color}" opacity=".5"/><path class="lane-core" d="${LANE[position]}" stroke="${color}" opacity=".7"/>`);
+    lit = list.map(({ position, kind }) => ({ position, kind }));
+    lanes.innerHTML = lit.map((l) => laneLight(l.position, l.kind, 'on')).join('');
+    shadeLanes();
   }
 
   /* ---------- role roulette ---------- */
@@ -95,7 +106,7 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
   // grow; the last one charges for a moment and then strikes with a flash, a shockwave and a camera punch.
   // With "reduce motion" a plain selector jumps from role to role instead, with the same timing.
   const pillar = (p) => board.querySelector(`.pillar[data-pos="${p}"]`);
-  const laneFlash = (p) => board.querySelector(`.laneflash path[data-pos="${p}"]`);
+  const laneFlash = (p) => board.querySelector(`.laneflash .lanelight[data-pos="${p}"]`);
   // Restart a CSS animation (getBoundingClientRect forces the style update for SVG elements, too).
   const restart = (el, cls) => { el.classList.remove(cls); el.getBoundingClientRect(); el.classList.add(cls); };
   // Zoom the world by `scale` around a point given in % of the artwork.
