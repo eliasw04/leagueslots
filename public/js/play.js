@@ -151,10 +151,19 @@ export async function mount(root, { params }) {
     slotMain.hidden = !big;
     slotMini.hidden = big;
     arena.classList.toggle('has-result', !big);
+    // Above the big stage there is one slim row: the tools, and while a roll runs its caption in their place.
+    const onAir = big && animating;
+    if (!onAir) head.parentElement.style.minHeight = '';
+    arena.classList.toggle('on-air', onAir);
     root.querySelector('.head-roll').hidden = big;
   }
 
   function syncControls() {
+    // As a roll starts, the row above the stage keeps the height it has with the tools (on a phone they may fill two
+    // lines), so the stage does not move when the caption takes their place.
+    if (animating && !arena.classList.contains('on-air') && !arena.classList.contains('has-result')) {
+      head.parentElement.style.minHeight = `${head.parentElement.offsetHeight}px`;
+    }
     root.querySelectorAll('#mode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
     $('#sizes', root).hidden = mode !== 'team';
     root.querySelectorAll('#sizes button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.size) === teamSize)));
@@ -265,7 +274,9 @@ export async function mount(root, { params }) {
       ${!state.me?.user ? `<div class="ch-actions"><button class="btn btn-outline btn-sm" data-act="connect">${esc(t('connect'))}</button><span class="ch-timer">${esc(t('intro.connect'))}</span></div>` : ''}`;
   }
 
-  const plainHead = (eyebrow, title, sub = '') => `<div class="r-eyebrow">${esc(eyebrow)}</div><h1 class="r-title">${title}</h1>${sub ? `<p class="r-sub">${esc(sub)}</p>` : ''}`;
+  const plainHead = (eyebrow, title) => `<div class="r-eyebrow">${esc(eyebrow)}</div><h1 class="r-title">${title}</h1>`;
+  // The start screens show no headline: the stage speaks for itself. The page keeps its title for screen readers.
+  const quietHead = (title) => `<h1 class="sr-only">${esc(title)}</h1>`;
 
   // Team rows; tapping a row opens the full build sheet for that player.
   function teamRows(slots) {
@@ -300,11 +311,12 @@ export async function mount(root, { params }) {
     if (mode === 'team') {
       const n = lastTeam?.slots.length || teamSize;
       const where = room?.data ? ` · ${t('hist.room', { code: room.code })}` : '';
+      const lineup = lastTeam && !animating;
       if (animating) head.innerHTML = plainHead(`${t(`size.${n}`)}${where}`, esc(t('res.teamRolling')));
-      else if (lastTeam) head.innerHTML = plainHead(`${t(`size.${n}`)}${where}`, esc(t('res.teamTitle')));
-      else head.innerHTML = plainHead(`${t('mode.team')}${where}`, esc(t('team.title')), t('team.sub'));
+      else head.innerHTML = lineup ? '' : quietHead(t('team.title')); // a lineup has its headline with the list below
       body.innerHTML = '';
-      teamBody.innerHTML = lastTeam && !animating ? `
+      teamBody.innerHTML = lineup ? `
+        <div class="t-head">${plainHead(`${t(`size.${n}`)}${where}`, esc(t('res.teamTitle')))}</div>
         ${lastTeam.practice ? `<p class="status-line"><span class="ico">ⓘ</span><span>${esc(t(`practice.${lastTeam.practice}`))}</span></p>` : ''}
         ${teamRows(lastTeam.slots)}` : '';
       ambience(null);
@@ -321,7 +333,7 @@ export async function mount(root, { params }) {
     }
     const view = soloView();
     if (!view) {
-      head.innerHTML = plainHead('LeagueSlots', esc(t('intro.title')), t('intro.sub'));
+      head.innerHTML = quietHead(t('intro.title'));
       body.innerHTML = introHtml();
       ambience(null);
       return;
@@ -632,9 +644,12 @@ export async function mount(root, { params }) {
     const from = board.getBoundingClientRect();
     const fromSlot = board.parentElement;
     const seen = from.width > 0 && from.height > 0;
+    const hadResult = arena.classList.contains('has-result');
     if (!calm) { arena.classList.add('arrive-wait'); intro?.pin(); }
     shifting = true;
     try { change(); } finally { shifting = false; }
+    // start screen ⇄ result: the row above the stage changes its layout, so its tools arrive with the rest
+    if (arena.classList.contains('has-result') !== hadResult) arena.classList.add('rehead');
     if (calm) {
       intro?.leave(300);
       arena.classList.add('arriving', 'soft');
@@ -704,7 +719,7 @@ export async function mount(root, { params }) {
   function endArrival() {
     clearTimeout(arrival.late); clearTimeout(arrival.ghost); clearTimeout(arrival.all);
     endGhost();
-    arena.classList.remove('arrive-wait', 'arriving', 'soft', 'stage-in');
+    arena.classList.remove('arrive-wait', 'arriving', 'soft', 'stage-in', 'rehead');
     board.classList.remove('flying');
     board.style.transition = ''; board.style.transform = ''; board.style.transformOrigin = '';
   }
