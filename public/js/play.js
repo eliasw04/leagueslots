@@ -10,6 +10,7 @@ import * as sfx from './sound.js';
 import { toast, errorToast, modal, closeModal, statusPill, checksHtml, timeText } from './ui.js';
 import { headlineHtml, crumbHtml, layoutHtml, loadoutHtml, actionsHtml, copyShare, ambience, art } from './result.js';
 import { state, champImg, setMe, refreshMe, connectFlow, navigate, bumpTracker } from './app.js';
+import { mapTheme, setMapTheme, themeChoice } from './theme.js';
 
 const SIZES = [2, 3, 4, 5];
 // Why a team seat is not scored.
@@ -78,7 +79,7 @@ export async function mount(root, { params }) {
         <button class="btn-roll js-roll" id="roll">${esc(t('roll'))}</button>
         <div class="dock-info">
           <span class="pool-line" id="pool-line"></span>
-          <span class="side-links"><button class="link-btn" id="reset">${esc(t('reset'))}</button><button class="link-btn" id="sound"></button></span>
+          <span class="side-links"><button class="link-btn" id="reset">${esc(t('reset'))}</button><button class="link-btn" id="sound"></button><button class="link-btn" id="winter" hidden></button></span>
         </div>
       </div>
       <p class="roles-hint" id="roles-hint" hidden></p>
@@ -97,7 +98,7 @@ export async function mount(root, { params }) {
     </aside>`;
 
   const board = $('#board', root);
-  const stage = createStage(board, { onBadge: (pos) => pickRole(pos) });
+  const stage = createStage(board, { onBadge: (pos) => pickRole(pos), theme: mapTheme() });
   const rollButtons = [...root.querySelectorAll('.js-roll')];
   const head = $('#phead', root);
   const body = $('#pbody', root);
@@ -142,6 +143,11 @@ export async function mount(root, { params }) {
     root.querySelectorAll('#sizes button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.size) === teamSize)));
     $('#sound', root).textContent = `${t('sound')}: ${sfx.soundOn() ? t('on') : t('off')}`;
     $('#sound', root).setAttribute('aria-pressed', String(sfx.soundOn()));
+    // Winter map: offered during the winter season only.
+    const winter = $('#winter', root);
+    winter.hidden = !themeChoice();
+    winter.textContent = `❄ ${t('theme.winter')}: ${mapTheme() === 'winter' ? t('on') : t('off')}`;
+    winter.setAttribute('aria-pressed', String(mapTheme() === 'winter'));
     // Role choice: solo, local team, or the host of a room (members only watch).
     const pick = canPick();
     const all = pools.size === POSITIONS.length;
@@ -688,6 +694,11 @@ export async function mount(root, { params }) {
     renderAll();
   }));
   $('#sound', root).addEventListener('click', () => { sfx.setSound(!sfx.soundOn()); syncControls(); });
+  $('#winter', root).addEventListener('click', () => {
+    setMapTheme(mapTheme() === 'winter' ? 'classic' : 'winter');
+    stage.setTheme(mapTheme());
+    syncControls();
+  });
   $('#reset', root).addEventListener('click', () => {
     if (animating) return;
     stage.reset();

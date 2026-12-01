@@ -168,6 +168,7 @@ const en = {
   'share.invalid': 'This build link is broken or outdated.', 'nav.patch': 'Patch {v}', 'class.Fighter': 'Fighter', 'class.Mage': 'Mage',
   'class.Assassin': 'Assassin', 'class.Tank': 'Tank', 'class.Marksman': 'Marksman', 'class.Support': 'Support',
   'spin.goldShort': 'Gold',
+  'theme.winter': 'Winter',
 };
 
 const de = {
@@ -329,6 +330,7 @@ const de = {
   'share.cta': 'Selbst rollen', 'share.invalid': 'Dieser Build-Link ist kaputt oder veraltet.', 'nav.patch': 'Patch {v}', 'class.Fighter': 'Kämpfer',
   'class.Mage': 'Magier', 'class.Assassin': 'Assassine', 'class.Tank': 'Tank', 'class.Marksman': 'Schütze', 'class.Support': 'Unterstützer',
   'spin.goldShort': 'Gold',
+  'theme.winter': 'Winter',
 };
 
 const es = {
@@ -458,6 +460,7 @@ const es = {
   'share.cta': 'Sortea el tuyo', 'share.invalid': 'Este enlace de build está roto o caducado.', 'nav.patch': 'Parche {v}', 'class.Fighter': 'Luchador',
   'class.Mage': 'Mago', 'class.Assassin': 'Asesino', 'class.Tank': 'Tanque', 'class.Marksman': 'Tirador', 'class.Support': 'Apoyo',
   'spin.goldShort': 'Oro',
+  'theme.winter': 'Invierno',
 };
 
 const fr = {
@@ -586,6 +589,7 @@ const fr = {
   'share.cta': 'Tirer le tien', 'share.invalid': 'Ce lien de build est cassé ou périmé.', 'nav.patch': 'Patch {v}', 'class.Fighter': 'Combattant',
   'class.Mage': 'Mage', 'class.Assassin': 'Assassin', 'class.Tank': 'Tank', 'class.Marksman': 'Tireur', 'class.Support': 'Support',
   'spin.goldShort': 'Or',
+  'theme.winter': 'Hiver',
 };
 
 const zh = {
@@ -701,6 +705,7 @@ const zh = {
   'nav.patch': '版本 {v}', 'class.Fighter': '战士', 'class.Mage': '法师', 'class.Assassin': '刺客', 'class.Tank': '坦克', 'class.Marksman': '射手',
   'class.Support': '辅助',
   'spin.goldShort': '金色',
+  'theme.winter': '冬季',
 };
 
 const ja = {
@@ -819,6 +824,7 @@ const ja = {
   'share.note': '閲覧のみ — ビルドのリンクを開いてもチャレンジは始まりません。', 'share.cta': '自分もロール', 'share.invalid': 'このビルドのリンクは壊れているか古くなっています。', 'nav.patch': 'パッチ {v}',
   'class.Fighter': 'ファイター', 'class.Mage': 'メイジ', 'class.Assassin': 'アサシン', 'class.Tank': 'タンク', 'class.Marksman': 'マークスマン', 'class.Support': 'サポート',
   'spin.goldShort': 'ゴールド',
+  'theme.winter': '冬',
 };
 
 const ko = {
@@ -936,6 +942,7 @@ const ko = {
   'share.note': '보기 전용 — 빌드 링크를 열어도 챌린지가 시작되지 않습니다.', 'share.cta': '나도 롤하기', 'share.invalid': '이 빌드 링크가 손상되었거나 오래되었습니다.', 'nav.patch': '패치 {v}',
   'class.Fighter': '전사', 'class.Mage': '마법사', 'class.Assassin': '암살자', 'class.Tank': '탱커', 'class.Marksman': '원거리 딜러', 'class.Support': '서포터',
   'spin.goldShort': '골드',
+  'theme.winter': '겨울',
 };
 
 const DICT = { en, de, es, fr, zh, ja, ko };

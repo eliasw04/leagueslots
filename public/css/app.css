@@ -828,6 +828,19 @@ body.drawer-open { overflow: hidden; }
 .team-row .details .r-load, .team-row .details > .pnl { margin-bottom: 10px; }
 .team-row .details { display: grid; gap: 10px; }
 
+/* ---------- winter theme ---------- */
+.board.rift3d .snow { z-index: 2; width: 100%; height: 100%; pointer-events: none; }
+.board.rift3d:not(.winter) .snow, .stage-slot.mini .snow { display: none; }
+.board.rift3d.winter { background: #030712; border-color: rgba(190, 225, 255, .42); }
+.board.rift3d.winter::after { background: radial-gradient(ellipse at 50% 44%, transparent 46%, rgba(3, 8, 20, .72) 100%); }
+/* on snow the lights need deeper colours and a dark edge to stay readable */
+.winter .lanes path[stroke="#5ccfe0"] { stroke: #1193dd; }
+.winter .lanes path[stroke="#f0c766"] { stroke: #e2930a; }
+.winter .lanes .lane-glow { opacity: .85; }
+.winter .lanes .lane-core { filter: drop-shadow(0 0 .25px rgba(2, 22, 60, .95)); }
+.winter .roleball { border-color: #2aa8ee; box-shadow: 0 0 0 2px rgba(2, 22, 60, .5), 0 0 24px rgba(20, 130, 230, .9), inset 0 0 16px rgba(20, 130, 230, .5); }
+.winter .shock { border-color: #2aa8ee; box-shadow: 0 0 0 2px rgba(2, 22, 60, .35), 0 0 26px rgba(20, 130, 230, .9), inset 0 0 18px rgba(20, 130, 230, .5); }
+
 /* ---------- roll show ---------- */
 .show-layer { position: absolute; inset: 0; z-index: 7; pointer-events: none; overflow: hidden; border-radius: inherit; }
 .shock { position: absolute; z-index: 4; width: 4.4%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%) scale(.7); pointer-events: none;

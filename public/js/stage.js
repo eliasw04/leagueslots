@@ -1,16 +1,19 @@
 // Map stage on the floating Summoner's Rift (Riot's client artwork): position badges on the real lanes,
 // role roulette, rings, lane glow, flying portraits and particles. Everything that sits on the map lives in a
 // 16:9 "world" that matches the artwork; on phones the world is larger than the frame, so the island is zoomed in.
+// Themes: 'classic' and 'winter' (the same artwork under snow, with snow falling over the stage).
 import { ANCHOR, ICON, LANE, POSITIONS } from './positions.js';
 import { t } from './i18n.js';
 import * as sfx from './sound.js';
 import { esc, reduceMotion, sleep } from './util.js';
 
-export function createStage(board, { onBadge = null } = {}) {
+const ART = { classic: '/assets/rift/rift.jpg', winter: '/assets/rift/rift-winter.jpg' };
+
+export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
   board.classList.add('rift3d');
   board.innerHTML = `
     <div class="world">
-      <img class="rift-art" src="/assets/rift/rift.jpg" alt="" draggable="false">
+      <img class="rift-art" src="${ART[theme] || ART.classic}" alt="" draggable="false">
       <svg class="lanes" viewBox="0 0 160 90" preserveAspectRatio="none" aria-hidden="true"></svg>
       <div class="badges">${POSITIONS.map((p) => `
         <span class="badge" data-pos="${p}" style="left:${ANCHOR[p][0]}%;top:${ANCHOR[p][1]}%" title="${esc(t(`pos.${p}`))}">
@@ -21,11 +24,13 @@ export function createStage(board, { onBadge = null } = {}) {
       <div class="rings"></div>
       <canvas class="fx"></canvas>
     </div>
+    <canvas class="snow" aria-hidden="true"></canvas>
     <div class="reel-layer"></div>
     <div class="slots-layer"></div>
     <div class="show-layer"></div>`;
   const world = board.querySelector('.world');
   const show = board.querySelector('.show-layer');
+  const snow = board.querySelector('.snow');
   if (onBadge) {
     board.classList.add('pickable');
     board.querySelector('.badges').addEventListener('click', (e) => {
@@ -240,6 +245,66 @@ export function createStage(board, { onBadge = null } = {}) {
     requestAnimationFrame(frame);
   }
 
+  /* ---------- theme ---------- */
+  // Snow drifts over the stage in winter. The loop stops by itself when the theme changes or the stage is gone,
+  // and it rests while the tab is hidden or the stage is too small to see (the little map next to a result).
+  let snowRun = 0;
+  function snowfall() {
+    const run = ++snowRun;
+    const ctx = snow.getContext('2d');
+    let flakes = [];
+    let w = 0; let h = 0; let last = performance.now();
+    const fit = () => {
+      const r = board.getBoundingClientRect();
+      if (Math.abs(r.width - w) < 1 && Math.abs(r.height - h) < 1) return;
+      w = r.width; h = r.height;
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      snow.width = Math.round(w * dpr); snow.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const count = Math.round(Math.min(110, Math.max(24, (w * h) / 6200)));
+      flakes = Array.from({ length: count }, () => ({
+        x: Math.random() * w, y: Math.random() * h, r: 0.7 + Math.random() * 2.1,
+        v: 16 + Math.random() * 38, sway: 6 + Math.random() * 16, phase: Math.random() * 6.28, a: 0.35 + Math.random() * 0.55,
+      }));
+    };
+    const draw = (dt, now) => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#fff';
+      for (const f of flakes) {
+        f.y += f.v * (0.6 + f.r / 3) * dt;
+        f.x += Math.sin(now / 1400 + f.phase) * f.sway * dt;
+        if (f.y > h + 4) { f.y = -4; f.x = Math.random() * w; }
+        if (f.x < -4) f.x = w + 4; else if (f.x > w + 4) f.x = -4;
+        ctx.globalAlpha = f.a;
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.2832); ctx.fill();
+      }
+    };
+    const frame = (now) => {
+      if (run !== snowRun || !board.isConnected) return;
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      if (document.visibilityState === 'visible') {
+        fit();
+        if (w >= 300) draw(dt, now); else ctx.clearRect(0, 0, w, h);
+      }
+      requestAnimationFrame(frame);
+    };
+    fit();
+    if (reduceMotion()) { if (w >= 300) draw(0, 0); return; } // a still snowfall
+    requestAnimationFrame(frame);
+  }
+
+  function setTheme(next) {
+    const name = ART[next] ? next : 'classic';
+    board.classList.toggle('winter', name === 'winter');
+    const art = board.querySelector('.rift-art');
+    if (!art.src.endsWith(ART[name])) art.src = ART[name];
+    snowRun++; // stops a running snowfall
+    snow.getContext('2d').clearRect(0, 0, snow.width, snow.height);
+    if (name === 'winter') snowfall();
+  }
+  setTheme(theme);
+
   /* ---------- roll show ---------- */
   // A ring of light that runs outwards from a badge when its role locks in.
   function shockwave(position, kind = 'normal') {
@@ -289,7 +354,7 @@ export function createStage(board, { onBadge = null } = {}) {
   }
 
   return {
-    board, setPools, reset, drawLane, addLane, setLanes, rollRole, ring, setPortrait, fly, burst, shockwave, shake, intro,
+    board, setPools, reset, drawLane, addLane, setLanes, rollRole, ring, setPortrait, fly, burst, shockwave, shake, intro, setTheme,
     reelLayer: board.querySelector('.reel-layer'),
     slotsLayer: board.querySelector('.slots-layer'),
     land: sfx.land,
