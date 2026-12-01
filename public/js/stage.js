@@ -25,7 +25,6 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
         </span>`).join('')}
       </div>
       <div class="laneflash" aria-hidden="true">${POSITIONS.map((p) => laneLight(p, 'normal', 'flash')).join('')}</div>
-      <div class="pillars" aria-hidden="true">${POSITIONS.map((p) => `<i class="pillar" data-pos="${p}" style="left:${ANCHOR[p][0]}%;height:${ANCHOR[p][1] + 2}%"></i>`).join('')}</div>
       <div class="strike-flash" aria-hidden="true"></div>
       <div class="roleball" aria-hidden="true"></div>
       <div class="rings"></div>
@@ -61,11 +60,10 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
   }
 
   function reset() {
-    ball.classList.remove('on');
+    ball.classList.remove('on', 'hop', 'charge', 'lock');
     board.classList.remove('roulette');
     world.style.transition = '';
     world.style.transform = '';
-    board.querySelectorAll('.pillar').forEach((el) => el.classList.remove('zap', 'charge', 'final'));
     board.querySelectorAll('.badge.hot, .badge.locked').forEach((b) => b.classList.remove('hot', 'locked'));
     lit = [];
     lanes.innerHTML = '';
@@ -104,11 +102,10 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
   }
 
   /* ---------- role roulette ---------- */
-  // Lightning roulette: on every hop a bolt of light drops on a role and its lane flashes. The stage darkens and
-  // the camera creeps closer while the hops slow down (each pause a little longer than the last) and the bolts
-  // grow; the last one charges for a moment and then strikes with a flash, a shockwave and a camera punch.
-  // With "reduce motion" a plain selector jumps from role to role instead, with the same timing.
-  const pillar = (p) => board.querySelector(`.pillar[data-pos="${p}"]`);
+  // One ring of light hops from role to role, and the ground of each role it lands on flashes. The stage darkens
+  // and the camera creeps closer while the hops slow down (each pause a little longer than the last) and the ring
+  // grows brighter; on the last role it tightens for a moment and then locks in with a flash, a shockwave and a
+  // camera punch. With "reduce motion" the ring simply jumps from role to role, with the same timing.
   const laneFlash = (p) => board.querySelector(`.laneflash .lanelight[data-pos="${p}"]`);
   // Restart a CSS animation (getBoundingClientRect forces the style update for SVG elements, too).
   const restart = (el, cls) => { el.classList.remove(cls); el.getBoundingClientRect(); el.classList.add(cls); };
@@ -119,18 +116,22 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     world.style.transform = transform;
   }
 
-  function bolt(position, power) {
-    for (const el of [pillar(position), laneFlash(position)]) {
-      el.style.setProperty('--k', power.toFixed(2));
-      restart(el, 'zap');
-    }
+  // The ring goes to a role: `glide` ms on its way (0: it is simply there), `power` 0 → 1 how bright.
+  function hop(position, power, glide, calm) {
+    ball.style.transitionDuration = `${Math.round(glide)}ms`;
+    ball.style.left = `${ANCHOR[position][0]}%`;
+    ball.style.top = `${ANCHOR[position][1]}%`;
+    ball.style.setProperty('--k', power.toFixed(2));
+    ball.classList.add('on');
+    if (calm) return;
+    restart(ball, 'hop');
+    const flash = laneFlash(position);
+    flash.style.setProperty('--k', power.toFixed(2));
+    restart(flash, 'zap');
   }
 
   function strike(position) {
     const [x, y] = ANCHOR[position];
-    const el = pillar(position);
-    el.classList.remove('charge', 'zap');
-    restart(el, 'final');
     const flash = board.querySelector('.strike-flash');
     flash.style.left = `${x}%`;
     flash.style.top = `${y}%`;
@@ -153,22 +154,28 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
       ticks?.stop();
       if (!skip?.gone && !sfx.roleHit({ light: duration < 2500 })) { sfx.zap(); sfx.impact(); } // gone: the page was left
       clearHot();
-      ball.classList.remove('on');
       badgesEl.classList.remove('rolling');
       board.classList.remove('roulette');
       const b = badge(target);
       b.classList.add('locked');
       setTimeout(() => b.classList.remove('locked'), 1000);
       lastPos = target;
+      ball.classList.remove('hop', 'charge');
       if (calm || skip?.skipped) {
-        pillar(target).classList.remove('charge');
+        ball.classList.remove('on');
         camera('none', 200);
-      } else strike(target);
+      } else {
+        // the ring closes on the role as the flash goes off
+        hop(target, 1, 0, true);
+        restart(ball, 'lock');
+        setTimeout(() => ball.classList.remove('on', 'lock'), 320);
+        strike(target);
+      }
       shockwave(target);
       shake();
     };
     if (pool.length < 2 || duration <= 0 || skip?.skipped) {
-      // Only one role possible: no roulette, the bolt strikes right away.
+      // Only one role possible: no roulette, it locks in right away.
       lockIn();
       return new Promise((r) => setTimeout(r, skip?.skipped || duration <= 0 ? 0 : 650));
     }
@@ -211,13 +218,9 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
         clearHot();
         badge(p).classList.add('hot');
         const u = times[k] / duration; // how far the roulette is, 0 → 1
-        if (calm) {
-          ball.style.left = `${ANCHOR[p][0]}%`;
-          ball.style.top = `${ANCHOR[p][1]}%`;
-          ball.classList.add('on');
-        } else {
-          bolt(p, 0.15 + 0.85 * u * u);
-        }
+        // the ring glides to the next role, faster than the pause to the hop after it
+        const pause = (k + 1 < hops ? times[k + 1] : times[k] + 480) - times[k];
+        hop(p, 0.15 + 0.85 * u * u, calm || k === 0 ? 0 : Math.min(120, pause * 0.5), calm);
         if (!ticks) sfx.tick();
       };
       const frame = (now) => {
@@ -229,7 +232,7 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
         }
         if (k === hops - 1) {
           // The last bolt hangs over the role and charges, then strikes.
-          if (!calm) pillar(target).classList.add('charge');
+          if (!calm) ball.classList.add('charge');
           setTimeout(() => { lockIn(); resolve(); }, 480);
           return;
         }
