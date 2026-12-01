@@ -850,6 +850,7 @@ body.drawer-open { overflow: hidden; }
 .winter .lanelight.gold { --c: #e08a00; --hot: #c96a00; }
 .winter .lanelight .band { opacity: .2; }
 .winter .lanelight .hot { opacity: .12; }
+.winter .lanelight.flash .band { opacity: .3; } /* a flash has to show on the dimmed snow */
 .winter .lanelight[data-pos="JUNGLE"] { --c: #55c6ff; mix-blend-mode: screen; }
 .winter .lanelight .area { opacity: .3; }
 .winter .laneshade.on { opacity: .62; }
