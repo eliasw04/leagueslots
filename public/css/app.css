@@ -667,6 +667,7 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .r-title { margin: 0; font: 700 clamp(30px, 3.8vw, 46px)/1.06 var(--disp); text-wrap: balance; }
 .r-title em { font-style: normal; background: linear-gradient(180deg, var(--gold-3), var(--gold-2) 55%, var(--gold)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 18px rgba(240, 199, 102, .3)); }
 .r-sub { margin: 8px 0 0; color: var(--muted); max-width: 62ch; }
+.arena .a-title .r-sub { display: none; } /* the intro below explains it; the stage gets the height */
 .intro-steps { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .intro-steps li { padding: 14px; border-radius: 14px; background: rgba(8, 18, 22, .7); border: 1px solid rgba(200, 155, 60, .2); }
 
@@ -675,8 +676,8 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
   border: 1px solid rgba(240, 199, 102, .35); box-shadow: 0 40px 110px rgba(0, 0, 0, .65), 0 0 0 6px rgba(5, 9, 13, .5); }
 @media (min-width: 641px) {
   /* stage + dock fit on one screen */
-  .arena .board.rift3d { width: min(100%, calc((100vh - 300px) * 16 / 9)); min-width: min(100%, 560px); margin: 0 auto; }
-  @supports (height: 100svh) { .arena .board.rift3d { width: min(100%, calc((100svh - 300px) * 16 / 9)); } }
+  .arena .board.rift3d { width: min(100%, calc((100vh - 270px) * 16 / 9)); min-width: min(100%, 560px); margin: 0 auto; }
+  @supports (height: 100svh) { .arena .board.rift3d { width: min(100%, calc((100svh - 270px) * 16 / 9)); } }
   .arena .stage-slot.mini .board.rift3d { width: 100%; min-width: 0; }
 }
 @media (min-width: 861px) {
@@ -695,6 +696,11 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .world .ring .tag { font-size: clamp(10px, 1vw, 13px); padding: 5px 8px; }
 .world .ring .plate { font-size: clamp(11px, 1.05vw, 15px); padding: 5px 8px; }
 .world .fx { width: 100%; height: 100%; }
+@media (min-width: 641px) {
+  /* zoom in on the island: the clouds around it are cropped, the island fills the stage */
+  .board.rift3d > .world { width: 140cqw; left: calc(50cqw - 140cqw * .49); top: calc(50cqh - 140cqw * .5625 * .51); }
+  .board.rift3d .reel-layer { inset: auto 3% 4% 3%; height: 21%; }
+}
 .reel-cell { border-bottom: 5px solid #3d7dff; }
 .reel-cell.gold { border-bottom: 5px solid var(--gold-2); }
 .reel-cell img { transform: none; }
