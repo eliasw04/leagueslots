@@ -8,7 +8,8 @@ import { t } from './i18n.js';
 import * as sfx from './sound.js';
 import { esc, reduceMotion, sleep } from './util.js';
 
-const ART = { classic: '/assets/rift/rift.jpg', winter: '/assets/rift/rift-winter.jpg' };
+// (assets are cached for a week: a changed picture needs a new ?v= to show up at once)
+const ART = { classic: '/assets/rift/rift.jpg', winter: '/assets/rift/rift-winter.jpg?v=2' };
 
 export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
   board.classList.add('rift3d');

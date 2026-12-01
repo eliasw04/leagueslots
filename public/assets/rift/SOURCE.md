@@ -4,4 +4,5 @@ re-encoded as JPEG. © Riot Games. Used under Riot's "Legal Jibber Jabber" polic
 the required notice is in the site footer.
 
 `rift-winter.jpg`: the same artwork with a winter grade (snow on the ground and firs, a frozen river, a cold sky),
-made with `scripts/make-winter-rift.py` from the original `map-south.png`. Shown from 1 December to 6 January.
+made with `scripts/make-winter-rift.py` from the original `map-south.png`. When it changes, raise the `?v=` in
+`public/js/stage.js` (`ART`), because assets are cached for a week. Shown from 1 December to 6 January.
