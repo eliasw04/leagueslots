@@ -217,7 +217,11 @@ Winrate hat. Nach größeren Meta-Änderungen die Pools mit denselben Kriterien 
 - Die Karte ist das Summoner's-Rift-Artwork aus dem League-Client (`public/assets/rift/`, Quelle in `SOURCE.md`).
   Riots „Legal Jibber Jabber“ erlaubt kostenlosen Fan-Projekten die Nutzung von Riot-Grafiken mit dem Hinweis im
   Footer. Champion-Artworks (Ladebildschirm, Splash) kommen zur Laufzeit von Data Dragon.
-- **Winterkarte:** dasselbe Artwork unter Schnee (`rift-winter.jpg`, erzeugt mit `scripts/make-winter-rift.py`).
+- **Winterkarte:** die echte Winter-Kluft als Luftbild, perspektivisch auf die schwebende Insel gelegt
+  (`rift-winter.jpg`, erzeugt mit `scripts/make-winter-stage.py`; die Umgebung ist das Artwork unter Schnee aus
+  `scripts/make-winter-rift.py`). Rollen-Symbole und Lanes haben dort eigene Positionen (`WINTER` in
+  `public/js/positions.js`). Das Luftbild ist ein Platzhalter mit dem Logo eines Leak-Kanals im Bild, bis ein
+  Bild ohne fremdes Zeichen vorliegt (siehe `public/assets/rift/SOURCE.md`).
   Die Bühne folgt Leagues eigener Winterkarte (`lib/maptheme.js`): Riot nennt nirgends offiziell, welche Karte
   aktiv ist, aber jeder Patch liefert die Liste der Karten-Varianten in den Spieldateien mit. In den Winterwochen
   (15. November – 31. Januar) liest der tägliche Cron diese Liste über CommunityDragon. Winter-Variante im Spiel →

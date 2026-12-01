@@ -875,23 +875,23 @@ body.drawer-open { overflow: hidden; }
 .lanelight { --c: #2fd0ee; --hot: #b8f6ff; opacity: 0; mix-blend-mode: screen; }
 .lanelight.gold { --c: #f2b632; --hot: #ffe9a6; }
 .lanelight path { fill: none; stroke: var(--c); stroke-linejoin: round; }
-.lanelight .band { stroke-width: 3.4; opacity: .13; }
+.lanelight .band { stroke-width: calc(var(--lane, 3.4) * 1px); opacity: .13; }
 .lanelight .hot { stroke: var(--hot); stroke-width: 1.1; opacity: .15; }
 .lanelight .area { fill: var(--c); stroke: none; opacity: .24; }
 .lanelight.on { opacity: 1; }
 /* the light spreads from the blue base */
 .lanelight.wipe { animation: lanewipe .6s cubic-bezier(.3, .6, .3, 1) backwards; }
 @keyframes lanewipe { from { opacity: 0; clip-path: circle(2% at 33% 59%); } 35% { opacity: 1; } to { opacity: 1; clip-path: circle(54% at 33% 59%); } }
-/* on snow, light does not show: there the lanes are tinted blue instead, and the shade is deeper */
-.winter .lanelight { --c: #1583ee; --hot: #0a5fd0; mix-blend-mode: normal; }
-.winter .lanelight.gold { --c: #e08a00; --hot: #c96a00; }
-.winter .lanelight .band { opacity: .2; }
-.winter .lanelight .hot { opacity: .12; }
-.winter .lanelight.flash .band { opacity: .3; } /* a flash has to show on the dimmed snow */
-.winter .lanelight[data-pos="JUNGLE"] { --c: #55c6ff; mix-blend-mode: screen; }
-.winter .lanelight .area { opacity: .3; }
-.winter .laneshade.on { opacity: .62; }
-.winter .laneshade .shade { fill: #04102a; }
+/* the winter map is a night scene in blue: there the light is an icy white-blue, and the shade is a little deeper */
+.winter .lanelight { --c: #7fdcff; --hot: #eafcff; }
+.winter .lanelight.gold { --c: #f7b52c; --hot: #ffe9a6; }
+.winter .lanelight .band { opacity: .17; }
+.winter .lanelight .hot { opacity: .2; }
+.winter .lanelight.gold .band { opacity: .21; }
+.winter .lanelight .area { opacity: .2; }
+.winter .lanelight.flash .band { opacity: .3; }
+.winter .laneshade.on { opacity: .6; }
+.winter .laneshade .shade { fill: #020a1c; }
 @media (prefers-reduced-motion: reduce) { .lanelight.wipe { animation: none; } }
 .winter .roleball { border-color: #2aa8ee; box-shadow: 0 0 0 2px rgba(2, 22, 60, .5), 0 0 24px rgba(20, 130, 230, .9), inset 0 0 16px rgba(20, 130, 230, .5); }
 .winter .shock { border-color: #2aa8ee; box-shadow: 0 0 0 2px rgba(2, 22, 60, .35), 0 0 26px rgba(20, 130, 230, .9), inset 0 0 18px rgba(20, 130, 230, .5); }

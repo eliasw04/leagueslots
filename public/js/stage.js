@@ -2,16 +2,19 @@
 // role roulette, rings, lit lanes, flying portraits and particles. Everything that sits on the map lives in a
 // 16:9 "world" that matches the artwork; on phones the world is larger than the frame, so the island is zoomed in.
 // Themes: 'classic' and 'winter' (the same artwork under snow, with snow falling over the stage).
-import { ANCHOR, ICON, POSITIONS } from './positions.js';
+import { ICON, POSITIONS, geometry } from './positions.js';
 import { laneLight, laneShade } from './lanes.js';
 import { t } from './i18n.js';
 import * as sfx from './sound.js';
 import { esc, reduceMotion, sleep } from './util.js';
 
 // (assets are cached for a week: a changed picture needs a new ?v= to show up at once)
-const ART = { classic: '/assets/rift/rift.jpg', winter: '/assets/rift/rift-winter.jpg?v=2' };
+const ART = { classic: '/assets/rift/rift.jpg', winter: '/assets/rift/rift-winter.jpg?v=3' };
 
 export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
+  // where the badges, lanes and jungle are on the map that is showing (it changes with the theme, see setTheme)
+  let G = geometry(theme);
+  let ANCHOR = G.ANCHOR;
   board.classList.add('rift3d');
   board.innerHTML = `
     <div class="world">
@@ -24,7 +27,7 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
           <img src="${ICON[p]}" alt="${esc(t(`pos.${p}`))}" draggable="false">
         </span>`).join('')}
       </div>
-      <div class="laneflash" aria-hidden="true">${POSITIONS.map((p) => laneLight(p, 'normal', 'flash')).join('')}</div>
+      <div class="laneflash" aria-hidden="true">${POSITIONS.map((p) => laneLight(G, p, 'normal', 'flash')).join('')}</div>
       <div class="pillars" aria-hidden="true">${POSITIONS.map((p) => `<i class="pillar" data-pos="${p}" style="left:${ANCHOR[p][0]}%;height:${ANCHOR[p][1] + 2}%"></i>`).join('')}</div>
       <div class="strike-flash" aria-hidden="true"></div>
       <div class="roleball" aria-hidden="true"></div>
@@ -78,28 +81,28 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
   // The ground of a rolled position glows and the rest of the map dims (see lanes.js). The light spreads from
   // the blue base when a lane is lit.
   function shadeLanes() {
-    if (lit.length) shade.innerHTML = laneShade(lit.map((l) => l.position));
+    if (lit.length) shade.innerHTML = laneShade(G, lit.map((l) => l.position));
     shade.classList.toggle('on', lit.length > 0);
   }
 
   // One position on its own (solo): replaces what was lit before.
   function drawLane(position, kind = 'normal') {
     lit = [{ position, kind }];
-    lanes.innerHTML = laneLight(position, kind, 'on wipe');
+    lanes.innerHTML = laneLight(G, position, kind, 'on wipe');
     shadeLanes();
   }
 
   // One more position (team).
   function addLane(position, kind = 'normal') {
     lit.push({ position, kind });
-    lanes.insertAdjacentHTML('beforeend', laneLight(position, kind, 'on wipe'));
+    lanes.insertAdjacentHTML('beforeend', laneLight(G, position, kind, 'on wipe'));
     shadeLanes();
   }
 
   // All positions at once, without the light spreading again, e.g. to recolour Gold lanes after a team reveal.
   function setLanes(list) {
     lit = list.map(({ position, kind }) => ({ position, kind }));
-    lanes.innerHTML = lit.map((l) => laneLight(l.position, l.kind, 'on')).join('');
+    lanes.innerHTML = lit.map((l) => laneLight(G, l.position, l.kind, 'on')).join('');
     shadeLanes();
   }
 
@@ -379,6 +382,18 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
 
   function setTheme(next) {
     const name = ART[next] ? next : 'classic';
+    // the other map is another picture: everything that sits on it moves to its place there
+    G = geometry(name);
+    ANCHOR = G.ANCHOR;
+    for (const p of POSITIONS) {
+      const [x, y] = ANCHOR[p];
+      for (const el of board.querySelectorAll(`.badge[data-pos="${p}"], .ring[data-pos="${p}"]`)) { el.style.left = `${x}%`; el.style.top = `${y}%`; }
+      const bolt = board.querySelector(`.pillar[data-pos="${p}"]`);
+      bolt.style.left = `${x}%`;
+      bolt.style.height = `${y + 2}%`;
+    }
+    board.querySelector('.laneflash').innerHTML = POSITIONS.map((p) => laneLight(G, p, 'normal', 'flash')).join('');
+    if (lit.length) setLanes(lit);
     board.classList.toggle('winter', name === 'winter');
     const art = board.querySelector('.rift-art');
     if (!art.src.endsWith(ART[name])) art.src = ART[name];
