@@ -15,12 +15,14 @@ const VIEWS = {
   privacy: () => import('./privacy.js'),
   admin: () => import('./admin.js'),
   imprint: () => import('./imprint.js'),
+  shared: () => import('./shared.js'),
 };
 
 function routeOf(path) {
   let m;
   if ((m = path.match(/^\/room\/([A-Za-z0-9]{6})\/?$/))) return { view: 'play', params: { room: m[1].toUpperCase() } };
   if ((m = path.match(/^\/u\/([^/]+)\/?$/))) return { view: 'profile', params: { slug: m[1] } };
+  if ((m = path.match(/^\/b\/([A-Za-z0-9_.-]{10,2000})\/?$/))) return { view: 'shared', params: { code: m[1] } };
   if (path.startsWith('/collection')) return { view: 'collection', params: {} };
   if (path.startsWith('/leaderboard')) return { view: 'leaderboard', params: {} };
   if (path.startsWith('/privacy')) return { view: 'privacy', params: {} };
@@ -70,6 +72,7 @@ export function renderNav() {
     </a>
     <nav class="nav-links" aria-label="Main">${navLinks(route.view)}</nav>
     <div class="nav-right">
+      ${state.static?.version ? `<span class="patch-pill" title="Riot Data Dragon"><span class="dot"></span>${esc(t('nav.patch', { v: state.static.version }))}</span>` : ''}
       <span class="anchor">${trackerHtml()}</span>
       <span class="anchor"><button class="icon-btn" id="lang" aria-haspopup="true" aria-label="${esc(t('menu.language'))}">${lang.flag} <span class="lang-code">${lang.code.toUpperCase()}</span></button></span>
       <span class="anchor">${accountHtml()}</span>

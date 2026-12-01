@@ -1,17 +1,19 @@
-// Play: solo and team rolls on the map stage, active challenge, team rooms.
+// Play: the map with role roulette and CS:GO-style reels, the result sheet, and the side bar
+// (mode, roll button, roles, pool, history, team rooms).
 import { api } from './api.js';
-import { t } from './i18n.js';
+import { t, getLang } from './i18n.js';
 import { $, esc, store, sleep, preload, on, emit } from './util.js';
 import { POSITIONS, ICON } from './positions.js';
 import { createStage } from './stage.js';
 import { runReel, runSlots, hideLayer } from './reel.js';
 import * as sfx from './sound.js';
-import {
-  toast, errorToast, modal, closeModal, buildHtml, buildLinks, statusPill, spinPill, positionPill, checksHtml, timeText,
-} from './ui.js';
+import { toast, errorToast, modal, closeModal, statusPill, checksHtml, timeText } from './ui.js';
+import { headlineHtml, crumbHtml, layoutHtml, cardsHtml, actionsHtml, copyShare } from './result.js';
 import { state, champImg, setMe, refreshMe, connectFlow, navigate, bumpTracker } from './app.js';
 
 const SIZES = [2, 3, 4, 5];
+// Why a team seat is not scored.
+const REASON = { open_seat: 'practice.open_seat', not_linked: 'team.r.not_linked', open_challenge: 'team.r.open_challenge', cooldown: 'team.r.cooldown' };
 
 // Roll history: the last 20 rolls with their builds. Kept in this browser only, nothing is sent anywhere.
 const HISTORY_KEY = 'ls_history';
@@ -24,10 +26,8 @@ function remember(entry) {
 }
 const pickOf = (s, i, extra = {}) => ({
   champion: { id: s.champion.id, name: s.champion.name, img: s.champion.img },
-  position: s.position, spinType: s.spinType, build: s.build || null, seat: s.seat ?? i, ...extra,
+  position: s.position, spinType: s.spinType, build: s.build || null, share: s.share || null, seat: s.seat ?? i, ...extra,
 });
-// Why a team seat is not scored.
-const REASON = { open_seat: 'practice.open_seat', not_linked: 'team.r.not_linked', open_challenge: 'team.r.open_challenge', cooldown: 'team.r.cooldown' };
 
 export async function mount(root, { params }) {
   let mode = params.room ? 'team' : store.get('ls_mode', 'solo');
@@ -36,54 +36,91 @@ export async function mount(root, { params }) {
   let room = params.room ? { code: params.room, token: store.get(`ls_room_${params.room}`, null), data: null, seenSeq: null } : null;
   let animating = false;
   let skip = null;
-  let lastSolo = null; // last solo spin response shown in the side panel
-  let lastTeam = null; // { slots, labels, practice }
+  let rolling = null;       // null | 'role' | position — what the headline says while rolling
+  let lastSolo = null;      // last solo spin response
+  let hideRecent = false;   // "Reset" hides a finished challenge until the next roll
+  let lastTeam = null;      // { slots, practice }
+  let tab = store.get('ls_side_tab', 'roles');
+  let openHistory = null;   // history entry opened in the side bar
   let disposed = false;
   let roomTimer = null;
   let joinPrompted = false; // visitors get the join dialog once, automatically
-  let lastRoomSig = null;   // re-render the side panel only when the room really changed
+  let lastRoomSig = null;   // re-render only when the room really changed
   const openRows = new Set(); // team rows the player expanded (kept across refreshes)
 
   root.innerHTML = `
-    <section class="play">
-      <div class="play-main">
-        <div class="play-top">
-          <div class="seg" id="mode" role="group" aria-label="Mode">
-            <button data-mode="solo">${esc(t('mode.solo'))}</button><button data-mode="team">${esc(t('mode.team'))}</button>
-          </div>
-          <div class="seg sizes" id="sizes" role="group" aria-label="Team size">
-            ${SIZES.map((n) => `<button data-size="${n}">${esc(t(`size.${n}`))}</button>`).join('')}
-          </div>
-          <span class="spacer"></span>
-          <span class="room-chip" id="roomchip" hidden></span>
-        </div>
-        <div class="roles" id="roles" role="group" aria-label="${esc(t('roles.label'))}">
-          <button class="role-chip all" data-role="ALL"><span class="rl">${esc(t('roles.all'))}</span></button>
-          ${POSITIONS.map((p) => `<button class="role-chip" data-role="${p}" title="${esc(t(`pos.${p}`))}" aria-label="${esc(t(`pos.${p}`))}"><img src="${ICON[p]}" alt=""><span class="rl">${esc(t(`pos.${p}`))}</span></button>`).join('')}
-        </div>
-        <p class="roles-hint" id="roles-hint" hidden></p>
-        <div class="board" id="board"></div>
-        <div class="bar">
-          <button class="btn-roll" id="roll">${esc(t('roll'))}</button>
-          <div class="bar-links">
-            <button class="link-btn" id="reset">${esc(t('reset'))}</button>
-            <button class="link-btn" id="history">${esc(t('hist.open'))}</button>
-            <button class="link-btn" id="sound"></button>
-          </div>
-        </div>
+    <section class="play2">
+      <div class="p-main">
+        <div class="p-head" id="phead"></div>
+        <div class="stage-slot" id="slot-main"><div class="board" id="board"></div></div>
+        <div class="p-body" id="pbody" aria-live="polite"></div>
       </div>
-      <aside class="play-side" id="side" aria-live="polite"></aside>
+      <aside class="p-side">
+        <div class="seg two" id="mode" role="group" aria-label="Mode">
+          <button data-mode="solo">${esc(t('mode.solo'))}</button><button data-mode="team">${esc(t('mode.team'))}</button>
+        </div>
+        <div class="seg sizes" id="sizes" role="group" aria-label="Team size">
+          ${SIZES.map((n) => `<button data-size="${n}">${esc(t(`size.${n}`))}</button>`).join('')}
+        </div>
+        <span class="room-chip" id="roomchip" hidden></span>
+        <div class="stage-slot side" id="slot-side" hidden></div>
+        <button class="btn-roll" id="roll">${esc(t('roll'))}</button>
+        <div class="pool-line" id="pool-line"></div>
+        <div class="side-links"><button class="link-btn" id="reset">${esc(t('reset'))}</button><button class="link-btn" id="sound"></button></div>
+        <div id="room-box"></div>
+        <div class="seg tabs3" id="ptabs" role="tablist">
+          <button data-tab="roles" role="tab">${esc(t('roles.label'))}</button>
+          <button data-tab="pool" role="tab">${esc(t('side.pool'))}<span class="count" id="pool-count"></span></button>
+          <button data-tab="hist" role="tab">${esc(t('hist.open'))}<span class="count" id="hist-count"></span></button>
+        </div>
+        <div class="p-tab" id="tab-roles" role="tabpanel">
+          <div class="roles" id="roles" role="group" aria-label="${esc(t('roles.label'))}">
+            <button class="role-chip all" data-role="ALL"><span class="rl">${esc(t('roles.all'))}</span></button>
+            ${POSITIONS.map((p) => `<button class="role-chip" data-role="${p}" title="${esc(t(`pos.${p}`))}" aria-label="${esc(t(`pos.${p}`))}"><img src="${ICON[p]}" alt=""><span class="rl">${esc(t(`pos.${p}`))}</span></button>`).join('')}
+          </div>
+          <p class="roles-hint" id="roles-hint" hidden></p>
+          <div id="recent-box"></div>
+        </div>
+        <div class="p-tab" id="tab-pool" role="tabpanel" hidden></div>
+        <div class="p-tab" id="tab-hist" role="tabpanel" hidden></div>
+      </aside>
     </section>`;
 
-  const stage = createStage($('#board', root), { riftImage: state.config?.riftImage, onBadge: (pos) => pickRole(pos), ddVersion: state.static?.version });
+  const board = $('#board', root);
+  const stage = createStage(board, { riftImage: state.config?.riftImage, onBadge: (pos) => pickRole(pos), ddVersion: state.static?.version });
   const rollBtn = $('#roll', root);
-  const side = $('#side', root);
+  const head = $('#phead', root);
+  const body = $('#pbody', root);
+  const slotMain = $('#slot-main', root);
+  const slotSide = $('#slot-side', root);
 
   /* ---------- helpers ---------- */
   const poolFor = (position) => (state.static.pools[position] || []).map((id) => ({ id, img: champImg(id) }));
   // Share of Gold Spins; the reels show gold champions passing by at this real rate.
   const goldRate = state.config?.rules?.goldChance ?? 0.1;
   const label = (slot, i) => (slot.memberName ? slot.memberName.split('#')[0].slice(0, 12) : `P${i + 1}`);
+  const canPick = () => !(mode === 'team' && room && !room.data?.you?.isHost);
+  const activeRoles = () => (canPick() ? POSITIONS.filter((p) => pools.has(p)) : POSITIONS);
+  const poolSize = () => new Set(activeRoles().flatMap((p) => state.static.pools[p] || [])).size;
+
+  // What the main area shows in solo mode once nothing is rolling.
+  function soloView() {
+    const me = state.me;
+    if (lastSolo && !lastSolo.scored) return { kind: 'practice', spin: lastSolo.spin };
+    if (me?.challenge) return { kind: 'challenge', spin: me.challenge };
+    if (lastSolo?.challenge) return { kind: 'challenge', spin: lastSolo.challenge };
+    if (me?.recent && !hideRecent) return { kind: 'recent', spin: me.recent };
+    return null;
+  }
+
+  // The map is big while rolling and in team mode; next to a solo result it moves into the side bar.
+  function placeBoard() {
+    const big = mode === 'team' || animating || !soloView();
+    const target = big ? slotMain : slotSide;
+    if (board.parentElement !== target) target.appendChild(board);
+    slotMain.hidden = !big;
+    slotSide.hidden = big;
+  }
 
   function syncControls() {
     root.querySelectorAll('#mode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
@@ -92,16 +129,17 @@ export async function mount(root, { params }) {
     $('#sound', root).textContent = `${t('sound')}: ${sfx.soundOn() ? t('on') : t('off')}`;
     $('#sound', root).setAttribute('aria-pressed', String(sfx.soundOn()));
     // Role choice: solo, local team, or the host of a room (members only watch).
-    const canPick = !(mode === 'team' && room && !room.data?.you?.isHost);
+    const pick = canPick();
     const all = pools.size === POSITIONS.length;
     const rolesEl = $('#roles', root);
-    rolesEl.hidden = !canPick;
     rolesEl.classList.toggle('subset', !all);
+    rolesEl.classList.toggle('locked', !pick);
     rolesEl.querySelectorAll('[data-role]').forEach((b) => {
+      b.disabled = !pick;
       b.setAttribute('aria-pressed', String(b.dataset.role === 'ALL' ? all : !all && pools.has(b.dataset.role)));
     });
-    stage.setPools(canPick ? pools : new Set(POSITIONS));
-    const tooFew = canPick && mode === 'team' && pools.size < teamSize;
+    stage.setPools(pick ? pools : new Set(POSITIONS));
+    const tooFew = pick && mode === 'team' && pools.size < teamSize;
     const hint = $('#roles-hint', root);
     hint.hidden = !tooFew;
     if (tooFew) hint.textContent = t('roles.needMore', { n: teamSize });
@@ -110,11 +148,19 @@ export async function mount(root, { params }) {
     if (room?.data) chip.innerHTML = `Room <code>${esc(room.code)}</code> · ${esc(t('lb.players', { n: room.data.members.length }))}`;
     const visitor = mode === 'team' && room && !room.data?.you; // not (yet) a member of this room
     const waiting = mode === 'team' && room?.data?.you && !room.data.you.isHost;
+    const hasResult = mode === 'team' ? Boolean(lastTeam) : Boolean(soloView());
     rollBtn.disabled = !animating && (waiting || (visitor && !room.data) || (tooFew && !visitor));
-    rollBtn.textContent = animating ? t('skip') : waiting ? t('waitingHost') : visitor ? t('team.join') : t('roll');
+    rollBtn.textContent = animating ? t('skip') : waiting ? t('waitingHost') : visitor ? t('team.join') : hasResult ? t('side.again') : t('roll');
+    const n = poolSize();
+    $('#pool-line', root).innerHTML = `<span class="dot"></span>${esc(t('side.poolLine', { n, pct: new Intl.NumberFormat(getLang(), { style: 'percent', maximumFractionDigits: 1 }).format(goldRate) }))}`;
+    $('#pool-count', root).textContent = n;
+    $('#hist-count', root).textContent = readHistory().length || '';
+    root.querySelectorAll('#ptabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+    root.querySelectorAll('#ptabs [data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
+    placeBoard();
   }
 
-  /* ---------- side panel ---------- */
+  /* ---------- main area ---------- */
   function devSimHtml(ch) {
     if (state.config?.env === 'production' || !state.me?.user?.isTest || !ch || !['active', 'waiting', 'checking'].includes(ch.status)) return '';
     const gold = ch.spinType === 'gold';
@@ -126,71 +172,54 @@ export async function mount(root, { params }) {
       </div><p class="item-legend">${esc(t('dev.note'))}</p>`;
   }
 
-  function challengeCard(ch, { title } = {}) {
-    const gold = ch.spinType === 'gold';
+  // Status of a scored challenge: live bar while open, outcome with the verification report afterwards.
+  function challengeStatusHtml(ch) {
     const open = ['active', 'waiting', 'checking'].includes(ch.status);
     const me = state.me;
-    let line = '';
-    if (open) line = t('result.track', { champion: ch.champion.name, position: t(`pos.${ch.position}`) });
-    else if (ch.status === 'completed') line = `${t('toast.completed')} ${t('ch.points', { n: ch.points })}`;
-    else line = t('toast.failedSub');
     const tracking = me?.user && !me.user.trackingAvailable && open
       ? `<p class="status-line"><span class="ico">ⓘ</span><span>${esc(me.user.isTest ? t('ch.testAccount') : t('ch.noTracking'))}</span></p>` : '';
-    return `<div class="card panel">
-      <div class="eyebrow">${esc(title || t('ch.title'))}</div>
-      <div class="result-head" style="margin-top:12px">
-        <div class="result-portrait ${gold ? 'gold' : ''}"><img src="${ch.champion.img}" alt=""></div>
-        <div><h2 class="result-name">${esc(ch.champion.name)}</h2>
-          <div class="result-meta">${positionPill(ch.position)}${spinPill(ch.spinType)}${statusPill(ch.status)}</div></div>
-      </div>
-      <p class="status-line ${gold ? 'gold' : ''} ${ch.status === 'failed' ? 'warn' : ''}"><span class="ico">${ch.status === 'failed' ? '✗' : gold ? '★' : '◆'}</span><span>${esc(line)}</span></p>
-      ${tracking}
-      ${open ? `<div class="ch-actions">
-          <button class="btn btn-cyan btn-sm" id="ch-refresh">${esc(t('ch.checkNow'))}</button>
-          ${ch.status !== 'checking' ? `<button class="link-btn" id="ch-giveup">${esc(t('ch.giveUp'))}</button>` : ''}
-          <span class="ch-timer">${esc(t('ch.expires', { time: timeText(ch.expiresAt) }))}${ch.lastCheckedAt ? ` · ${esc(t('ch.checked', { time: timeText(ch.lastCheckedAt) }))}` : ''}</span>
-        </div>` : ''}
-      ${ch.result ? checksHtml(ch.result) : ''}
-      ${devSimHtml(ch)}
-      ${gold ? buildHtml(ch.build) : `<div class="section-label">${esc(t('build.recommended'))}</div>`}
-      ${buildLinks(ch.champion.id, ch.position)}
-    </div>`;
+    if (open) {
+      return `<div class="card r-status">
+          <span class="r-live">${statusPill(ch.status)}</span>
+          <span class="r-status-text">${esc(t('result.track', { champion: ch.champion.name, position: t(`pos.${ch.position}`) }))}
+            <small>${esc(t('ch.expires', { time: timeText(ch.expiresAt) }))}${ch.lastCheckedAt ? ` · ${esc(t('ch.checked', { time: timeText(ch.lastCheckedAt) }))}` : ''}</small></span>
+          <span class="r-status-btns">
+            <button class="btn btn-cyan btn-sm" data-act="ch-refresh">${esc(t('ch.checkNow'))}</button>
+            ${ch.status !== 'checking' ? `<button class="btn btn-ghost btn-sm" data-act="ch-giveup">${esc(t('ch.giveUp'))}</button>` : ''}
+          </span>
+        </div>${tracking}${ch.result ? checksHtml(ch.result) : ''}${devSimHtml(ch)}`;
+    }
+    const ok = ch.status === 'completed';
+    const line = ok ? `${t('toast.completed')} ${t('ch.points', { n: ch.points })}` : ch.status === 'failed' ? t('toast.failedSub') : t(`status.${ch.status}`);
+    return `<div class="card r-status ${ok ? 'done' : 'over'}">
+        <span class="r-live">${statusPill(ch.status)}</span><span class="r-status-text">${esc(line)}</span>
+      </div>${ch.result ? checksHtml(ch.result) : ''}`;
   }
 
-  function practiceCard(res) {
-    const s = res.spin;
-    const gold = s.spinType === 'gold';
+  function practiceStatusHtml(res) {
     const p = res.practice || {};
     const note = t(`practice.${p.reason || 'not_linked'}`, { time: p.until ? timeText(p.until) : '' });
-    return `<div class="card panel">
-      <div class="eyebrow">${esc(t('spin.practice'))}</div>
-      <div class="result-head" style="margin-top:12px">
-        <div class="result-portrait ${gold ? 'gold' : ''}"><img src="${s.champion.img}" alt=""></div>
-        <div><h2 class="result-name">${esc(s.champion.name)}</h2>
-          <div class="result-meta">${positionPill(s.position)}${spinPill(s.spinType)}</div></div>
+    const ch = state.me?.challenge;
+    return `<div class="card r-status">
+        <span class="r-live">${esc(t('spin.practice'))}</span><span class="r-status-text">${esc(note)}</span>
+        ${!state.me?.user ? `<span class="r-status-btns"><button class="btn btn-outline btn-sm" data-act="connect">${esc(t('connect'))}</button></span>` : ''}
       </div>
-      <p class="status-line"><span class="ico">ⓘ</span><span>${esc(note)}</span></p>
-      ${!state.me?.user ? `<div class="ch-actions"><button class="btn btn-outline btn-sm" id="side-connect">${esc(t('connect'))}</button></div>` : ''}
-      ${gold ? buildHtml(s.build) : `<div class="section-label">${esc(t('build.recommended'))}</div>`}
-      ${buildLinks(s.champion.id, s.position)}
-    </div>`;
+      ${ch ? `<div class="card r-other"><img src="${esc(ch.champion.img)}" alt=""><span><small>${esc(t('res.activeChallenge'))}</small><b>${esc(ch.champion.name)} · ${esc(t(`pos.${ch.position}`))}</b></span>
+        <button class="btn btn-ghost btn-sm" data-act="show-challenge">${esc(t('res.show'))}</button></div>` : ''}`;
   }
 
-  function introCard() {
-    return `<div class="card panel">
-      <div class="eyebrow">LeagueSlots</div>
-      <h2 style="margin-top:8px">${esc(t('intro.title'))}</h2>
-      <p class="sub">${esc(t('intro.sub'))}</p>
-      <ol class="steps">
+  function introHtml() {
+    return `<ol class="steps intro-steps">
         <li><span class="n">1</span><span>${esc(t('intro.s1'))}</span></li>
         <li><span class="n">2</span><span>${esc(t('intro.s2'))}</span></li>
         <li><span class="n">3</span><span>${esc(t('intro.s3'))}</span></li>
       </ol>
-      ${!state.me?.user ? `<div class="ch-actions" style="margin-top:16px"><button class="btn btn-outline btn-sm" id="side-connect">${esc(t('connect'))}</button><span class="ch-timer">${esc(t('intro.connect'))}</span></div>` : ''}
-    </div>`;
+      ${!state.me?.user ? `<div class="ch-actions"><button class="btn btn-outline btn-sm" data-act="connect">${esc(t('connect'))}</button><span class="ch-timer">${esc(t('intro.connect'))}</span></div>` : ''}`;
   }
 
-  // Compact rows; tapping a row reveals the Fun Build (Gold) and the build links.
+  const plainHead = (eyebrow, title, sub = '') => `<div class="r-eyebrow">${esc(eyebrow)}</div><h1 class="r-title">${title}</h1>${sub ? `<p class="r-sub">${esc(sub)}</p>` : ''}`;
+
+  // Team rows; tapping a row opens the full build sheet for that player.
   function teamRows(slots) {
     return `<div class="team-list">${slots.map((s, i) => {
       const gold = s.spinType === 'gold';
@@ -203,103 +232,137 @@ export async function mount(root, { params }) {
           <span class="who"><b>${esc(s.champion.name)}${gold ? ' <span class="pill gold mini">★ Gold</span>' : ''}</b><span>${esc(who.join(' · '))} · ${esc(scored)}</span></span>
           <span class="chev" aria-hidden="true">▾</span>
         </button>
-        <div class="details" id="tr-${i}" ${openRows.has(i) ? '' : 'hidden'}>${gold ? buildHtml(s.build) : `<div class="section-label">${esc(t('build.recommended'))}</div>`}${buildLinks(s.champion.id, s.position)}</div>
+        <div class="details" id="tr-${i}" ${openRows.has(i) ? '' : 'hidden'}>${cardsHtml(s)}${actionsHtml(s)}</div>
       </div>`;
     }).join('')}</div>`;
   }
 
+  function renderMain() {
+    if (disposed) return;
+    if (mode === 'team') {
+      const n = lastTeam?.slots.length || teamSize;
+      const where = room?.data ? ` · ${t('hist.room', { code: room.code })}` : '';
+      if (animating) head.innerHTML = plainHead(`${t(`size.${n}`)}${where}`, esc(t('res.teamRolling')));
+      else if (lastTeam) head.innerHTML = plainHead(`${t(`size.${n}`)}${where}`, esc(t('res.teamTitle')));
+      else head.innerHTML = plainHead(`${t('mode.team')}${where}`, esc(t('team.title')), t('team.sub'));
+      body.innerHTML = lastTeam && !animating ? `
+        ${lastTeam.practice ? `<p class="status-line"><span class="ico">ⓘ</span><span>${esc(t(`practice.${lastTeam.practice}`))}</span></p>` : ''}
+        ${teamRows(lastTeam.slots)}` : '';
+      return;
+    }
+    if (animating) {
+      head.innerHTML = rolling && rolling !== 'role'
+        ? plainHead(t('roll.e2'), esc(t('roll.h2', { position: t(`pos.${rolling}`) })).replace(/^([^.。]+)/, '<em>$1</em>'))
+        : plainHead(t('roll.e1'), esc(t('roll.h1')));
+      body.innerHTML = '';
+      return;
+    }
+    const view = soloView();
+    if (!view) {
+      head.innerHTML = plainHead('LeagueSlots', esc(t('intro.title')), t('intro.sub'));
+      body.innerHTML = introHtml();
+      return;
+    }
+    const { kind, spin } = view;
+    const gold = spin.spinType === 'gold';
+    const eyebrow = kind === 'practice' ? `${t('spin.practice')}${gold ? ` · ★ ${t('spin.gold')}` : ''}`
+      : kind === 'recent' ? t(`status.${spin.status}`)
+        : gold ? t('res.goldDrawn') : t('ch.title');
+    head.innerHTML = headlineHtml(spin, { eyebrow, crumb: crumbHtml(spin) });
+    body.innerHTML = `${layoutHtml(spin)}
+      ${kind === 'practice' ? practiceStatusHtml(lastSolo) : challengeStatusHtml(spin)}
+      ${actionsHtml(spin)}
+      ${kind === 'recent' ? `<p class="r-next">${esc(t('ch.newSpin'))} →</p>` : ''}`;
+  }
+
+  /* ---------- side bar ---------- */
   const membersList = (d) => `<ul class="members">${d.members.map((m) => `<li><span class="seat">${m.seat + 1}</span><span class="nm">${esc(m.name)}</span>${m.isHost ? `<span class="pill">${esc(t('team.host'))}</span>` : ''}${m.linked ? '<span class="pill cyan">Riot</span>' : ''}<span class="on-dot ${m.online ? 'on' : ''}"></span></li>`).join('')}</ul>`;
 
-  function roomCard() {
+  function roomHtml() {
+    if (mode !== 'team') return '';
     if (!room) {
-      return `<div class="card panel">
-        <div class="eyebrow">${esc(t('team.local'))}</div>
-        <h2 style="margin-top:8px">${esc(t('team.title'))}</h2>
-        <p class="sub">${esc(t('team.sub'))}</p>
-        <div class="ch-actions" style="margin-top:14px"><button class="btn btn-gold btn-sm" id="room-create">${esc(t('team.create'))}</button></div>
-      </div>`;
+      return `<div class="side-card"><div class="side-label">${esc(t('team.local'))}</div>
+        <p class="side-note">${esc(t('team.sub'))}</p>
+        <button class="btn btn-gold btn-sm" data-act="room-create">${esc(t('team.create'))}</button></div>`;
     }
     const d = room.data;
-    if (!d) return `<div class="card panel"><p class="sub">${esc(t('loading'))}</p></div>`;
+    if (!d) return `<div class="side-card"><p class="side-note">${esc(t('loading'))}</p></div>`;
     if (!d.you) {
-      return `<div class="card panel">
-        <div class="eyebrow">Room ${esc(d.code)}</div>
-        <h2 style="margin-top:8px">${esc(t('team.join'))}</h2>
-        ${membersList(d)}
-        <div class="ch-actions" style="margin-top:14px"><button class="btn btn-gold" id="room-join-open">${esc(t('team.join'))}</button></div>
-      </div>`;
+      return `<div class="side-card"><div class="side-label">Room ${esc(d.code)}</div>${membersList(d)}
+        <button class="btn btn-gold btn-sm" data-act="room-join-open" style="margin-top:12px">${esc(t('team.join'))}</button></div>`;
     }
     const link = `${location.origin}/room/${d.code}`;
-    return `<div class="card panel">
-      <div class="eyebrow">Room ${esc(d.code)}</div>
-      <h2 style="margin-top:8px">${esc(t('team.members'))}</h2>
-      ${membersList(d)}
-      <div class="section-label">${esc(t('team.invite'))}</div>
-      <div class="invite"><input class="input" id="invite" value="${esc(link)}" readonly><button class="btn btn-outline btn-sm" id="copy">${esc(t('team.copy'))}</button></div>
-      <div class="ch-actions"><button class="link-btn" id="room-leave">${esc(t('team.leave'))}</button></div>
-    </div>`;
+    return `<div class="side-card"><div class="side-label">${esc(t('team.members'))} · Room ${esc(d.code)}</div>${membersList(d)}
+      <div class="invite"><input class="input" id="invite" value="${esc(link)}" readonly aria-label="${esc(t('team.invite'))}"><button class="btn btn-outline btn-sm" data-act="copy-invite">${esc(t('team.copy'))}</button></div>
+      <div class="ch-actions"><button class="link-btn" data-act="room-leave">${esc(t('team.leave'))}</button></div></div>`;
+  }
+
+  const kindLabel = (e) => (e.kind === 'room' ? t('hist.room', { code: e.room }) : e.kind === 'team' ? t(`size.${e.picks.length}`) : t('mode.solo'));
+  const entryTitle = (e) => (e.picks.length === 1 ? `${e.picks[0].champion.name} · ${t(`pos.${e.picks[0].position}`)}` : e.picks.map((p) => p.champion.name).join(', '));
+  const entryWho = (e, p) => p.who || (e.picks.length > 1 ? t('team.player', { n: (p.seat ?? 0) + 1 }) : '');
+
+  function historyEntryHtml(e, i, { open = false } = {}) {
+    const gold = e.picks.some((p) => p.spinType === 'gold');
+    return `<li class="rh ${gold ? 'gold' : ''}">
+      <button class="rh-head" data-rh="${i}" aria-expanded="${open}">
+        <span class="rh-pics">${e.picks.map((p) => `<img src="${esc(p.champion.img)}" alt="" class="${p.spinType === 'gold' ? 'gold' : ''}">`).join('')}</span>
+        <span class="rh-text"><b>${esc(entryTitle(e))}</b><small>${esc(kindLabel(e))} · ${esc(timeText(e.at))}</small></span>
+        <span class="chev" aria-hidden="true">▾</span>
+      </button>
+      ${open ? `<div class="rh-body">${e.picks.map((p) => `<div class="rh-pick ${p.spinType === 'gold' ? 'gold' : ''}">
+          <div class="rh-pick-head"><img src="${esc(p.champion.img)}" alt=""><b>${esc(p.champion.name)}</b>
+            ${entryWho(e, p) ? `<span class="pill ${p.mine ? 'cyan' : ''}">${esc(entryWho(e, p))}</span>` : ''}
+            <span class="pill">${esc(p.scored ? t('team.tracked') : t('spin.practice'))}</span></div>
+          ${cardsHtml(p)}${actionsHtml(p)}</div>`).join('')}</div>` : ''}
+    </li>`;
+  }
+
+  function recentHtml() {
+    const list = readHistory().slice(0, 3);
+    if (!list.length) return '';
+    return `<div class="side-label">${esc(t('side.recent'))}</div>
+      <ul class="rh-list">${list.map((e, i) => `<li class="rh mini ${e.picks.some((p) => p.spinType === 'gold') ? 'gold' : ''}">
+        <button class="rh-head" data-recent="${i}">
+          <span class="rh-pics">${e.picks.slice(0, 3).map((p) => `<img src="${esc(p.champion.img)}" alt="" class="${p.spinType === 'gold' ? 'gold' : ''}">`).join('')}</span>
+          <span class="rh-text"><b>${esc(entryTitle(e))}</b><small>${esc(kindLabel(e))} · ${esc(timeText(e.at))}</small></span>
+        </button></li>`).join('')}</ul>`;
+  }
+
+  function historyHtml() {
+    const list = readHistory();
+    if (!list.length) return `<p class="side-note">${esc(t('hist.sub'))}</p><p class="empty" style="padding:20px 0">${esc(t('hist.empty'))}</p>`;
+    return `<p class="side-note">${esc(t('hist.sub'))}</p>
+      <ul class="rh-list">${list.map((e, i) => historyEntryHtml(e, i, { open: openHistory === i })).join('')}</ul>
+      <div class="side-links" style="justify-content:flex-end"><button class="link-btn" data-act="rh-clear">${esc(t('hist.clear'))}</button></div>`;
+  }
+
+  function poolHtml() {
+    const roles = activeRoles();
+    return `<p class="side-note">${esc(t('pool.hint'))}</p>${roles.map((p) => {
+      const ids = state.static.pools[p] || [];
+      return `<div class="pool-role"><div class="side-label"><img src="${ICON[p]}" alt="">${esc(t(`pos.${p}`))}<i>${ids.length}</i></div>
+        <div class="pool-icons">${ids.map((id) => { const name = state.champs.get(id)?.name || id; return `<img src="${champImg(id)}" alt="${esc(name)}" title="${esc(name)}" loading="lazy">`; }).join('')}</div></div>`;
+    }).join('')}`;
   }
 
   function renderSide() {
     if (disposed) return;
-    const me = state.me;
-    let markup = '';
-    if (mode === 'team') {
-      markup = roomCard();
-      if (lastTeam) {
-        markup += `<div class="card panel"><div class="eyebrow">${esc(t(`size.${lastTeam.slots.length}`))}</div>
-          ${lastTeam.practice ? `<p class="status-line" style="margin-top:10px"><span class="ico">ⓘ</span><span>${esc(t(`practice.${lastTeam.practice}`))}</span></p>` : ''}
-          <div style="margin-top:12px">${teamRows(lastTeam.slots)}</div></div>`;
-      }
-    } else if (lastSolo && !lastSolo.scored) {
-      markup = practiceCard(lastSolo);
-      if (me?.challenge) markup += challengeCard(me.challenge);
-    } else if (me?.challenge) {
-      markup = challengeCard(me.challenge);
-    } else if (me?.recent) {
-      markup = challengeCard(me.recent, { title: t(`status.${me.recent.status}`) }) + introCard();
-    } else {
-      markup = introCard();
-    }
-    side.innerHTML = markup;
-    bindSide();
+    $('#room-box', root).innerHTML = roomHtml();
+    for (const id of ['roles', 'pool', 'hist']) $(`#tab-${id}`, root).hidden = tab !== id;
+    if (tab === 'roles') $('#recent-box', root).innerHTML = recentHtml();
+    if (tab === 'pool') $('#tab-pool', root).innerHTML = poolHtml();
+    if (tab === 'hist') $('#tab-hist', root).innerHTML = historyHtml();
   }
 
-  function bindSide() {
-    $('#side-connect', side)?.addEventListener('click', connectFlow);
-    $('#ch-refresh', side)?.addEventListener('click', async (e) => {
-      e.currentTarget.disabled = true;
-      await refreshMe({ manual: true });
-    });
-    $('#ch-giveup', side)?.addEventListener('click', () => {
-      const dlg = modal(`<h2>${esc(t('ch.giveUp'))}</h2><p style="color:var(--fg-2)">${esc(t('ch.giveUpConfirm'))}</p>
-        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px"><button class="btn btn-ghost" data-close>${esc(t('cancel'))}</button><button class="btn btn-danger" id="gu">${esc(t('ch.giveUp'))}</button></div>`);
-      dlg.el.querySelector('#gu').addEventListener('click', async () => {
-        try { const me = await api('challenges/abandon', { method: 'POST' }); closeModal(); stage.reset(); setMe(me); } catch (err) { errorToast(err); }
-      });
-    });
-    side.querySelectorAll('[data-sim]').forEach((b) => b.addEventListener('click', async () => {
-      const [result, build] = b.dataset.sim.split('-');
-      try { const me = await api('dev/simulate', { method: 'POST', body: { result, build: build || 'follow', minutes: 27 } }); setMe(me); } catch (err) { errorToast(err); }
-    }));
-    side.querySelectorAll('[data-row]').forEach((b) => b.addEventListener('click', () => {
-      const d = side.querySelector(`#tr-${b.dataset.row}`);
-      d.hidden = !d.hidden;
-      b.setAttribute('aria-expanded', String(!d.hidden));
-      if (d.hidden) openRows.delete(Number(b.dataset.row)); else openRows.add(Number(b.dataset.row));
-    }));
-    $('#room-create', side)?.addEventListener('click', createRoom);
-    $('#room-join-open', side)?.addEventListener('click', openJoinDialog);
-    $('#room-leave', side)?.addEventListener('click', leaveRoom);
-    $('#copy', side)?.addEventListener('click', async () => {
-      const input = $('#invite', side);
-      try { await navigator.clipboard.writeText(input.value); toast({ title: t('toast.copied') }); } catch { input.select(); }
-    });
+  function renderAll() {
+    renderMain();
+    renderSide();
+    syncControls();
   }
 
   /* ---------- board state ---------- */
   function showChallengeOnBoard() {
-    const ch = state.me?.challenge;
+    const ch = soloView()?.spin;
     if (mode !== 'solo' || !ch || animating) return;
     stage.reset();
     stage.ring(ch.position, { kind: ch.spinType, portrait: ch.champion.img, name: ch.champion.name });
@@ -315,8 +378,12 @@ export async function mount(root, { params }) {
     const s = res.spin;
     const gold = s.spinType === 'gold';
     stage.reset();
+    rolling = 'role';
+    renderAll();
     await stage.rollRole(s.position, { skip, allowed: [...pools] });
     sfx.land();
+    rolling = s.position;
+    renderMain();
     stage.ring(s.position);
     stage.drawLane(s.position);
     if (!skip.skipped) await sleep(380);
@@ -333,12 +400,13 @@ export async function mount(root, { params }) {
       toast({ title: t('toast.goldSpin'), sub: t('toast.goldSpinSub'), kind: 'gold', icon: '★' });
     }
     lastSolo = res;
+    hideRecent = false;
+    rolling = null;
     remember({ id: `s-${Date.now()}`, at: new Date().toISOString(), kind: 'solo', picks: [pickOf(s, 0, { scored: Boolean(res.scored) })] });
     if (state.me?.user) {
       await refreshMe();
       if (gold) bumpTracker();
     } else if (gold) emit('gold-drawn');
-    renderSide();
   }
 
   /* ---------- team roll ---------- */
@@ -384,12 +452,13 @@ export async function mount(root, { params }) {
     }
     let res;
     try { res = await api('spin', { method: 'POST', body: { mode: 'team', size: teamSize, positions: [...pools] } }); } catch (err) { errorToast(err); return; }
+    openRows.clear();
+    renderMain();
     await animateTeam(res.slots);
     lastTeam = { slots: res.slots, practice: 'local_team' };
     remember({ id: `t-${Date.now()}`, at: new Date().toISOString(), kind: 'team', picks: res.slots.map((x, i) => pickOf(x, i, { scored: false })) });
     const golds = res.slots.filter((s) => s.spinType === 'gold').length;
     for (let i = 0; i < golds; i++) emit('gold-drawn');
-    renderSide();
   }
 
   async function roll() {
@@ -398,13 +467,16 @@ export async function mount(root, { params }) {
     animating = true;
     skip = { skipped: false };
     sfx.unlockAudio();
-    syncControls();
+    renderAll();
+    if (window.matchMedia('(max-width: 860px)').matches) $('#slot-main', root).scrollIntoView({ block: 'center', behavior: 'smooth' });
     try {
       if (mode === 'solo') await rollSolo(); else await rollTeam();
     } finally {
       animating = false;
       skip = null;
-      syncControls();
+      rolling = null;
+      renderAll();
+      if (mode === 'solo') showChallengeOnBoard();
     }
   }
 
@@ -432,7 +504,6 @@ export async function mount(root, { params }) {
     if (spin && spin.seq !== room.seenSeq) {
       const first = room.seenSeq === null;
       room.seenSeq = spin.seq;
-      lastTeam = { slots: spin.slots, practice: null };
       if (d.you) {
         remember({
           id: `r-${room.code}-${spin.seq}`, at: spin.at || new Date().toISOString(), kind: 'room', room: room.code,
@@ -440,18 +511,21 @@ export async function mount(root, { params }) {
         });
       }
       openRows.clear();
-      if (first && !fromHostSpin) showTeamStatic(spin.slots);
-      else if (!animating || fromHostSpin) {
+      if (first && !fromHostSpin) {
+        lastTeam = { slots: spin.slots, practice: null };
+        showTeamStatic(spin.slots);
+      } else if (!animating || fromHostSpin) {
         const wasAnimating = animating;
-        if (!wasAnimating) { animating = true; skip = { skipped: false }; syncControls(); }
+        if (!wasAnimating) { animating = true; skip = { skipped: false }; renderAll(); }
         await animateTeam(spin.slots);
+        lastTeam = { slots: spin.slots, practice: null };
         if (!wasAnimating) { animating = false; skip = null; }
       }
       if (state.me?.user) await refreshMe();
+      lastRoomSig = null;
     }
-    syncControls();
     const sig = JSON.stringify([d.size, d.you, d.members.map((m) => [m.seat, m.name, m.isHost, m.linked, m.online]), spin?.seq ?? null]);
-    if (sig !== lastRoomSig) { lastRoomSig = sig; renderSide(); }
+    if (sig !== lastRoomSig) { lastRoomSig = sig; renderAll(); } else syncControls();
     if (!d.you && !joinPrompted) { joinPrompted = true; openJoinDialog(); }
   }
 
@@ -544,9 +618,8 @@ export async function mount(root, { params }) {
     store.set('ls_mode', mode);
     if (mode === 'solo' && room) { navigate('/play'); return; }
     stage.reset();
+    renderAll();
     if (mode === 'solo') showChallengeOnBoard(); else if (lastTeam) showTeamStatic(lastTeam.slots);
-    syncControls();
-    renderSide();
   }));
   root.querySelectorAll('#sizes button').forEach((b) => b.addEventListener('click', async () => {
     if (animating) return;
@@ -554,22 +627,21 @@ export async function mount(root, { params }) {
     teamSize = Number(b.dataset.size);
     store.set('ls_team_size', teamSize);
     if (room?.data?.you?.isHost) { try { await api(`rooms/${room.code}/size`, { method: 'POST', body: { size: teamSize }, roomToken: room.token }); } catch (err) { errorToast(err); } }
-    syncControls();
+    renderAll();
   }));
   $('#sound', root).addEventListener('click', () => { sfx.setSound(!sfx.soundOn()); syncControls(); });
-  $('#history', root).addEventListener('click', historyDialog);
   $('#reset', root).addEventListener('click', () => {
     if (animating) return;
     stage.reset();
     lastSolo = null;
+    hideRecent = true;
     if (mode === 'team' && !room) lastTeam = null;
+    renderAll();
     showChallengeOnBoard();
-    renderSide();
   });
   // "All roles" → tapping one role picks just that role; further taps add or remove roles.
   function pickRole(role) {
-    if (animating) return;
-    if (mode === 'team' && room && !room.data?.you?.isHost) return;
+    if (animating || !canPick()) return;
     const all = pools.size === POSITIONS.length;
     if (role === 'ALL') POSITIONS.forEach((p) => pools.add(p));
     else if (all) { pools.clear(); pools.add(role); }
@@ -577,17 +649,79 @@ export async function mount(root, { params }) {
     else pools.add(role);
     store.set('ls_pools', [...pools]);
     syncControls();
+    if (tab === 'pool') renderSide();
   }
   $('#roles', root).addEventListener('click', (e) => {
     const b = e.target.closest('[data-role]');
     if (b) pickRole(b.dataset.role);
   });
+  $('#ptabs', root).addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tab]');
+    if (!b || b.dataset.tab === tab) return;
+    tab = b.dataset.tab;
+    store.set('ls_side_tab', tab);
+    renderSide();
+    syncControls();
+  });
 
-  const offMe = on('me', () => { if (!animating) { if (mode === 'solo' && !lastSolo) showChallengeOnBoard(); renderSide(); } });
+  // One click handler for everything that is re-rendered.
+  root.addEventListener('click', async (e) => {
+    const share = e.target.closest('[data-share]');
+    if (share) { copyShare(share.dataset.share); return; }
+    const row = e.target.closest('[data-row]');
+    if (row) {
+      const d = root.querySelector(`#tr-${row.dataset.row}`);
+      d.hidden = !d.hidden;
+      row.setAttribute('aria-expanded', String(!d.hidden));
+      if (d.hidden) openRows.delete(Number(row.dataset.row)); else openRows.add(Number(row.dataset.row));
+      return;
+    }
+    const rh = e.target.closest('[data-rh]');
+    if (rh) { openHistory = openHistory === Number(rh.dataset.rh) ? null : Number(rh.dataset.rh); renderSide(); return; }
+    const recent = e.target.closest('[data-recent]');
+    if (recent) { tab = 'hist'; openHistory = Number(recent.dataset.recent); store.set('ls_side_tab', tab); renderSide(); syncControls(); return; }
+    const sim = e.target.closest('[data-sim]');
+    if (sim) {
+      const [result, build] = sim.dataset.sim.split('-');
+      try { setMe(await api('dev/simulate', { method: 'POST', body: { result, build: build || 'follow', minutes: 27 } })); } catch (err) { errorToast(err); }
+      return;
+    }
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (!act) return;
+    if (act === 'connect') connectFlow();
+    else if (act === 'show-challenge') { lastSolo = null; renderAll(); showChallengeOnBoard(); }
+    else if (act === 'ch-refresh') { e.target.closest('button').disabled = true; await refreshMe({ manual: true }); }
+    else if (act === 'ch-giveup') {
+      const dlg = modal(`<h2>${esc(t('ch.giveUp'))}</h2><p style="color:var(--fg-2)">${esc(t('ch.giveUpConfirm'))}</p>
+        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px"><button class="btn btn-ghost" data-close>${esc(t('cancel'))}</button><button class="btn btn-danger" id="gu">${esc(t('ch.giveUp'))}</button></div>`);
+      dlg.el.querySelector('#gu').addEventListener('click', async () => {
+        try { const me = await api('challenges/abandon', { method: 'POST' }); closeModal(); stage.reset(); lastSolo = null; setMe(me); } catch (err) { errorToast(err); }
+      });
+    } else if (act === 'room-create') createRoom();
+    else if (act === 'room-join-open') openJoinDialog();
+    else if (act === 'room-leave') leaveRoom();
+    else if (act === 'copy-invite') {
+      const input = $('#invite', root);
+      try { await navigator.clipboard.writeText(input.value); toast({ title: t('toast.copied') }); } catch { input.select(); }
+    } else if (act === 'rh-clear') {
+      const b = e.target.closest('button');
+      if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = `${t('hist.clear')}?`; b.style.color = 'var(--red)'; return; }
+      store.set(HISTORY_KEY, []);
+      openHistory = null;
+      renderSide();
+      syncControls();
+    }
+  });
 
-  syncControls();
+  const offMe = on('me', () => {
+    if (animating) return;
+    renderAll();
+    if (mode === 'solo') showChallengeOnBoard();
+  });
+
+  renderAll();
   showChallengeOnBoard();
-  renderSide();
+  if (mode === 'team' && lastTeam) showTeamStatic(lastTeam.slots);
   if (room) startRoomPolling();
 
   return () => {
@@ -596,48 +730,4 @@ export async function mount(root, { params }) {
     clearInterval(roomTimer);
     offMe();
   };
-}
-
-function historyDialog() {
-  const list = readHistory();
-  const kindLabel = (e) => (e.kind === 'room' ? t('hist.room', { code: e.room }) : e.kind === 'team' ? t(`size.${e.picks.length}`) : t('mode.solo'));
-  const who = (e, p) => p.who || (e.picks.length > 1 ? t('team.player', { n: (p.seat ?? 0) + 1 }) : '');
-  const title = (e) => (e.picks.length === 1
-    ? `${e.picks[0].champion.name} · ${t(`pos.${e.picks[0].position}`)}`
-    : e.picks.map((p) => p.champion.name).join(', '));
-  const detail = (e, p) => `<div class="rh-pick ${p.spinType === 'gold' ? 'gold' : ''}">
-      <div class="rh-pick-head"><img src="${esc(p.champion.img)}" alt=""><b>${esc(p.champion.name)}</b>
-        ${positionPill(p.position)}${spinPill(p.spinType)}${who(e, p) ? `<span class="pill ${p.mine ? 'cyan' : ''}">${esc(who(e, p))}</span>` : ''}
-        <span class="pill">${esc(p.scored ? t('team.tracked') : t('spin.practice'))}</span></div>
-      ${p.spinType === 'gold' && p.build ? buildHtml(p.build) : `<div class="section-label">${esc(t('build.recommended'))}</div>`}
-      ${buildLinks(p.champion.id, p.position)}
-    </div>`;
-  const dlg = modal(`<h2>${esc(t('hist.title'))}</h2>
-    <p style="color:var(--muted);margin:0 0 14px">${esc(t('hist.sub'))}</p>
-    ${list.length ? `<ul class="rh-list">${list.map((e, i) => `
-      <li class="rh ${e.picks.some((p) => p.spinType === 'gold') ? 'gold' : ''}">
-        <button class="rh-head" data-rh="${i}" aria-expanded="false" aria-controls="rh-${i}">
-          <span class="rh-pics">${e.picks.map((p) => `<img src="${esc(p.champion.img)}" alt="" class="${p.spinType === 'gold' ? 'gold' : ''}">`).join('')}</span>
-          <span class="rh-text"><b>${esc(title(e))}</b><small>${esc(kindLabel(e))} · ${esc(timeText(e.at))}</small></span>
-          <span class="chev" aria-hidden="true">▾</span>
-        </button>
-        <div class="rh-body" id="rh-${i}" hidden></div>
-      </li>`).join('')}</ul>
-      <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="link-btn" id="rh-clear">${esc(t('hist.clear'))}</button></div>`
-    : `<p class="empty" style="padding:24px 0">${esc(t('hist.empty'))}</p>`}`, { label: t('hist.title') });
-  dlg.el.querySelector('.rh-list')?.addEventListener('click', (ev) => {
-    const b = ev.target.closest('[data-rh]');
-    if (!b) return;
-    const e = list[Number(b.dataset.rh)];
-    const body = dlg.el.querySelector(`#rh-${b.dataset.rh}`);
-    if (!body.innerHTML) body.innerHTML = e.picks.map((p) => detail(e, p)).join('');
-    body.hidden = !body.hidden;
-    b.setAttribute('aria-expanded', String(!body.hidden));
-  });
-  const clear = dlg.el.querySelector('#rh-clear');
-  clear?.addEventListener('click', () => {
-    if (!clear.dataset.armed) { clear.dataset.armed = '1'; clear.textContent = `${t('hist.clear')}?`; clear.style.color = 'var(--red)'; return; }
-    store.set(HISTORY_KEY, []);
-    historyDialog();
-  });
 }

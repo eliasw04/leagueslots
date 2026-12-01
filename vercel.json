@@ -44,6 +44,10 @@
       "destination": "/index.html"
     },
     {
+      "source": "/b/:code",
+      "destination": "/index.html"
+    },
+    {
       "source": "/room/:code",
       "destination": "/index.html"
     }

@@ -156,6 +156,17 @@ const en = {
   'adm.dmg.AP': 'Magic (AP)', 'adm.class.Fighter': 'Fighter', 'adm.class.Mage': 'Mage', 'adm.class.Assassin': 'Assassin', 'adm.class.Tank': 'Tank',
   'adm.class.Marksman': 'Marksman', 'adm.class.Support': 'Support',
   'ach.showAll': 'Show all {n} badges',
+  'side.pool': 'Pool', 'side.again': 'Roll again', 'side.poolLine': 'Rolling from {n} champions · Gold chance {pct}', 'side.recent': 'Recently rolled',
+  'pool.hint': 'Every champion here can be rolled on your selected roles — any of them can turn into a Gold Spin.',
+  'res.headline': 'You’re playing {champion}', 'res.sep': ', ', 'res.goldDrawn': '★ Gold Spin drawn', 'res.role': 'Role', 'res.skill': 'Max first',
+  'res.skillNote': 'Tip · not checked', 'res.coreNote': 'Core items in order · checked', 'res.gold': 'gold', 'res.yourBuild': 'Your build',
+  'res.yourBuildSub': 'Normal Spin: any build counts — just win as {champion} on {position}.', 'res.copyLink': 'Copy build link',
+  'res.activeChallenge': 'Your active challenge', 'res.show': 'Show', 'res.teamTitle': 'Your lineup', 'res.teamRolling': 'Who plays what?',
+  'roll.e1': 'Drawing a role', 'roll.h1': 'Which role will it be?', 'roll.e2': 'Role locked in · drawing a champion',
+  'roll.h2': '{position}. Who will it be?', 'share.eyebrow': 'Shared build',
+  'share.note': 'Just to look at — opening a build link doesn’t start a challenge.', 'share.cta': 'Roll your own',
+  'share.invalid': 'This build link is broken or outdated.', 'nav.patch': 'Patch {v}', 'class.Fighter': 'Fighter', 'class.Mage': 'Mage',
+  'class.Assassin': 'Assassin', 'class.Tank': 'Tank', 'class.Marksman': 'Marksman', 'class.Support': 'Support',
 };
 
 const de = {
@@ -305,6 +316,17 @@ const de = {
   'adm.dmg.AP': 'Magisch (AP)', 'adm.class.Fighter': 'Kämpfer', 'adm.class.Mage': 'Magier', 'adm.class.Assassin': 'Assassine', 'adm.class.Tank': 'Tank',
   'adm.class.Marksman': 'Schütze', 'adm.class.Support': 'Unterstützer',
   'ach.showAll': 'Alle {n} Abzeichen anzeigen',
+  'side.pool': 'Pool', 'side.again': 'Nochmal rollen', 'side.poolLine': 'Rollt aus {n} Champions · Gold-Chance {pct}', 'side.recent': 'Zuletzt gerollt',
+  'pool.hint': 'Alle Champions hier können auf deinen gewählten Rollen kommen – jeder davon kann ein Gold Spin werden.',
+  'res.headline': 'Du spielst {champion}', 'res.sep': ', ', 'res.goldDrawn': '★ Gold Spin gezogen', 'res.role': 'Rolle',
+  'res.skill': 'Skill zuerst maxen', 'res.skillNote': 'Tipp · wird nicht geprüft', 'res.coreNote': 'Kern-Items in Reihenfolge · werden geprüft',
+  'res.gold': 'Gold', 'res.yourBuild': 'Dein Build',
+  'res.yourBuildSub': 'Normal Spin: Jeder Build zählt – gewinne einfach als {champion} auf {position}.', 'res.copyLink': 'Build-Link kopieren',
+  'res.activeChallenge': 'Deine aktive Challenge', 'res.show': 'Anzeigen', 'res.teamTitle': 'Eure Aufstellung', 'res.teamRolling': 'Wer spielt was?',
+  'roll.e1': 'Rolle wird ausgelost', 'roll.h1': 'Welche Rolle wird es?', 'roll.e2': 'Rolle steht fest · Champion wird gezogen',
+  'roll.h2': '{position}. Wer wird es?', 'share.eyebrow': 'Geteilter Build', 'share.note': 'Nur zum Ansehen – ein Build-Link startet keine Challenge.',
+  'share.cta': 'Selbst rollen', 'share.invalid': 'Dieser Build-Link ist kaputt oder veraltet.', 'nav.patch': 'Patch {v}', 'class.Fighter': 'Kämpfer',
+  'class.Mage': 'Magier', 'class.Assassin': 'Assassine', 'class.Tank': 'Tank', 'class.Marksman': 'Schütze', 'class.Support': 'Unterstützer',
 };
 
 const es = {
@@ -422,6 +444,17 @@ const es = {
   'hist.sub': 'Tus últimos 20 sorteos con sus builds. Solo se guardan en este dispositivo.', 'hist.empty': 'Aún no hay sorteos.',
   'hist.clear': 'Borrar historial', 'hist.room': 'Sala {code}', 'hist.local': 'Este dispositivo',
   'ach.showAll': 'Ver las {n} insignias',
+  'side.pool': 'Pool', 'side.again': 'Volver a sortear', 'side.poolLine': 'Sorteo entre {n} campeones · Probabilidad de oro {pct}',
+  'side.recent': 'Sorteos recientes',
+  'pool.hint': 'Cualquier campeón de esta lista puede salir en tus roles elegidos, y cualquiera puede ser un Gold Spin.',
+  'res.headline': 'Juegas con {champion}', 'res.sep': ', ', 'res.goldDrawn': '★ ¡Gold Spin!', 'res.role': 'Rol', 'res.skill': 'Subir primero',
+  'res.skillNote': 'Consejo · no se comprueba', 'res.coreNote': 'Objetos clave en orden · se comprueban', 'res.gold': 'de oro',
+  'res.yourBuild': 'Tu build', 'res.yourBuildSub': 'Normal Spin: vale cualquier build, solo gana con {champion} en {position}.',
+  'res.copyLink': 'Copiar enlace del build', 'res.activeChallenge': 'Tu desafío activo', 'res.show': 'Ver', 'res.teamTitle': 'Vuestra alineación',
+  'res.teamRolling': '¿Quién juega qué?', 'roll.e1': 'Sorteando el rol', 'roll.h1': '¿Qué rol tocará?', 'roll.e2': 'Rol fijado · sorteando campeón',
+  'roll.h2': '{position}. ¿Quién será?', 'share.eyebrow': 'Build compartido', 'share.note': 'Solo para ver: abrir un enlace no inicia ningún desafío.',
+  'share.cta': 'Sortea el tuyo', 'share.invalid': 'Este enlace de build está roto o caducado.', 'nav.patch': 'Parche {v}', 'class.Fighter': 'Luchador',
+  'class.Mage': 'Mago', 'class.Assassin': 'Asesino', 'class.Tank': 'Tanque', 'class.Marksman': 'Tirador', 'class.Support': 'Apoyo',
 };
 
 const fr = {
@@ -539,6 +572,16 @@ const fr = {
   'hist.sub': 'Tes 20 derniers tirages avec leurs builds. Enregistrés uniquement sur cet appareil.', 'hist.empty': 'Aucun tirage pour l’instant.',
   'hist.clear': 'Effacer l’historique', 'hist.room': 'Salon {code}', 'hist.local': 'Cet appareil',
   'ach.showAll': 'Voir les {n} badges',
+  'side.pool': 'Pool', 'side.again': 'Relancer', 'side.poolLine': 'Tirage parmi {n} champions · Chance d’or {pct}', 'side.recent': 'Derniers tirages',
+  'pool.hint': 'Chaque champion ici peut sortir sur tes rôles choisis — et chacun peut devenir un Gold Spin.', 'res.headline': 'Tu joues {champion}',
+  'res.sep': ', ', 'res.goldDrawn': '★ Gold Spin tiré', 'res.role': 'Rôle', 'res.skill': 'À monter en premier', 'res.skillNote': 'Conseil · non vérifié',
+  'res.coreNote': 'Objets clés dans l’ordre · vérifiés', 'res.gold': 'PO', 'res.yourBuild': 'Ton build',
+  'res.yourBuildSub': 'Normal Spin : tous les builds comptent — gagne simplement avec {champion} en {position}.',
+  'res.copyLink': 'Copier le lien du build', 'res.activeChallenge': 'Ton défi en cours', 'res.show': 'Afficher', 'res.teamTitle': 'Votre composition',
+  'res.teamRolling': 'Qui joue quoi ?', 'roll.e1': 'Tirage du rôle', 'roll.h1': 'Quel rôle ce sera ?', 'roll.e2': 'Rôle fixé · tirage du champion',
+  'roll.h2': '{position}. Qui sera-ce ?', 'share.eyebrow': 'Build partagé', 'share.note': 'Juste pour voir — ouvrir un lien ne lance aucun défi.',
+  'share.cta': 'Tirer le tien', 'share.invalid': 'Ce lien de build est cassé ou périmé.', 'nav.patch': 'Patch {v}', 'class.Fighter': 'Combattant',
+  'class.Mage': 'Mage', 'class.Assassin': 'Assassin', 'class.Tank': 'Tank', 'class.Marksman': 'Tireur', 'class.Support': 'Support',
 };
 
 const zh = {
@@ -645,6 +688,14 @@ const zh = {
   'pr.season': '赛季', 'pr.seasonRank': '赛季排名', 'hist.open': '记录', 'hist.title': '抽取记录', 'hist.sub': '你最近 20 次抽取及其出装，仅保存在此设备上。', 'hist.empty': '还没有抽取记录。',
   'hist.clear': '清除记录', 'hist.room': '房间 {code}', 'hist.local': '此设备',
   'ach.showAll': '显示全部 {n} 个徽章',
+  'side.pool': '英雄池', 'side.again': '再抽一次', 'side.poolLine': '从 {n} 位英雄中抽取 · 金色概率 {pct}', 'side.recent': '最近抽取',
+  'pool.hint': '这里的每位英雄都可能在你选择的位置上被抽到，并且都可能成为金色抽取。', 'res.headline': '本局英雄：{champion}', 'res.sep': '，', 'res.goldDrawn': '★ 抽到金色抽取', 'res.role': '位置',
+  'res.skill': '主升技能', 'res.skillNote': '建议 · 不检查', 'res.coreNote': '按顺序的核心装备 · 会检查', 'res.gold': '金币', 'res.yourBuild': '你的出装',
+  'res.yourBuildSub': '普通抽取：任何出装都算——只要用{champion}在{position}赢下比赛。', 'res.copyLink': '复制出装链接', 'res.activeChallenge': '你进行中的挑战', 'res.show': '查看',
+  'res.teamTitle': '你们的阵容', 'res.teamRolling': '谁玩什么？', 'roll.e1': '正在抽取位置', 'roll.h1': '会是哪个位置？', 'roll.e2': '位置已定 · 正在抽取英雄',
+  'roll.h2': '{position}。会是谁？', 'share.eyebrow': '分享的出装', 'share.note': '仅供查看——打开出装链接不会开始挑战。', 'share.cta': '自己抽一个', 'share.invalid': '此出装链接已损坏或过期。',
+  'nav.patch': '版本 {v}', 'class.Fighter': '战士', 'class.Mage': '法师', 'class.Assassin': '刺客', 'class.Tank': '坦克', 'class.Marksman': '射手',
+  'class.Support': '辅助',
 };
 
 const ja = {
@@ -754,6 +805,14 @@ const ja = {
   'hist.title': 'ロール履歴', 'hist.sub': '直近 20 回のロールとビルド。この端末にのみ保存されます。', 'hist.empty': 'まだロールしていません。', 'hist.clear': '履歴を消去', 'hist.room': 'ルーム {code}',
   'hist.local': 'この端末',
   'ach.showAll': 'すべてのバッジ（{n}）を表示',
+  'side.pool': 'プール', 'side.again': 'もう一度ロール', 'side.poolLine': '{n} 体からロール · ゴールド確率 {pct}', 'side.recent': '最近のロール',
+  'pool.hint': '選んだロールでここにいる全チャンピオンが出る可能性があり、どれもゴールドスピンになり得ます。', 'res.headline': '使用チャンピオン：{champion}', 'res.sep': '、', 'res.goldDrawn': '★ ゴールドスピン',
+  'res.role': 'ロール', 'res.skill': '最初に最大まで上げるスキル', 'res.skillNote': 'ヒント · 判定なし', 'res.coreNote': 'コアアイテム（順番通り）· 判定あり', 'res.gold': 'ゴールド',
+  'res.yourBuild': '自由なビルド', 'res.yourBuildSub': 'ノーマルスピン：どんなビルドでもOK。{position}の{champion}で勝つだけ。', 'res.copyLink': 'ビルドのリンクをコピー',
+  'res.activeChallenge': '進行中のチャレンジ', 'res.show': '表示', 'res.teamTitle': 'チームの編成', 'res.teamRolling': '誰が何を使う？', 'roll.e1': 'ロールを抽選中',
+  'roll.h1': 'どのロールになる？', 'roll.e2': 'ロール決定 · チャンピオンを抽選中', 'roll.h2': '{position}。誰になる？', 'share.eyebrow': '共有されたビルド',
+  'share.note': '閲覧のみ — ビルドのリンクを開いてもチャレンジは始まりません。', 'share.cta': '自分もロール', 'share.invalid': 'このビルドのリンクは壊れているか古くなっています。', 'nav.patch': 'パッチ {v}',
+  'class.Fighter': 'ファイター', 'class.Mage': 'メイジ', 'class.Assassin': 'アサシン', 'class.Tank': 'タンク', 'class.Marksman': 'マークスマン', 'class.Support': 'サポート',
 };
 
 const ko = {
@@ -862,6 +921,14 @@ const ko = {
   'pr.seasonRank': '시즌 순위', 'hist.open': '기록', 'hist.title': '롤 기록', 'hist.sub': '최근 20번의 롤과 빌드입니다. 이 기기에만 저장됩니다.', 'hist.empty': '아직 롤 기록이 없습니다.',
   'hist.clear': '기록 지우기', 'hist.room': '방 {code}', 'hist.local': '이 기기',
   'ach.showAll': '배지 {n}개 모두 보기',
+  'side.pool': '풀', 'side.again': '다시 롤', 'side.poolLine': '챔피언 {n}명 중에서 롤 · 골드 확률 {pct}', 'side.recent': '최근 롤',
+  'pool.hint': '선택한 역할에서 여기 있는 모든 챔피언이 나올 수 있고, 누구든 골드 스핀이 될 수 있습니다.', 'res.headline': '이번 챔피언: {champion}', 'res.sep': ', ', 'res.goldDrawn': '★ 골드 스핀',
+  'res.role': '역할', 'res.skill': '먼저 마스터할 스킬', 'res.skillNote': '팁 · 검사 안 함', 'res.coreNote': '순서대로 핵심 아이템 · 검사함', 'res.gold': '골드',
+  'res.yourBuild': '자유 빌드', 'res.yourBuildSub': '일반 스핀: 어떤 빌드든 괜찮습니다. {position}에서 {champion}(으)로 이기기만 하세요.', 'res.copyLink': '빌드 링크 복사',
+  'res.activeChallenge': '진행 중인 챌린지', 'res.show': '보기', 'res.teamTitle': '팀 구성', 'res.teamRolling': '누가 무엇을 할까?', 'roll.e1': '역할 추첨 중',
+  'roll.h1': '어떤 역할일까?', 'roll.e2': '역할 확정 · 챔피언 추첨 중', 'roll.h2': '{position}. 누가 될까?', 'share.eyebrow': '공유된 빌드',
+  'share.note': '보기 전용 — 빌드 링크를 열어도 챌린지가 시작되지 않습니다.', 'share.cta': '나도 롤하기', 'share.invalid': '이 빌드 링크가 손상되었거나 오래되었습니다.', 'nav.patch': '패치 {v}',
+  'class.Fighter': '전사', 'class.Mage': '마법사', 'class.Assassin': '암살자', 'class.Tank': '탱커', 'class.Marksman': '원거리 딜러', 'class.Support': '서포터',
 };
 
 const DICT = { en, de, es, fr, zh, ja, ko };
