@@ -61,6 +61,7 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
 
   function setPools(enabled) {
     for (const p of POSITIONS) badge(p).classList.toggle('off', !enabled.has(p));
+    board.classList.toggle('subset', POSITIONS.some((p) => !enabled.has(p))); // only some roles are in the pool
   }
 
   function reset() {

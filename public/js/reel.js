@@ -77,17 +77,58 @@ function preload(items) {
   }
 }
 
-// Other cells turn gold at the real Gold Spin rate (purely visual, like rare items passing by in a case).
-// The winning cell shows the actual result.
+// The cards that pass by. Other cells turn gold at the real Gold Spin rate (purely visual, like rare items passing by
+// in a case); the winning cell shows the actual result.
+//
+// The same champion twice within sight looks like a mistake, and a second card of the winner next to the real one
+// looks like two results. So a card is never the winner (nor one of `never`, the other winners of a team roll) and
+// never a champion that is still in sight. Where a pool is too small for that, the rules give way one by one.
+
+// One card for a strip: not in `seen` (ids still in sight), not in `never`.
+function pickCard(pool, seen, never) {
+  const ok = (c, s, n) => !(s && s.has(c.id)) && !(n && n.has(c.id));
+  for (const [s, n] of [[seen, never], [null, never], [seen, null], [null, null]]) {
+    const fit = pool.filter((c) => ok(c, s, n));
+    if (fit.length) return pickFrom(fit);
+  }
+  return pool[0];
+}
+const SOLO_SIGHT = 10; // the solo strip shows about nine cards at once
+const SLOT_SIGHT = 6;  // a team column shows two or three
+
 function fillItems(pool, winner, count, k, goldRate = 0.1) {
+  const never = new Set([winner.id]);
   const items = [];
   for (let i = 0; i < count; i++) {
     if (i === k) { items.push(winner); continue; }
-    let c = pickFrom(pool);
-    if (c.id === winner.id && pool.length > 2) c = pickFrom(pool);
-    items.push({ ...c, gold: Math.random() < goldRate });
+    const seen = new Set(items.slice(-SOLO_SIGHT).map((c) => c.id));
+    items.push({ ...pickCard(pool, seen, never), gold: Math.random() < goldRate });
   }
   return items;
+}
+
+// The strips of a team roll, made together. The columns turn in step (card j of each is in sight at the same time
+// until a column stops), so besides the rules above: what is in sight in one column is not in sight in another,
+// and what stands next to a winner that has stopped does not pass by in the columns still turning.
+// columns: [{ pool, winner, k (where the winner sits), count }] → one list of cards per column.
+function fillColumns(columns, goldRate = 0.1) {
+  const never = new Set(columns.map((c) => c.winner.id));
+  const strips = columns.map(() => []);
+  const resting = new Set(); // the neighbours of winners that have stopped
+  const most = Math.max(...columns.map((c) => c.count));
+  for (let j = 0; j < most; j++) {
+    columns.forEach((col, i) => {
+      if (j >= col.count) return;
+      if (j === col.k) { strips[i].push(col.winner); return; }
+      const seen = new Set(resting);
+      for (const c of strips[i].slice(-SLOT_SIGHT)) seen.add(c.id);
+      strips.forEach((other, o) => { if (o !== i) for (const c of other.slice(Math.max(0, j - 2), j + 1)) seen.add(c.id); });
+      strips[i].push({ ...pickCard(col.pool, seen, never), gold: Math.random() < goldRate });
+    });
+    // a column whose winner has just been passed will stop there: its neighbours stay in sight
+    columns.forEach((col, i) => { if (j === col.k + 1) for (const c of [strips[i][col.k - 1], strips[i][col.k + 1]]) if (c) resting.add(c.id); });
+  }
+  return strips;
 }
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -252,12 +293,12 @@ export function runReel(layer, { pool, winner, cards, skip, clock = wallClock(),
 const SLOT_START = 1;
 const slotStop = (i, n) => TIMELINE.ticks.length - (n - i); // the tick on which column i of n locks in
 export function prepareSlots({ columns, goldRate = 0.1 }) {
-  return columns.map((c, i) => {
+  const strips = fillColumns(columns.map((c, i) => {
     const k = SLOT_START + slotStop(i, columns.length) + 1;
-    const items = fillItems(c.pool, c.winner, k + 3, k, goldRate);
-    preload(items);
-    return items;
-  });
+    return { pool: c.pool, winner: c.winner, k, count: k + 3 };
+  }), goldRate);
+  strips.forEach(preload);
+  return strips;
 }
 
 // columns: [{ pool, winner }] → resolves with the winning cell elements at the reveal. onStop(i, cell, col)

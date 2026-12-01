@@ -211,8 +211,16 @@ label.field { display: grid; gap: 6px; font: 700 13px/1 var(--body); letter-spac
 .role-chip img { width: 18px; height: 18px; object-fit: contain; }
 .role-chip:hover { color: var(--fg); }
 .role-chip[aria-pressed="true"] { color: var(--gold-2); border-color: rgba(240, 199, 102, .55); background: rgba(240, 199, 102, .12); }
-.roles.subset .role-chip:not([aria-pressed="true"]):not(.all) img { opacity: .4; filter: grayscale(1); }
-.roles.subset .role-chip:not([aria-pressed="true"]):not(.all) { color: var(--dim); }
+/* Some roles chosen: the chosen ones are lit (gold frame, glowing icon, a gold bar under it), the others are empty
+   sockets (dashed frame, pale icon). Three cues, so the difference does not hang on colour alone. */
+.role-chip { position: relative; }
+.role-chip[aria-pressed="true"]:not(.all) { border-color: var(--gold-2); background: linear-gradient(180deg, rgba(240, 199, 102, .22), rgba(240, 199, 102, .07)); box-shadow: 0 0 14px rgba(240, 199, 102, .2); }
+.role-chip[aria-pressed="true"]:not(.all) img { filter: drop-shadow(0 0 5px rgba(240, 199, 102, .6)); }
+.role-chip[aria-pressed="true"]:not(.all)::after { content: ""; position: absolute; left: 30%; right: 30%; bottom: 4px; height: 3px; border-radius: 2px; background: var(--gold-2); box-shadow: 0 0 8px rgba(240, 199, 102, .7); }
+.roles.subset .role-chip:not([aria-pressed="true"]):not(.all) { color: var(--dim); border-style: dashed; border-color: rgba(170, 190, 200, .26); background: rgba(4, 10, 13, .55); }
+.roles.subset .role-chip:not([aria-pressed="true"]):not(.all) img { opacity: .36; filter: grayscale(1) brightness(.95); transition: opacity .15s; }
+.roles.subset:not(.locked) .role-chip:not([aria-pressed="true"]):not(.all):hover { border-color: rgba(240, 199, 102, .5); }
+.roles.subset:not(.locked) .role-chip:not([aria-pressed="true"]):not(.all):hover img { opacity: .75; }
 .roles-hint { max-width: var(--board); margin: -4px auto 12px; color: var(--gold-2); font-size: 15px; }
 .board.pickable .badge { cursor: pointer; }
 .badge.hidden-by-ring { pointer-events: none; }
@@ -247,12 +255,18 @@ label.field { display: grid; gap: 6px; font: 700 13px/1 var(--body); letter-spac
 }
 .badge img { width: 58%; height: 58%; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .6)); }
 .badge svg.picon { width: 52%; height: 52%; }
-.badge.off { opacity: .32; filter: grayscale(1); }
+/* A role that is not in the pool: a smaller, dark socket with a dashed rim and a pale icon. It stays readable on any
+   map (it used to be a see-through ghost), and it is clearly off next to the gold rings of the roles that are in. */
+.badge.off:not(.hot):not(.locked):not(.flash):not(.hidden-by-ring) { transform: translate(-50%, -50%) scale(.74); background: rgba(5, 11, 15, .8); border-style: dashed; border-color: rgba(175, 195, 205, .42); box-shadow: 0 0 0 3px rgba(3, 9, 10, .28); }
+.badge.off:not(.hot):not(.locked):not(.flash) img { opacity: .5; filter: grayscale(1) brightness(.9); }
+.board.pickable .badge.off:not(.hidden-by-ring):hover { border-color: rgba(240, 199, 102, .7); }
+.board.pickable .badge.off:hover img { opacity: .85; }
+/* ... and the roles that are in glow a little, as soon as only some are */
+.board.subset .badge:not(.off):not(.hot):not(.locked):not(.flash) { border-color: var(--gold-2); box-shadow: 0 0 0 4px rgba(3, 9, 10, .45), 0 0 18px rgba(240, 199, 102, .5); }
 .badge.flash { border-color: var(--cyan); box-shadow: 0 0 0 4px rgba(3, 9, 10, .45), 0 0 22px var(--cyan-glow); transform: translate(-50%, -50%) scale(1.08); }
 .badge.hidden-by-ring { opacity: 0; transform: translate(-50%, -50%) scale(.6); }
 .badges.rolling .badge { transition: transform .1s, border-color .1s, box-shadow .1s, opacity .2s; }
 .badge.hot { border-color: var(--cyan); transform: translate(-50%, -50%) scale(1.1); box-shadow: 0 0 0 4px rgba(3, 9, 10, .45), 0 0 26px var(--cyan-glow); }
-.badge.hot.off { opacity: 1; filter: none; }
 .badge.locked { border-color: var(--cyan); animation: lockin .45s ease-out 2; }
 @keyframes lockin { 50% { transform: translate(-50%, -50%) scale(1.22); box-shadow: 0 0 0 4px rgba(3, 9, 10, .45), 0 0 46px var(--cyan-glow); } }
 .roleball {
