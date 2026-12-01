@@ -157,15 +157,29 @@ export function runReel(layer, { pool, winner, cards, skip, clock = wallClock(),
   const frame = layer.querySelector('.reel-frame');
   const strip = layer.querySelector('.reel-strip');
   layer.classList.add('on');
-  const H = frame.clientHeight;
-  const cell = Math.max(44, Math.round(H - 18));
-  const gap = Math.max(5, Math.round(cell * 0.1));
-  layer.style.setProperty('--cell', `${cell}px`);
-  layer.style.setProperty('--gap', `${gap}px`);
-  strip.style.top = `${Math.round((H - cell) / 2)}px`;
-  strip.style.bottom = 'auto';
-  const W = frame.clientWidth;
-  const pitch = cell + gap;
+  // Sizes in pixels. They are measured again when the frame changes size (a tablet turned in the middle of a
+  // roll), so the marker stays on the right card.
+  let W = 0; let cell = 0; let pitch = 0;
+  const measure = () => {
+    const H = frame.clientHeight;
+    if (!H) return;
+    cell = Math.max(44, Math.round(H - 18));
+    const gap = Math.max(5, Math.round(cell * 0.1));
+    layer.style.setProperty('--cell', `${cell}px`);
+    layer.style.setProperty('--gap', `${gap}px`);
+    strip.style.top = `${Math.round((H - cell) / 2)}px`;
+    strip.style.bottom = 'auto';
+    W = frame.clientWidth;
+    pitch = cell + gap;
+  };
+  measure();
+  let rested = null; // once the reel stands: puts the strip back on the winner
+  const sizes = window.ResizeObserver ? new ResizeObserver(() => {
+    if (!strip.isConnected) { sizes.disconnect(); return; }
+    measure();
+    rested?.();
+  }) : null;
+  sizes?.observe(frame);
   // Positions in cards: p = (marker − strip start) / pitch. The marker starts on the middle of card 2;
   // card m passes it when p = m; the winner is card k and the reel rests somewhere inside it.
   const start = REEL_START;
@@ -186,10 +200,13 @@ export function runReel(layer, { pool, winner, cards, skip, clock = wallClock(),
     let last = null;
     let prevX = xOf(start + half);
     const finish = () => {
-      const x = xOf(rest);
-      strip.style.transform = `translate3d(${x.toFixed(1)}px,0,0)`;
+      rested = () => {
+        const x = xOf(rest);
+        strip.style.transform = `translate3d(${x.toFixed(1)}px,0,0)`;
+        if (fancy) writeDrum(strip.children, x, W, cell, pitch);
+      };
+      rested();
       strip.style.filter = 'none';
-      if (fancy) writeDrum(strip.children, x, W, cell, pitch);
       const win = strip.children[k];
       win.classList.add('win');
       layer.classList.add('done');
@@ -250,16 +267,21 @@ export function prepareSlots({ columns, goldRate = 0.1 }) {
 export function runSlots(layer, { columns, cards, skip, clock = wallClock(), onTick, onStop, goldRate = 0.1 }) {
   layer.innerHTML = columns.map(() => '<div class="slot-col"><div class="slot-strip"></div><div class="payline"></div></div>').join('');
   layer.classList.add('on');
-  const H = layer.clientHeight;
-  const W = layer.clientWidth;
   const n = columns.length;
   const gapX = 10;
-  const cell = Math.floor(Math.min(H * 0.44, ((W - (n - 1) * gapX) / n) * 0.94));
-  const gap = Math.max(4, Math.round(cell * 0.1));
-  layer.style.setProperty('--cell', `${cell}px`);
-  layer.style.setProperty('--gap', `${gap}px`);
-  const pitch = cell + gap;
-  const half = cell / (2 * pitch);
+  // Sizes in pixels, measured again when the layer changes size (see runReel).
+  let H = 0; let pitch = 0; let half = 0.45; // half: half a card, in units of the distance between cards
+  const measure = () => {
+    if (!layer.clientHeight) return;
+    H = layer.clientHeight;
+    const cell = Math.floor(Math.min(H * 0.44, ((layer.clientWidth - (n - 1) * gapX) / n) * 0.94));
+    const gap = Math.max(4, Math.round(cell * 0.1));
+    layer.style.setProperty('--cell', `${cell}px`);
+    layer.style.setProperty('--gap', `${gap}px`);
+    pitch = cell + gap;
+    half = cell / (2 * pitch);
+  };
+  measure();
   const start = SLOT_START;
   const items = cards || prepareSlots({ columns, goldRate });
   const cols = [...layer.querySelectorAll('.slot-col')].map((col, i) => {
@@ -281,6 +303,13 @@ export function runSlots(layer, { columns, cards, skip, clock = wallClock(), onT
     win.classList.add('win');
     onStop?.(i, win, c.col);
   };
+  // after a resize the columns that already stand are put back on their winner
+  const sizes = window.ResizeObserver ? new ResizeObserver(() => {
+    if (!cols[0].strip.isConnected) { sizes.disconnect(); return; }
+    measure();
+    for (const c of cols) if (c.done) c.strip.style.transform = `translate3d(0,${yOf(c.k + half).toFixed(1)}px,0)`;
+  }) : null;
+  sizes?.observe(layer);
   return new Promise((resolve) => {
     let lastTick = -1;
     const step = () => {

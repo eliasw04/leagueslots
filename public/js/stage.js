@@ -16,6 +16,7 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
   board.innerHTML = `
     <div class="world">
       <img class="rift-art" src="${ART[theme] || ART.classic}" alt="" draggable="false">
+      <div class="veil" aria-hidden="true"></div>
       <div class="laneshade" aria-hidden="true"></div>
       <div class="lanes" aria-hidden="true"></div>
       <div class="badges">${POSITIONS.map((p) => `
@@ -31,6 +32,7 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
       <canvas class="fx"></canvas>
     </div>
     <canvas class="snow" aria-hidden="true"></canvas>
+    <div class="focus-veil" aria-hidden="true"></div>
     <div class="reel-layer"></div>
     <div class="slots-layer"></div>
     <div class="show-layer"></div>`;
@@ -113,7 +115,7 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
   // Zoom the world by `scale` around a point given in % of the artwork.
   const zoomAbout = (x, y, scale) => `translate(${(x * (1 - scale)).toFixed(2)}%, ${(y * (1 - scale)).toFixed(2)}%) scale(${scale})`;
   function camera(transform, ms, ease = 'cubic-bezier(.2, .7, .2, 1)') {
-    world.style.transition = `transform ${ms}ms ${ease}, filter .7s ease`;
+    world.style.transition = `transform ${ms}ms ${ease}`;
     world.style.transform = transform;
   }
 
@@ -149,7 +151,7 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     let ticks = null;
     const lockIn = () => {
       ticks?.stop();
-      if (!sfx.roleHit({ light: duration < 2500 })) { sfx.zap(); sfx.impact(); }
+      if (!skip?.gone && !sfx.roleHit({ light: duration < 2500 })) { sfx.zap(); sfx.impact(); } // gone: the page was left
       clearHot();
       ball.classList.remove('on');
       badgesEl.classList.remove('rolling');
@@ -353,18 +355,25 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
         ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.2832); ctx.fill();
       }
     };
+    // Size and visibility are watched, not measured on every frame; off screen and in a hidden tab the snow rests.
+    let seen = true;
+    const ro = window.ResizeObserver ? new ResizeObserver(fit) : null;
+    ro?.observe(board);
+    const io = window.IntersectionObserver ? new IntersectionObserver((entries) => { seen = entries[entries.length - 1].isIntersecting; }) : null;
+    io?.observe(board);
+    let blank = false;
     const frame = (now) => {
-      if (run !== snowRun || !board.isConnected) return;
+      if (run !== snowRun || !board.isConnected) { ro?.disconnect(); io?.disconnect(); return; }
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      if (document.visibilityState === 'visible') {
-        fit();
-        if (w >= 300) draw(dt, now); else ctx.clearRect(0, 0, w, h);
+      if (!ro) fit();
+      if (document.visibilityState === 'visible' && seen) {
+        if (w >= 300) { draw(dt, now); blank = false; } else if (!blank) { ctx.clearRect(0, 0, w, h); blank = true; }
       }
       requestAnimationFrame(frame);
     };
     fit();
-    if (reduceMotion()) { if (w >= 300) draw(0, 0); return; } // a still snowfall
+    if (reduceMotion()) { ro?.disconnect(); io?.disconnect(); if (w >= 300) draw(0, 0); return; } // a still snowfall
     requestAnimationFrame(frame);
   }
 

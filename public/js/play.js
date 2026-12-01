@@ -430,10 +430,13 @@ export async function mount(root, { params }) {
     const splashReady = preload(splash).catch(() => {}); // for the champion intro, ready long before it is needed
     // The reel's cards are picked now and their pictures load during the role roulette.
     const cards = prepareReel({ pool: poolFor(s.position), winner: { id: s.champion.id, img: s.champion.img, gold }, goldRate });
+    const note = () => remember({ id: `s-${res.spin.id || Date.now()}`, at: new Date().toISOString(), kind: 'solo', picks: [pickOf(s, 0, { scored: Boolean(res.scored) })] });
+    if (disposed) { note(); return; } // the page was left while the server answered
     stage.reset();
     rolling = 'role';
     renderAll();
     await stage.rollRole(s.position, { skip, allowed: [...pools] });
+    if (disposed) { note(); return; } // the page was left in the middle of the roll: it still counts and is in the history
     sfx.buzz(25);
     rolling = s.position;
     renderMain();
@@ -447,7 +450,7 @@ export async function mount(root, { params }) {
       cards, skip, gold,
       clock: sfx.rollClock(sample), onTick: sample ? null : sfx.tick,
     });
-    if (disposed) { sfx.stopRoll(); return; }
+    if (disposed) { sfx.stopRoll(); note(); return; }
     if (skip.skipped) sample = sfx.playRoll({ from: sfx.REVEAL_AT - 0.02 }); // skipped: cut to the reveal
     if (gold) {
       stage.reelLayer.classList.add('gold');
@@ -481,7 +484,7 @@ export async function mount(root, { params }) {
     picking = false;
     reveal = true;
     rolling = null;
-    remember({ id: `s-${Date.now()}`, at: new Date().toISOString(), kind: 'solo', picks: [pickOf(s, 0, { scored: Boolean(res.scored) })] });
+    note();
     if (state.me?.user) {
       await refreshMe();
       if (gold) bumpTracker();
@@ -495,6 +498,7 @@ export async function mount(root, { params }) {
     stage.reset();
     for (let i = 0; i < slots.length; i++) {
       await stage.rollRole(slots[i].position, { duration: skip?.skipped ? 0 : 1500, skip, allowed: slots.slice(i).map((x) => x.position) });
+      if (disposed) return;
       stage.ring(slots[i].position, { label: label(slots[i], i), team: true });
       stage.addLane(slots[i].position, 'normal');
     }
@@ -566,8 +570,10 @@ export async function mount(root, { params }) {
       animating = false;
       skip = null;
       rolling = null;
-      renderAll();
-      if (mode === 'solo') showChallengeOnBoard();
+      if (!disposed) { // the page may have been left in the middle of the roll
+        renderAll();
+        if (mode === 'solo') showChallengeOnBoard();
+      }
     }
   }
 
@@ -613,6 +619,7 @@ export async function mount(root, { params }) {
         if (!wasAnimating) { animating = false; skip = null; }
       }
       if (state.me?.user) await refreshMe();
+      if (disposed) return;
       lastRoomSig = null;
     }
     const sig = JSON.stringify([d.size, d.you, d.members.map((m) => [m.seat, m.name, m.isHost, m.linked, m.online]), spin?.seq ?? null]);
@@ -839,7 +846,8 @@ export async function mount(root, { params }) {
 
   return () => {
     disposed = true;
-    if (skip) skip.skipped = true;
+    if (skip) { skip.skipped = true; skip.gone = true; } // a running roll ends at once and without a sound
+    sfx.stopRole();
     clearInterval(roomTimer);
     offMe();
     offHome();
