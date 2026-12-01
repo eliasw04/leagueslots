@@ -114,3 +114,48 @@ export function gold() {
     so.connect(sg).connect(c.destination); so.start(t + dd); so.stop(t + dd + 0.22);
   }
 }
+
+// Role lock-in: short punchy thump with a dusty click.
+export function impact() {
+  const c = audio(); if (!c) return;
+  const t = c.currentTime;
+  const o = c.createOscillator(); const g = c.createGain(); o.type = 'sine';
+  o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.22);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+  o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.32);
+  const s = c.createBufferSource(); s.buffer = noise(c);
+  const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
+  const ng = c.createGain(); ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(0.22, t + 0.003); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+  s.connect(lp).connect(ng).connect(c.destination); s.start(t); s.stop(t + 0.1);
+}
+
+// Tension while the reel brakes: filtered noise that rises in pitch and volume.
+export function riser(seconds = 1.4) {
+  const c = audio(); if (!c) return;
+  const t = c.currentTime;
+  const n = Math.floor(c.sampleRate * seconds);
+  const buf = c.createBuffer(1, n, c.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  const s = c.createBufferSource(); s.buffer = buf;
+  const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 6;
+  bp.frequency.setValueAtTime(300, t); bp.frequency.exponentialRampToValueAtTime(3200, t + seconds);
+  const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + seconds * 0.9); g.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+  s.connect(bp).connect(g).connect(c.destination); s.start(t); s.stop(t + seconds);
+}
+
+// Card flip: a quick airy "fwip".
+export function flip() {
+  const c = audio(); if (!c) return;
+  const t = c.currentTime;
+  const s = c.createBufferSource(); s.buffer = noise(c);
+  const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2;
+  bp.frequency.setValueAtTime(900, t); bp.frequency.exponentialRampToValueAtTime(4000, t + 0.09);
+  const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+  s.connect(bp).connect(g).connect(c.destination); s.start(t); s.stop(t + 0.1);
+}
+
+// Short vibration on phones that support it (follows the sound setting).
+export function buzz(pattern) {
+  try { if (enabled && navigator.vibrate) navigator.vibrate(pattern); } catch { /* not supported */ }
+}

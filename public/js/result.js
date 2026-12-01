@@ -28,18 +28,22 @@ export function headlineHtml(spin, { eyebrow = '', crumb = '', plain = false } =
     <h1 class="r-title">${esc(before)}<em>${esc(spin.champion.name)}</em>${esc(after)}</h1>`;
 }
 
-// The champion card. `reveal` plays the flip-in right after a roll.
+// The champion card. `reveal` (right after a roll): the card arrives face down, its back glows in the rarity
+// colour (blue or gold), then it turns over.
 export function cardHtml(spin, { reveal = false } = {}) {
   const gold = spin.spinType === 'gold';
   const m = meta(spin.champion.id);
   const tags = (m.tags || []).map((tag) => `<i>${esc(t(`class.${tag}`))}</i>`).join('');
-  return `<div class="ccard ${gold ? 'gold' : ''} ${reveal ? 'reveal' : ''}"><div class="cc-in">
+  const front = `<div class="ccard ${gold ? 'gold' : ''}"><div class="cc-in">
       <picture><source media="(max-width: 860px)" srcset="${art.splash(spin.champion.id)}"><img src="${art.loading(spin.champion.id)}" alt="${esc(spin.champion.name)}"></picture>
       ${gold ? '<div class="cc-holo" aria-hidden="true"></div>' : ''}
       <span class="cc-gem">${gold ? `★ ${esc(t('spin.gold'))}` : esc(t('spin.normal'))}</span>
       <span class="cc-pos" title="${esc(t(`pos.${spin.position}`))}"><img src="${ICON[spin.position]}" alt="${esc(t(`pos.${spin.position}`))}"></span>
       <div class="cc-name"><b>${esc(spin.champion.name)}</b>${m.title ? `<span>${esc(m.title)}</span>` : ''}${tags ? `<small>${tags}</small>` : ''}</div>
     </div></div>`;
+  if (!reveal) return front;
+  return `<div class="cflip ${gold ? 'gold' : ''}"><div class="cflip-in">${front}
+      <div class="cc-back" aria-hidden="true"><img src="/assets/logo.svg" alt=""><span>LeagueSlots</span></div></div></div>`;
 }
 
 const lab = (label, note = '') => `<div class="r-lab"><span>${esc(label)}</span>${note ? `<i>${esc(note)}</i>` : ''}</div>`;

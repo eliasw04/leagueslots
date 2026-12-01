@@ -8,7 +8,7 @@ import { createStage } from './stage.js';
 import { runReel, runSlots, hideLayer } from './reel.js';
 import * as sfx from './sound.js';
 import { toast, errorToast, modal, closeModal, statusPill, checksHtml, timeText } from './ui.js';
-import { headlineHtml, crumbHtml, layoutHtml, loadoutHtml, actionsHtml, copyShare, ambience } from './result.js';
+import { headlineHtml, crumbHtml, layoutHtml, loadoutHtml, actionsHtml, copyShare, ambience, art } from './result.js';
 import { state, champImg, setMe, refreshMe, connectFlow, navigate, bumpTracker } from './app.js';
 
 const SIZES = [2, 3, 4, 5];
@@ -298,6 +298,7 @@ export async function mount(root, { params }) {
         ${actionsHtml(spin)}
         ${kind === 'recent' ? `<p class="r-next">${esc(t('ch.newSpin'))} →</p>` : ''}`,
     });
+    if (reveal) setTimeout(() => sfx.flip(), 650); // the card turns over
     reveal = false;
     ambience(spin.champion.id);
   }
@@ -403,27 +404,54 @@ export async function mount(root, { params }) {
     } catch (err) { errorToast(err); return; }
     const s = res.spin;
     const gold = s.spinType === 'gold';
+    const splash = art.splash(s.champion.id);
+    const splashReady = preload(splash).catch(() => {}); // for the champion intro, ready long before it is needed
     stage.reset();
     rolling = 'role';
     renderAll();
     await stage.rollRole(s.position, { skip, allowed: [...pools] });
     sfx.land();
+    sfx.impact();
+    sfx.buzz(25);
     rolling = s.position;
     renderMain();
     stage.ring(s.position);
     stage.drawLane(s.position);
     if (!skip.skipped) await sleep(380);
     await preload(s.champion.img);
-    const winCell = await runReel(stage.reelLayer, { pool: poolFor(s.position), winner: { id: s.champion.id, img: s.champion.img, gold }, skip, onTick: sfx.tick, gold, goldRate });
-    if (gold) { stage.reelLayer.classList.add('gold'); sfx.gold(); } else sfx.reveal();
-    if (!skip.skipped) await sleep(700);
+    let bannerShown = false;
+    const winCell = await runReel(stage.reelLayer, {
+      pool: poolFor(s.position), winner: { id: s.champion.id, img: s.champion.img, gold }, skip, onTick: sfx.tick, gold, goldRate,
+      onFocus: () => { if (!skip.skipped) sfx.riser(1.5); },
+    });
+    if (gold) {
+      stage.reelLayer.classList.add('gold');
+      sfx.gold();
+      sfx.buzz([40, 60, 90]);
+      bannerShown = stage.goldMoment(winCell, t('spin.gold'));
+      if (!skip.skipped) await sleep(1400);
+    } else {
+      sfx.reveal();
+      sfx.buzz(30);
+      if (!skip.skipped) await sleep(650);
+    }
+    let introShown = false;
+    if (!skip.skipped) {
+      await Promise.race([splashReady, sleep(900)]);
+      introShown = !skip.skipped;
+      await stage.intro({
+        splash, name: s.champion.name, title: state.champs.get(s.champion.id)?.title || '', gold, skip,
+        eyebrow: `${gold ? `★ ${t('spin.gold')} · ` : ''}${t(`pos.${s.position}`)}`,
+      });
+    }
     const ringEl = stage.ring(s.position, { kind: s.spinType, name: s.champion.name });
-    await stage.fly(winCell, ringEl, s.champion.img);
+    // After the big intro the portrait just settles into its ring; otherwise it flies there from the reel.
+    if (introShown || skip.skipped) stage.setPortrait(ringEl, s.champion.img); else await stage.fly(winCell, ringEl, s.champion.img);
     hideLayer(stage.reelLayer);
     if (gold) {
       stage.drawLane(s.position, 'gold');
       stage.burst(s.position);
-      toast({ title: t('toast.goldSpin'), sub: t('toast.goldSpinSub'), kind: 'gold', icon: '★' });
+      if (!bannerShown) toast({ title: t('toast.goldSpin'), sub: t('toast.goldSpinSub'), kind: 'gold', icon: '★' });
     }
     lastSolo = res;
     hideRecent = false;
@@ -454,13 +482,21 @@ export async function mount(root, { params }) {
       onStop: (i, cell, col) => { if (slots[i].spinType === 'gold') col.classList.add('gold'); },
     });
     const anyGold = slots.some((s) => s.spinType === 'gold');
-    if (anyGold) sfx.gold(); else sfx.reveal();
-    if (!skip?.skipped) await sleep(600);
+    let bannerShown = false;
+    if (anyGold) {
+      sfx.gold();
+      sfx.buzz([40, 60, 90]);
+      bannerShown = stage.goldMoment(cells[slots.findIndex((s) => s.spinType === 'gold')], t('spin.gold'));
+      if (!skip?.skipped) await sleep(1300);
+    } else {
+      sfx.reveal();
+      if (!skip?.skipped) await sleep(600);
+    }
     await Promise.all(slots.map((s, i) => stage.fly(cells[i], stage.ring(s.position, { label: label(s, i), kind: s.spinType, team: true, name: s.champion.name }), s.champion.img)));
     hideLayer(stage.slotsLayer);
     stage.setLanes(slots.map((s) => ({ position: s.position, kind: s.spinType })));
     slots.forEach((s) => { if (s.spinType === 'gold') stage.burst(s.position); });
-    if (anyGold) toast({ title: t('toast.goldSpin'), sub: t('toast.goldSpinSub'), kind: 'gold', icon: '★' });
+    if (anyGold && !bannerShown) toast({ title: t('toast.goldSpin'), sub: t('toast.goldSpinSub'), kind: 'gold', icon: '★' });
   }
 
   function showTeamStatic(slots) {

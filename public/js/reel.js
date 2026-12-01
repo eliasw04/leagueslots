@@ -28,9 +28,24 @@ function fillItems(pool, winner, count, k, goldRate = 0.1) {
   return items;
 }
 
+// The visible cards curve like a drum: big and bright in the middle, turned away and dimmer at the edges.
+function drum(cells, x, W, cell, pitch) {
+  const first = Math.max(0, Math.floor(-x / pitch) - 1);
+  const last = Math.min(cells.length - 1, Math.ceil((W - x) / pitch) + 1);
+  for (let i = first; i <= last; i++) {
+    const d = (x + i * pitch + cell / 2 - W / 2) / (W / 2);
+    const a = Math.min(1, Math.abs(d));
+    const scale = 1 + 0.14 * Math.max(0, 1 - a * 2.4);
+    cells[i].style.transform = `perspective(640px) rotateY(${(-d * 26).toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+    cells[i].style.opacity = (1 - a * 0.5).toFixed(2);
+  }
+}
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 // gold: the frame starts charging with gold light during the final braking phase.
-export function runReel(layer, { pool, winner, duration = 7000, skip, onTick, gold = false, goldRate = 0.1 }) {
-  layer.classList.remove('gold', 'charging');
+// onFocus fires once when the reel starts its last stretch (the stage dims, tension sound).
+export function runReel(layer, { pool, winner, duration = 7000, skip, onTick, onFocus, gold = false, goldRate = 0.1 }) {
+  layer.classList.remove('gold', 'charging', 'focus', 'done');
   layer.innerHTML = '<div class="reel-frame"><div class="reel-strip"></div></div><div class="marker"></div>';
   const frame = layer.querySelector('.reel-frame');
   const strip = layer.querySelector('.reel-strip');
@@ -49,20 +64,32 @@ export function runReel(layer, { pool, winner, duration = 7000, skip, onTick, go
   const pitch = cell + gap;
   const xStart = W / 2 - (2 * pitch + cell / 2);
   const xEnd = W / 2 - (k * pitch + cell / 2) + (Math.random() - 0.5) * cell * 0.7;
+  const fancy = !calm();
+  const blurOk = fancy && W > 520; // motion blur only where there is power to spare
   return new Promise((resolve) => {
     const t0 = performance.now();
     let last = null;
+    let prevX = xStart;
     const step = (now) => {
       const u = skip?.skipped ? 1 : Math.min(1, (now - t0) / duration);
       const x = xStart + (xEnd - xStart) * motion(u);
       strip.style.transform = `translate3d(${x.toFixed(1)}px,0,0)`;
+      if (fancy) drum(strip.children, x, W, cell, pitch);
+      if (blurOk) {
+        const speed = Math.abs(x - prevX);
+        strip.style.filter = speed > 6 ? `blur(${Math.min(2.6, speed / 16).toFixed(2)}px)` : 'none';
+      }
+      prevX = x;
       const idx = Math.floor((W / 2 - x) / pitch);
       if (idx !== last) { if (last !== null && !skip?.skipped) onTick?.(); last = idx; }
       if (gold && u > 0.8 && !layer.classList.contains('charging')) layer.classList.add('charging');
+      if (u > 0.78 && u < 1 && !layer.classList.contains('focus')) { layer.classList.add('focus'); onFocus?.(); }
       if (u < 1) requestAnimationFrame(step);
       else {
+        strip.style.filter = 'none';
         const win = strip.children[k];
         win.classList.add('win');
+        layer.classList.add('done');
         resolve(win);
       }
     };
@@ -123,6 +150,6 @@ export function runSlots(layer, { columns, skip, onTick, onStop, base = 2600, st
 }
 
 export function hideLayer(layer) {
-  layer.classList.remove('on');
+  layer.classList.remove('on', 'focus');
   setTimeout(() => { if (!layer.classList.contains('on')) layer.innerHTML = ''; }, 350);
 }
