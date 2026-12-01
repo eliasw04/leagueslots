@@ -1,7 +1,8 @@
 // Rolling rules and game data integrity.
 import { test, describe, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { getCore } from '../lib/ddragon.js';
+import { getCore, patchName } from '../lib/ddragon.js';
+import { patchName as patchNameInBrowser } from '../public/js/util.js';
 import { getPools, rawBuildFor, resolveBuild, funbuildData } from '../lib/gamedata.js';
 import { rollSolo, rollTeam, rollSpinType } from '../lib/spin.js';
 import { secureRandom } from '../lib/security.js';
@@ -111,4 +112,16 @@ describe('game data', () => {
     const jinx = rawBuildFor(core.championById.get('Jinx'));
     assert.notEqual(jinx.theme, 'crit');
   });
+});
+
+test('the patch is shown under its official name, not under the version of the data files', () => {
+  for (const name of [patchName, patchNameInBrowser]) {
+    assert.equal(name('16.23.1'), '26.23');   // 2026: the data files say season 16
+    assert.equal(name('15.1.1'), '25.1');     // 2025: the first year named this way
+    assert.equal(name('16.3.1'), '26.3');     // single-digit patches are not padded
+    assert.equal(name('14.24.1'), '14.24');   // older patches keep their name
+    assert.equal(name(''), '');
+    assert.equal(name(undefined), '');
+  }
+  assert.equal(patchName(core.version), '26.23');
 });

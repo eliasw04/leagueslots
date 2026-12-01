@@ -2,7 +2,7 @@
 // (ADMIN_PASSWORD, HttpOnly cookie) and validates every change; this page only edits drafts and shows the answer.
 import { api } from './api.js';
 import { t, getLang } from './i18n.js';
-import { $, esc } from './util.js';
+import { $, esc, patchName } from './util.js';
 import { toast, errorToast, timeText, confirmDialog, modal, closeModal } from './ui.js';
 import { POSITIONS, ICON } from './positions.js';
 
@@ -112,7 +112,7 @@ export async function mount(root) {
   function renderApp() {
     root.innerHTML = `
       <header class="page-head">
-        <div><div class="eyebrow">LeagueSlots</div><h1>${esc(t('adm.title'))}</h1><p>${esc(t('adm.sub', { version: data.version }))}</p></div>
+        <div><div class="eyebrow">LeagueSlots</div><h1>${esc(t('adm.title'))}</h1><p>${esc(t('adm.sub', { version: patchName(data.version) }))}</p></div>
         <div class="lb-me"><button class="btn btn-ghost btn-sm" id="adm-logout">${esc(t('adm.logout'))}</button></div>
       </header>
       <div class="lb-controls">
@@ -176,7 +176,7 @@ export async function mount(root) {
     const when = new Intl.DateTimeFormat(getLang(), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(nextRun());
     return `<div class="card panel">
       <div class="adm-kv">
-        <div><span>${esc(t('adm.patch'))}</span><b>${esc(data.version)}</b></div>
+        <div><span>${esc(t('adm.patch'))}</span><b title="${esc(`Riot Data Dragon ${data.version}`)}">${esc(patchName(data.version))}</b></div>
         <div><span>${esc(t('adm.lastCheck'))}</span><b>${esc(pc ? timeText(pc.checkedAt) : t('adm.never'))}</b></div>
         <div><span>${esc(t('adm.result'))}</span><b class="${pc ? (pc.ok ? 'ok' : 'warn') : ''}">${esc(pc ? (pc.ok ? t('adm.ok') : t('adm.problemsN', { n: pc.problems.length })) : '—')}</b></div>
         <div><span>${esc(t('adm.nextRun'))}</span><b>${esc(when)}</b></div>
@@ -187,7 +187,7 @@ export async function mount(root) {
         <button class="btn btn-gold btn-sm" data-act="run">${esc(t('adm.checkNow'))}</button>
         <span class="ch-timer">${esc(t('adm.checkHint'))}</span>
       </div>
-      ${pc?.previousVersion && pc.previousVersion !== pc.version ? `<p class="status-line"><span class="ico">ⓘ</span><span>${esc(t('adm.newPatch', { from: pc.previousVersion, to: pc.version }))}</span></p>` : ''}
+      ${pc?.previousVersion && pc.previousVersion !== pc.version ? `<p class="status-line"><span class="ico">ⓘ</span><span>${esc(t('adm.newPatch', patchName(pc.previousVersion) === patchName(pc.version) ? { from: pc.previousVersion, to: pc.version } : { from: patchName(pc.previousVersion), to: patchName(pc.version) }))}</span></p>` : ''}
       ${pc?.problems?.length ? `<div class="section-label">${esc(t('adm.problems'))}</div>${problemList(pc.problems)}` : ''}
       ${pc?.newChampions?.length ? `<div class="section-label">${esc(t('adm.newChamps'))}</div>
         <p class="item-legend" style="margin-top:0">${esc(t('adm.newChampsHint'))}</p>

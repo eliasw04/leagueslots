@@ -1,7 +1,7 @@
 // App shell: state, router, navigation, account, notifications.
 import { api, setApiLang } from './api.js';
 import { t, setLang, detectLang, LANGS, getLang } from './i18n.js';
-import { $, esc, html, store, emit, on, fmtNum } from './util.js';
+import { $, esc, html, store, emit, on, fmtNum, patchName } from './util.js';
 import { toast, errorToast, modal, closeModal } from './ui.js';
 import { unlockAudio } from './sound.js';
 
@@ -72,7 +72,7 @@ export function renderNav() {
     </a>
     <nav class="nav-links" aria-label="Main">${navLinks(route.view)}</nav>
     <div class="nav-right">
-      ${state.static?.version ? `<span class="patch-pill" title="Riot Data Dragon"><span class="dot"></span>${esc(t('nav.patch', { v: state.static.version }))}</span>` : ''}
+      ${state.static?.version ? `<span class="patch-pill" title="${esc(`Riot Data Dragon ${state.static.version}`)}"><span class="dot"></span>${esc(t('nav.patch', { v: patchName(state.static.version) }))}</span>` : ''}
       <span class="anchor">${trackerHtml()}</span>
       <span class="anchor"><button class="icon-btn" id="lang" aria-haspopup="true" aria-label="${esc(t('menu.language'))}">${lang.flag} <span class="lang-code">${lang.code.toUpperCase()}</span></button></span>
       <span class="anchor">${accountHtml()}</span>

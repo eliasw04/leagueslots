@@ -35,6 +35,15 @@ export function relTime(date, lang) {
   return rtf.format(Math.round(diff / 86400), 'day');
 }
 
+// The patch as Riot names it. Riot's data files still count seasons ("16.23.1" in 2026), while the official name
+// has carried the year since 2025 ("26.23"): season 15 was 2025. The third number is the build of the data files.
+export function patchName(version) {
+  const m = /^(\d+)\.(\d+)/.exec(String(version || ''));
+  if (!m) return String(version || '');
+  const season = Number(m[1]);
+  return `${season >= 15 ? season + 10 : season}.${Number(m[2])}`;
+}
+
 export const bus = new EventTarget();
 export const emit = (type, detail) => bus.dispatchEvent(new CustomEvent(type, { detail }));
 export const on = (type, fn) => { bus.addEventListener(type, fn); return () => bus.removeEventListener(type, fn); };
