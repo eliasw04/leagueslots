@@ -434,8 +434,6 @@ export async function mount(root, { params }) {
     rolling = 'role';
     renderAll();
     await stage.rollRole(s.position, { skip, allowed: [...pools] });
-    sfx.land();
-    sfx.impact();
     sfx.buzz(25);
     rolling = s.position;
     renderMain();
@@ -497,7 +495,6 @@ export async function mount(root, { params }) {
     stage.reset();
     for (let i = 0; i < slots.length; i++) {
       await stage.rollRole(slots[i].position, { duration: skip?.skipped ? 0 : 1500, skip, allowed: slots.slice(i).map((x) => x.position) });
-      sfx.land();
       stage.ring(slots[i].position, { label: label(slots[i], i), team: true });
       stage.addLane(slots[i].position, 'normal');
     }

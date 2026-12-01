@@ -1,4 +1,4 @@
-// Sounds: the champion roll is a sample (assets/sounds/champion-roll.mp3); everything else is synthesized here.
+// Sounds: the champion roll and the role roulette are samples (assets/sounds/); everything else is synthesized here.
 import { store } from './util.js';
 
 let ctx = null;
@@ -8,13 +8,14 @@ let revIR = null;
 let enabled = store.get('ls_sound', true);
 
 export const soundOn = () => enabled;
-export function setSound(on) { enabled = on; store.set('ls_sound', on); if (!on) stopRoll(); }
+export function setSound(on) { enabled = on; store.set('ls_sound', on); if (!on) { stopRoll(); stopRole(); } }
 
 function audio() {
   if (!enabled) return null;
   if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; } }
   if (ctx.state === 'suspended') ctx.resume();
-  decodeRoll(ctx);
+  decode(ROLL, ctx);
+  decode(ROLE, ctx);
   return ctx;
 }
 export const unlockAudio = () => { audio(); };
@@ -43,22 +44,6 @@ export function tick() {
   o.frequency.setValueAtTime(pf, t); o.frequency.exponentialRampToValueAtTime(pf * 0.78, t + 0.018);
   og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.18, t + 0.0008); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.022);
   o.connect(og).connect(c.destination); o.start(t); o.stop(t + 0.025);
-}
-
-// Soft landing when the position is decided.
-export function land() {
-  const c = audio(); if (!c) return;
-  const t = c.currentTime;
-  const o = c.createOscillator(); const g = c.createGain();
-  o.type = 'sine'; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(110, t + 0.18);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.28, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
-  o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.32);
-  [880, 1318.5].forEach((f, i) => {
-    const s = c.createOscillator(); const sg = c.createGain(); s.type = 'triangle'; s.frequency.value = f;
-    const st = t + 0.02 + i * 0.05;
-    sg.gain.setValueAtTime(0.0001, st); sg.gain.exponentialRampToValueAtTime(0.06, st + 0.01); sg.gain.exponentialRampToValueAtTime(0.0001, st + 0.5);
-    s.connect(sg).connect(c.destination); s.start(st); s.stop(st + 0.55);
-  });
 }
 
 // Champion reveal: rising airy whoosh, soft thump, shimmering chime with reverb tail.
@@ -116,7 +101,7 @@ export function gold() {
   }
 }
 
-// Role lock-in: short punchy thump with a dusty click.
+// Role lock-in while the sample is not loaded: short punchy thump with a dusty click.
 export function impact() {
   const c = audio(); if (!c) return;
   const t = c.currentTime;
@@ -146,19 +131,7 @@ export function buzz(pattern) {
   try { if (enabled && navigator.vibrate) navigator.vibrate(pattern); } catch { /* not supported */ }
 }
 
-// Role roulette: a soft pluck that climbs a pentatonic ladder as the roulette slows down (u: 0 → 1).
-const LADDER = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
-export function note(u) {
-  const c = audio(); if (!c) return;
-  const t = c.currentTime;
-  const step = LADDER[Math.min(LADDER.length - 1, Math.max(0, Math.floor(u * LADDER.length)))];
-  const o = c.createOscillator(); const g = c.createGain(); o.type = 'triangle';
-  o.frequency.value = 392 * Math.pow(2, step / 12);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.08, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
-  o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.24);
-}
-
-// The final bolt: a bright crack, then a short roll of thunder.
+// The final bolt while the sample is not loaded: a bright crack, then a short roll of thunder.
 export function zap() {
   const c = audio(); if (!c) return;
   const t = c.currentTime;
@@ -189,45 +162,60 @@ export function sparkle() {
   }
 }
 
-/* ---------- the champion roll sample ---------- */
-// A ratchet rattling fast, five slowing clunks, a pause, then the reveal (timeline in reel.js). The file is
-// fetched when the play page opens and decoded once sound is unlocked; the reels run by its clock.
-const ROLL_URL = '/assets/sounds/champion-roll.mp3';
+/* ---------- samples ---------- */
+// The files are fetched and decoded when the play page opens. MP3 decoders differ by a few milliseconds at the
+// start, so each file has a sharp onset at a known time that shows this browser's offset.
+const sample = (url, onset) => ({ url, onset, bytes: null, buffer: null, shift: 0, decoding: false });
+// A ratchet that ticks ever more slowly, a pause, then the reveal (timeline in reel.js); the reels run by its clock.
+const ROLL = sample('/assets/sounds/champion-roll.mp3', { from: 5.6, level: 0.12, at: 6.0647 });
 export const REVEAL_AT = 6.065; // where the reveal starts in the file (seconds)
-let rollBytes = null;  // Promise<ArrayBuffer | null>
-let rollBuffer = null;
-let rollShift = 0;     // this browser's decoder offset in seconds, measured on the reveal
-let decoding = false;
-let current = null;    // the sample that is playing
+// The role roulette: six ratchet ticks, one per slot, and the hit when the role locks in (scripts/make-role-sound.py).
+const ROLE = sample('/assets/sounds/role-roll.mp3', { from: 0, to: 0.3, level: 0.25, at: 0.0952 });
+const ROLE_FIRST = 0.05; const ROLE_SLOT = 0.34; const ROLE_TICKS = 6; const ROLE_LEAD = 0.045;
+const ROLE_HIT = 2.15; const ROLE_HIT_LEN = 1.3;
+let current = null;    // the roll sample that is playing
 
-export function preloadRoll() {
-  if (!rollBytes) rollBytes = fetch(ROLL_URL).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
-  if (ctx) decodeRoll(ctx);
+// Decoding does not have to wait for the first tap: an offline context may do it right away, so the samples are
+// ready for the very first roll.
+function decoder() {
+  if (ctx) return ctx;
+  const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  try { return Offline ? new Offline(2, 1, 44100) : null; } catch { return null; }
 }
 
-function decodeRoll(c) {
-  if (rollBuffer || decoding || !rollBytes) return;
-  decoding = true;
-  rollBytes.then((bytes) => {
-    if (!bytes) { rollBytes = null; return null; }
+export function preloadRoll() {
+  for (const s of [ROLL, ROLE]) {
+    if (!s.bytes) s.bytes = fetch(s.url).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+    const c = decoder();
+    if (c) decode(s, c);
+  }
+}
+
+function decode(s, c) {
+  if (s.buffer || s.decoding || !s.bytes) return;
+  s.decoding = true;
+  s.bytes.then((bytes) => {
+    if (!bytes) { s.bytes = null; return null; }
     // decodeAudioData takes the buffer away, so it gets a copy
     return new Promise((resolve, reject) => { c.decodeAudioData(bytes.slice(0), resolve, reject); });
   }).then((buf) => {
     if (!buf) return;
-    rollShift = measureShift(buf);
-    rollBuffer = buf;
-  }).catch(() => { /* the built-in ticks are used instead */ }).finally(() => { decoding = false; });
+    s.shift = measureShift(buf, s.onset);
+    s.buffer = buf;
+  }).catch(() => { /* the built-in sounds are used instead */ }).finally(() => { s.decoding = false; });
 }
 
-// MP3 decoders differ by a few milliseconds at the start. The reveal is a sharp onset, so it shows the offset.
-function measureShift(buf) {
+// How much later (or earlier) than `at` the onset is found in the decoded file.
+function measureShift(buf, { from, to, level, at }) {
   const a = buf.getChannelData(0);
   const b = buf.numberOfChannels > 1 ? buf.getChannelData(1) : a;
   const v = (i) => Math.abs(a[i] + b[i]) / 2;
+  const i0 = Math.floor(from * buf.sampleRate);
+  const i1 = Math.min(a.length, to ? Math.floor(to * buf.sampleRate) : a.length);
   let peak = 0;
-  for (let i = 0; i < a.length; i++) { const x = v(i); if (x > peak) peak = x; }
-  for (let i = Math.floor(5.6 * buf.sampleRate); i < a.length; i++) {
-    if (v(i) > peak * 0.12) { const shift = i / buf.sampleRate - 6.0647; return Math.abs(shift) < 0.08 ? shift : 0; }
+  for (let i = i0; i < i1; i++) { const x = v(i); if (x > peak) peak = x; }
+  for (let i = i0; i < i1; i++) {
+    if (v(i) > peak * level) { const shift = i / buf.sampleRate - at; return Math.abs(shift) < 0.08 ? shift : 0; }
   }
   return 0;
 }
@@ -236,13 +224,13 @@ function measureShift(buf) {
 // loaded yet, or the browser has not unlocked audio.
 export function playRoll({ from = 0 } = {}) {
   const c = audio();
-  if (!c || !rollBuffer || c.state !== 'running') return null;
+  if (!c || !ROLL.buffer || c.state !== 'running') return null;
   stopRoll();
-  const src = c.createBufferSource(); src.buffer = rollBuffer;
+  const src = c.createBufferSource(); src.buffer = ROLL.buffer;
   const g = c.createGain(); g.gain.value = 0.75;
   src.connect(g).connect(c.destination);
   const t0 = c.currentTime + 0.03;
-  const offset = from + rollShift; // a negative offset means: start a moment later instead
+  const offset = from + ROLL.shift; // a negative offset means: start a moment later instead
   src.start(t0 + Math.max(0, -offset), Math.max(0, offset));
   const latency = Math.min(0.3, c.outputLatency || c.baseLatency || 0); // what is heard lags the audio clock
   const sample = {
@@ -258,6 +246,65 @@ export function playRoll({ from = 0 } = {}) {
   return sample;
 }
 export function stopRoll() { current?.stop(); }
+
+/* ---------- the role roulette ---------- */
+// One ratchet tick per hop, scheduled on the audio clock at once (times: seconds from now, the last one is the
+// final hop). The wheel is smaller than the champion reel's: its ticks are a little higher and lighter, and they
+// grow heavier as it slows down. Returns null if the sample cannot play (then the built-in tick is used).
+let roleTicking = null;
+export function roleTicks(times) {
+  const c = audio();
+  if (!c || !ROLE.buffer || c.state !== 'running') return null;
+  stopRole();
+  const t0 = c.currentTime + 0.02;
+  const total = times[times.length - 1] || 1;
+  const out = c.createGain(); out.gain.value = 0.9; out.connect(c.destination);
+  const sources = [];
+  let last = -1;
+  for (const at of times) {
+    let v = Math.floor(Math.random() * (ROLE_TICKS - 1));
+    if (v >= last) v++;          // never the same tick twice in a row
+    last = v;
+    const u = Math.min(1, at / total); // 0 → 1 as the wheel slows down
+    const rate = 1.16 - 0.12 * u;
+    const src = c.createBufferSource(); src.buffer = ROLE.buffer; src.playbackRate.value = rate;
+    const g = c.createGain(); g.gain.value = 0.6 + 0.4 * u;
+    src.connect(g).connect(out);
+    // the main click lands on the hop; the small clicks before it get as much room as there is
+    const lead = Math.min(ROLE_LEAD / rate, Math.max(0, t0 + at - c.currentTime - 0.005));
+    const slot = ROLE_FIRST + v * ROLE_SLOT + ROLE.shift;
+    const offset = Math.max(0, slot + ROLE_LEAD - lead * rate);
+    src.start(t0 + at - lead, offset, Math.max(0.02, slot + ROLE_SLOT - 0.005 - offset));
+    sources.push(src);
+  }
+  const ticking = {
+    stop() {
+      if (roleTicking === ticking) roleTicking = null;
+      try { out.gain.setTargetAtTime(0, c.currentTime, 0.012); } catch { /* closed */ }
+      for (const src of sources) { try { src.stop(c.currentTime + 0.06); } catch { /* already over */ } }
+    },
+  };
+  roleTicking = ticking;
+  return ticking;
+}
+export function stopRole() { roleTicking?.stop(); }
+
+// The role locks in: a latch and a short, deep boom. `light` for the quick roulettes of a team roll. Returns false
+// if the sample cannot play (then the built-in sounds are used).
+let lastHit = -1;
+export function roleHit({ light = false } = {}) {
+  const c = audio();
+  if (!c || !ROLE.buffer || c.state !== 'running') return false;
+  const t = c.currentTime;
+  if (t - lastHit < 0.12) return true; // several roles locking in at the same moment are one hit
+  lastHit = t;
+  const src = c.createBufferSource(); src.buffer = ROLE.buffer;
+  const g = c.createGain(); g.gain.value = light ? 0.45 : 0.62; // the champion's reveal stays the loudest moment
+  if (light) g.gain.setTargetAtTime(0, t + 0.25, 0.12); // shorter, so it is over before the next one
+  src.connect(g).connect(c.destination);
+  src.start(t, Math.max(0, ROLE_HIT + ROLE.shift), ROLE_HIT_LEN);
+  return true;
+}
 
 // Seconds since the roll started: by the sound while it plays, so picture and sound stay together, otherwise by
 // the wall clock.

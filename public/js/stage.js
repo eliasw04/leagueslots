@@ -135,7 +135,6 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     restart(laneFlash(position), 'zap');
     camera(zoomAbout(x, y, 1.13), 130, 'cubic-bezier(.2, .9, .3, 1)');
     setTimeout(() => camera('none', 850), 190);
-    sfx.zap();
   }
 
   function rollRole(target, { allowed = POSITIONS, duration = 5200, skip } = {}) {
@@ -144,7 +143,12 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     const calm = reduceMotion();
     const badgesEl = board.querySelector('.badges');
     const clearHot = () => board.querySelectorAll('.badge.hot').forEach((b) => b.classList.remove('hot'));
+    // The sound: a ratchet tick per hop and a deep hit when the role locks in (the built-in sounds stand in
+    // while the sample is not loaded).
+    let ticks = null;
     const lockIn = () => {
+      ticks?.stop();
+      if (!sfx.roleHit({ light: duration < 2500 })) { sfx.zap(); sfx.impact(); }
       clearHot();
       ball.classList.remove('on');
       badgesEl.classList.remove('rolling');
@@ -191,6 +195,7 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     const times = [0];
     for (let k = 1; k < hops; k++) times.push(times[k - 1] + first * Math.pow(ratio, k - 1));
     badgesEl.classList.add('rolling');
+    ticks = sfx.roleTicks(times.map((ms) => ms / 1000));
     ball.style.transitionDuration = '0ms';
     if (!calm) {
       board.classList.add('roulette');
@@ -210,8 +215,7 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
         } else {
           bolt(p, 0.15 + 0.85 * u * u);
         }
-        sfx.tick();
-        sfx.note(u);
+        if (!ticks) sfx.tick();
       };
       const frame = (now) => {
         if (skip?.skipped) { lockIn(); resolve(); return; }
@@ -426,6 +430,5 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     board, setPools, reset, drawLane, addLane, setLanes, rollRole, ring, setPortrait, fly, burst, shockwave, shake, intro, setTheme,
     reelLayer: board.querySelector('.reel-layer'),
     slotsLayer: board.querySelector('.slots-layer'),
-    land: sfx.land,
   };
 }
