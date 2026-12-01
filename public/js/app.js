@@ -398,6 +398,10 @@ export async function render() {
   if (seq !== renderSeq) return;
   main.innerHTML = '';
   cleanup = (await mod.mount(main, { params: route.params, state })) || null;
+  // the page fades in instead of popping up
+  main.classList.remove('view-in');
+  main.getBoundingClientRect();
+  main.classList.add('view-in');
   document.querySelectorAll('.nav-links a, .tabbar a').forEach((a) => {
     const v = a.getAttribute('href').slice(1);
     if (v === route.view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');

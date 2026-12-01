@@ -20,6 +20,20 @@ function audio() {
 }
 export const unlockAudio = () => { audio(); };
 
+// Everything is heard through one volume. On a desktop (a mouse, with speakers or headphones) the sounds were too
+// loud next to whatever else is playing there; phones and tablets keep the full level.
+const DESKTOP_VOLUME = 0.4;
+const onDesktop = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+let master = null;
+function speakers(c) {
+  if (!master || master.context !== c) {
+    master = c.createGain();
+    master.gain.value = onDesktop() ? DESKTOP_VOLUME : 1;
+    master.connect(c.destination);
+  }
+  return master;
+}
+
 function noise(c) {
   if (!noiseBuf) {
     const n = Math.floor(c.sampleRate * 0.1);
@@ -38,12 +52,12 @@ export function tick() {
   const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2500;
   const pk = c.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 4800; pk.Q.value = 2; pk.gain.value = 9;
   const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.0004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.014);
-  s.connect(hp).connect(pk).connect(g).connect(c.destination); s.start(t); s.stop(t + 0.016);
+  s.connect(hp).connect(pk).connect(g).connect(speakers(c)); s.start(t); s.stop(t + 0.016);
   const o = c.createOscillator(); const og = c.createGain(); o.type = 'sine';
   const pf = 2100 * (0.95 + Math.random() * 0.1);
   o.frequency.setValueAtTime(pf, t); o.frequency.exponentialRampToValueAtTime(pf * 0.78, t + 0.018);
   og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.18, t + 0.0008); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.022);
-  o.connect(og).connect(c.destination); o.start(t); o.stop(t + 0.025);
+  o.connect(og).connect(speakers(c)); o.start(t); o.stop(t + 0.025);
 }
 
 // Champion reveal: rising airy whoosh, soft thump, shimmering chime with reverb tail.
@@ -59,22 +73,22 @@ export function reveal() {
     for (let ch = 0; ch < 2; ch++) { const r = revIR.getChannelData(ch); for (let i = 0; i < m; i++) r[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / m, 3); }
   }
   const verb = c.createConvolver(); verb.buffer = revIR;
-  const wet = c.createGain(); wet.gain.value = 0.28; verb.connect(wet).connect(c.destination);
+  const wet = c.createGain(); wet.gain.value = 0.28; verb.connect(wet).connect(speakers(c));
   const ws = c.createBufferSource(); ws.buffer = whooshBuf;
   const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.4;
   bp.frequency.setValueAtTime(500, t); bp.frequency.exponentialRampToValueAtTime(6500, hit);
   const wg = c.createGain(); wg.gain.setValueAtTime(0.0001, t); wg.gain.exponentialRampToValueAtTime(0.28, hit - 0.01); wg.gain.exponentialRampToValueAtTime(0.0001, hit + 0.04);
-  ws.connect(bp).connect(wg); wg.connect(c.destination); wg.connect(verb); ws.start(t); ws.stop(hit + 0.05);
+  ws.connect(bp).connect(wg); wg.connect(speakers(c)); wg.connect(verb); ws.start(t); ws.stop(hit + 0.05);
   const th = c.createOscillator(); const tg = c.createGain(); th.type = 'sine';
   th.frequency.setValueAtTime(130, hit); th.frequency.exponentialRampToValueAtTime(55, hit + 0.25);
   tg.gain.setValueAtTime(0.0001, hit); tg.gain.exponentialRampToValueAtTime(0.35, hit + 0.005); tg.gain.exponentialRampToValueAtTime(0.0001, hit + 0.3);
-  th.connect(tg).connect(c.destination); th.start(hit); th.stop(hit + 0.32);
+  th.connect(tg).connect(speakers(c)); th.start(hit); th.stop(hit + 0.32);
   [[1046.5, 0.1], [2093, 0.06], [2888, 0.05], [4259, 0.03], [5651, 0.02]].forEach(([f, a], j) => {
     const o = c.createOscillator(); const o2 = c.createOscillator(); const g = c.createGain();
     o.type = 'sine'; o2.type = 'triangle'; o.frequency.value = f; o2.frequency.value = f; o2.detune.value = 7;
     const st = hit + j * 0.012;
     g.gain.setValueAtTime(0.0001, st); g.gain.exponentialRampToValueAtTime(a, st + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, st + 1.0);
-    o.connect(g); o2.connect(g); g.connect(c.destination); g.connect(verb);
+    o.connect(g); o2.connect(g); g.connect(speakers(c)); g.connect(verb);
     o.start(st); o2.start(st); o.stop(st + 1.05); o2.stop(st + 1.05);
   });
 }
@@ -86,18 +100,18 @@ export function gold() {
   const bo = c.createOscillator(); const bg = c.createGain(); bo.type = 'sine';
   bo.frequency.setValueAtTime(110, t); bo.frequency.exponentialRampToValueAtTime(55, t + 1.2);
   bg.gain.setValueAtTime(0.0001, t); bg.gain.exponentialRampToValueAtTime(0.32, t + 0.05); bg.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
-  bo.connect(bg).connect(c.destination); bo.start(t); bo.stop(t + 1.4);
+  bo.connect(bg).connect(speakers(c)); bo.start(t); bo.stop(t + 1.4);
   [261.63, 329.63, 392.0, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
     const d = i * 0.08; const o = c.createOscillator(); const o2 = c.createOscillator(); const g = c.createGain();
     o.type = 'triangle'; o2.type = 'sawtooth'; o2.detune.value = 8; o.frequency.value = f; o2.frequency.value = f;
     g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.18, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.9);
-    o.connect(g); o2.connect(g); g.connect(c.destination); o.start(t + d); o2.start(t + d); o.stop(t + d + 0.95); o2.stop(t + d + 0.95);
+    o.connect(g); o2.connect(g); g.connect(speakers(c)); o.start(t + d); o2.start(t + d); o.stop(t + d + 0.95); o2.stop(t + d + 0.95);
   });
   for (let j = 0; j < 24; j++) {
     const dd = 0.4 + j * 0.05; const so = c.createOscillator(); const sg = c.createGain();
     so.type = 'triangle'; so.frequency.value = 1200 + Math.random() * 2400;
     sg.gain.setValueAtTime(0.0001, t + dd); sg.gain.exponentialRampToValueAtTime(0.08, t + dd + 0.01); sg.gain.exponentialRampToValueAtTime(0.0001, t + dd + 0.2);
-    so.connect(sg).connect(c.destination); so.start(t + dd); so.stop(t + dd + 0.22);
+    so.connect(sg).connect(speakers(c)); so.start(t + dd); so.stop(t + dd + 0.22);
   }
 }
 
@@ -108,11 +122,11 @@ export function impact() {
   const o = c.createOscillator(); const g = c.createGain(); o.type = 'sine';
   o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.22);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
-  o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.32);
+  o.connect(g).connect(speakers(c)); o.start(t); o.stop(t + 0.32);
   const s = c.createBufferSource(); s.buffer = noise(c);
   const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
   const ng = c.createGain(); ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(0.22, t + 0.003); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
-  s.connect(lp).connect(ng).connect(c.destination); s.start(t); s.stop(t + 0.1);
+  s.connect(lp).connect(ng).connect(speakers(c)); s.start(t); s.stop(t + 0.1);
 }
 
 // Card flip: a quick airy "fwip".
@@ -123,7 +137,7 @@ export function flip() {
   const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2;
   bp.frequency.setValueAtTime(900, t); bp.frequency.exponentialRampToValueAtTime(4000, t + 0.09);
   const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
-  s.connect(bp).connect(g).connect(c.destination); s.start(t); s.stop(t + 0.1);
+  s.connect(bp).connect(g).connect(speakers(c)); s.start(t); s.stop(t + 0.1);
 }
 
 // Short vibration on phones that support it (follows the sound setting).
@@ -138,7 +152,7 @@ export function zap() {
   const o = c.createOscillator(); const g = c.createGain(); o.type = 'sawtooth';
   o.frequency.setValueAtTime(2600, t); o.frequency.exponentialRampToValueAtTime(180, t + 0.14);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.13, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
-  o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.18);
+  o.connect(g).connect(speakers(c)); o.start(t); o.stop(t + 0.18);
   const n = Math.floor(c.sampleRate * 0.9);
   const buf = c.createBuffer(1, n, c.sampleRate);
   const d = buf.getChannelData(0);
@@ -147,7 +161,7 @@ export function zap() {
   const lp = c.createBiquadFilter(); lp.type = 'lowpass';
   lp.frequency.setValueAtTime(900, t); lp.frequency.exponentialRampToValueAtTime(140, t + 0.8);
   const ng = c.createGain(); ng.gain.value = 0.28;
-  s.connect(lp).connect(ng).connect(c.destination); s.start(t + 0.03); s.stop(t + 0.95);
+  s.connect(lp).connect(ng).connect(speakers(c)); s.start(t + 0.03); s.stop(t + 0.95);
 }
 
 // Gold glitter over the roll sample's reveal (the full fanfare is only used when the sample is not playing).
@@ -158,7 +172,7 @@ export function sparkle() {
     const dd = 0.12 + j * 0.05; const so = c.createOscillator(); const sg = c.createGain();
     so.type = 'triangle'; so.frequency.value = 1400 + Math.random() * 2600;
     sg.gain.setValueAtTime(0.0001, t + dd); sg.gain.exponentialRampToValueAtTime(0.07, t + dd + 0.01); sg.gain.exponentialRampToValueAtTime(0.0001, t + dd + 0.22);
-    so.connect(sg).connect(c.destination); so.start(t + dd); so.stop(t + dd + 0.24);
+    so.connect(sg).connect(speakers(c)); so.start(t + dd); so.stop(t + dd + 0.24);
   }
 }
 
@@ -228,7 +242,7 @@ export function playRoll({ from = 0 } = {}) {
   stopRoll();
   const src = c.createBufferSource(); src.buffer = ROLL.buffer;
   const g = c.createGain(); g.gain.value = 0.75;
-  src.connect(g).connect(c.destination);
+  src.connect(g).connect(speakers(c));
   const t0 = c.currentTime + 0.03;
   const offset = from + ROLL.shift; // a negative offset means: start a moment later instead
   src.start(t0 + Math.max(0, -offset), Math.max(0, offset));
@@ -258,7 +272,7 @@ export function roleTicks(times) {
   stopRole();
   const t0 = c.currentTime + 0.02;
   const total = times[times.length - 1] || 1;
-  const out = c.createGain(); out.gain.value = 0.9; out.connect(c.destination);
+  const out = c.createGain(); out.gain.value = 0.9; out.connect(speakers(c));
   const sources = [];
   let last = -1;
   for (const at of times) {
@@ -301,7 +315,7 @@ export function roleHit({ light = false } = {}) {
   const src = c.createBufferSource(); src.buffer = ROLE.buffer;
   const g = c.createGain(); g.gain.value = light ? 0.45 : 0.62; // the champion's reveal stays the loudest moment
   if (light) g.gain.setTargetAtTime(0, t + 0.25, 0.12); // shorter, so it is over before the next one
-  src.connect(g).connect(c.destination);
+  src.connect(g).connect(speakers(c));
   src.start(t, Math.max(0, ROLE_HIT + ROLE.shift), ROLE_HIT_LEN);
   return true;
 }

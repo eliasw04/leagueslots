@@ -145,7 +145,7 @@ export async function mount(root, { params }) {
     // (while the stage dissolves over a result it sits in a layer of its own and comes back by itself, see arrive)
     const dissolving = target === slotMini && board.parentElement?.classList.contains('stage-ghost');
     if (board.parentElement !== target && !dissolving) {
-      endArrival(); // should the stage still be on its way, it stops here
+      if (!shifting) endArrival(); // should the stage still be on its way, it stops here
       target.appendChild(board);
     }
     slotMain.hidden = !big;
@@ -285,8 +285,18 @@ export async function mount(root, { params }) {
     }).join('')}</div>`;
   }
 
+  // The main area. When the headline changes without the page changing as a whole (see shift), it fades shortly.
   function renderMain() {
     if (disposed) return;
+    const before = head.textContent;
+    paintMain();
+    if (head.textContent !== before && !arena.classList.contains('arrive-wait') && !arena.classList.contains('arriving')) {
+      head.classList.remove('swap');
+      head.getBoundingClientRect(); // restarts the animation
+      head.classList.add('swap');
+    }
+  }
+  function paintMain() {
     if (mode === 'team') {
       const n = lastTeam?.slots.length || teamSize;
       const where = room?.data ? ` · ${t('hist.room', { code: room.code })}` : '';
@@ -571,6 +581,8 @@ export async function mount(root, { params }) {
     openRows.clear();
     renderMain();
     await animateTeam(res.slots);
+    if (disposed) return;
+    rolled = true;
     lastTeam = { slots: res.slots, practice: 'local_team' };
     remember({ id: `t-${Date.now()}`, at: new Date().toISOString(), kind: 'team', picks: res.slots.map((x, i) => pickOf(x, i, { scored: false })) });
     const golds = res.slots.filter((s) => s.spinType === 'gold').length;
@@ -602,29 +614,38 @@ export async function mount(root, { params }) {
   /* ---------- a roll arrives at its result ---------- */
   const calmMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // From the big stage to the result in one movement, while the result rises in:
-  //   - with the small map in the header (wide screens) the stage shrinks into that place and the champion intro,
-  //     if it is still up, dissolves on the way;
-  //   - without it (phones) the stage stays where it was for a moment, as a layer over the page, and dissolves.
-  // `settled`: the roll left its result on the stage (otherwise, after an error, the stage is put back as it was).
-  //
-  // Building the result page takes the browser a moment, and anything that started moving before that would lose
-  // its first frames. So the page is built first, with the stage held where it was and the result still hidden
+  // Whenever the page changes what it shows (a roll arrives at its result, back to the start screen, to a result
+  // that was put aside, solo ⇄ team), it does so with one movement instead of a cut:
+  //   - the stage glides from its old place to its new one (big stage ⇄ small map in the header);
+  //   - where it has no new place (phones have no small map) it stays for a moment as a layer over the page and
+  //     dissolves; where it was not in sight before, it fades in;
+  //   - the new content rises in, one part after the other.
+  // Building the new page takes the browser a moment, and anything that started moving before that would lose its
+  // first frames. So the page is built first, with the stage held where it was and the new content still hidden
   // ("arrive-wait"), and everything starts together once that frame is on screen.
-  function arrive(intro, settled) {
-    endArrival(); // (should an earlier arrival still be under way)
-    const moving = settled && !calmMotion();
+  // With "reduce motion" nothing moves: the new content only fades in softly.
+  // change: makes the page show the new thing (it renders). intro: a champion intro that is still up (see intro()).
+  let shifting = false;
+  function shift(change, { intro = null } = {}) {
+    endArrival(); // (should an earlier one still be under way)
+    const calm = calmMotion();
     const from = board.getBoundingClientRect();
-    const wasBig = board.parentElement === slotMain;
-    if (moving) { arena.classList.add('arrive-wait'); intro?.pin(); }
-    renderAll();
-    if (mode === 'solo' && !settled) showChallengeOnBoard();
-    if (settled && window.scrollY > 0 && arena.getBoundingClientRect().top < 0) window.scrollTo(0, 0); // a result is read from its top
-    if (!moving) { intro?.leave(300); return; }
-    const inHeader = board.parentElement === slotMini;
-    const small = inHeader && slotMini.getClientRects().length > 0;
-    const to = small ? board.getBoundingClientRect() : null;
-    const fly = wasBig && small && from.width > 0 && to.width > 0 && to.height > 0;
+    const fromSlot = board.parentElement;
+    const seen = from.width > 0 && from.height > 0;
+    if (!calm) { arena.classList.add('arrive-wait'); intro?.pin(); }
+    shifting = true;
+    try { change(); } finally { shifting = false; }
+    if (calm) {
+      intro?.leave(300);
+      arena.classList.add('arriving', 'soft');
+      arrival.all = setTimeout(endArrival, 700);
+      return;
+    }
+    const to = board.getBoundingClientRect();
+    const moved = board.parentElement !== fromSlot;
+    const shown = to.width > 0 && to.height > 0;
+    const fly = moved && seen && shown;
+    const smaller = fly && to.width < from.width;
     let ghost = null;
     if (fly) {
       // the stage is in its new place already; it only looks as if it had not moved yet
@@ -633,13 +654,13 @@ export async function mount(root, { params }) {
       board.style.transformOrigin = '0 0';
       board.style.transform = `translate(${(from.left - to.left).toFixed(1)}px, ${(from.top - to.top).toFixed(1)}px) scale(${(from.width / to.width).toFixed(4)}, ${(from.height / to.height).toFixed(4)})`;
       board.classList.add('flying');
-    } else if (wasBig && inHeader && from.width > 0) {
+    } else if (moved && seen && !shown) {
       ghost = document.createElement('div');
       ghost.className = 'stage-ghost';
       ghost.style.cssText = `left:${from.left.toFixed(1)}px;top:${from.top.toFixed(1)}px;width:${from.width.toFixed(1)}px;height:${from.height.toFixed(1)}px`;
       document.body.appendChild(ghost);
       ghost.appendChild(board);
-    }
+    } else if (moved && !seen && shown) arena.classList.add('stage-in');
     let started = false;
     const start = () => {
       if (started || disposed) return;
@@ -647,7 +668,7 @@ export async function mount(root, { params }) {
       arena.classList.remove('arrive-wait');
       arena.classList.add('arriving');
       if (fly) {
-        board.style.transition = 'transform .68s cubic-bezier(.45, 0, .2, 1)';
+        board.style.transition = `transform ${smaller ? '.68s' : '.56s'} cubic-bezier(.45, 0, .2, 1)`;
         board.style.transform = 'none';
       }
       // in flight the intro dissolves on its own; in the dissolving layer it goes with the layer
@@ -656,6 +677,22 @@ export async function mount(root, { params }) {
     };
     requestAnimationFrame(() => requestAnimationFrame(start));
     arrival.late = setTimeout(start, 400); // (a hidden tab gets no frames)
+  }
+
+  // A roll has ended. `settled`: it left its result on the stage (otherwise, after an error, the stage is put back
+  // as it was, without any movement).
+  function arrive(intro, settled) {
+    if (!settled) {
+      endArrival();
+      intro?.leave(300);
+      renderAll();
+      if (mode === 'solo') showChallengeOnBoard();
+      return;
+    }
+    shift(() => {
+      renderAll();
+      if (window.scrollY > 0 && arena.getBoundingClientRect().top < 0) window.scrollTo(0, 0); // a result is read from its top
+    }, { intro });
   }
   // The stage goes back from its layer over the page into the page.
   function endGhost() {
@@ -667,7 +704,7 @@ export async function mount(root, { params }) {
   function endArrival() {
     clearTimeout(arrival.late); clearTimeout(arrival.ghost); clearTimeout(arrival.all);
     endGhost();
-    arena.classList.remove('arrive-wait', 'arriving');
+    arena.classList.remove('arrive-wait', 'arriving', 'soft', 'stage-in');
     board.classList.remove('flying');
     board.style.transition = ''; board.style.transform = ''; board.style.transformOrigin = '';
   }
@@ -675,6 +712,7 @@ export async function mount(root, { params }) {
   /* ---------- rooms ---------- */
   async function pollRoom(fromHostSpin = false) {
     if (!room || disposed) return;
+    let arrived = false; // this poll has just shown a roll of the room
     const prev = room.data;
     try {
       room.data = await api(`rooms/${room.code}`, { roomToken: room.token });
@@ -711,14 +749,15 @@ export async function mount(root, { params }) {
         if (!wasAnimating) { animating = true; skip = { skipped: false }; renderAll(); }
         await animateTeam(spin.slots);
         lastTeam = { slots: spin.slots, practice: null };
-        if (!wasAnimating) { animating = false; skip = null; }
+        // the result arrives with a movement: for the host when their roll ends (see roll), for the others below
+        if (!wasAnimating) { animating = false; skip = null; arrived = true; } else rolled = true;
       }
       if (state.me?.user) await refreshMe();
       if (disposed) return;
       lastRoomSig = null;
     }
     const sig = JSON.stringify([d.size, d.you, d.members.map((m) => [m.seat, m.name, m.isHost, m.linked, m.online]), spin?.seq ?? null]);
-    if (sig !== lastRoomSig) { lastRoomSig = sig; renderAll(); } else syncControls();
+    if (sig !== lastRoomSig) { lastRoomSig = sig; if (arrived && !disposed) shift(renderAll); else renderAll(); } else syncControls();
     if (!d.you && !joinPrompted) { joinPrompted = true; openJoinDialog(); }
   }
 
@@ -807,11 +846,13 @@ export async function mount(root, { params }) {
   // The start screen: the result is put aside, the map is big again and the player chooses mode and roles.
   function goHome() {
     if (animating) return;
-    picking = true;
-    if (mode === 'team' && !room) lastTeam = null;
-    stage.reset();
-    renderAll();
-    if (mode === 'team' && lastTeam) showTeamStatic(lastTeam.slots);
+    shift(() => {
+      picking = true;
+      if (mode === 'team' && !room) lastTeam = null;
+      stage.reset();
+      renderAll();
+      if (mode === 'team' && lastTeam) showTeamStatic(lastTeam.slots);
+    });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   // The roll button. Next to a solo result it says "Roll again" and leads to the start screen first, so mode and
@@ -827,9 +868,11 @@ export async function mount(root, { params }) {
     mode = b.dataset.mode;
     store.set('ls_mode', mode);
     if (mode === 'solo' && room) { navigate('/play'); return; }
-    stage.reset();
-    renderAll();
-    if (mode === 'solo') showChallengeOnBoard(); else if (lastTeam) showTeamStatic(lastTeam.slots);
+    shift(() => {
+      stage.reset();
+      renderAll();
+      if (mode === 'solo') showChallengeOnBoard(); else if (lastTeam) showTeamStatic(lastTeam.slots);
+    });
   }));
   root.querySelectorAll('#sizes button').forEach((b) => b.addEventListener('click', async () => {
     if (animating) return;
@@ -847,12 +890,14 @@ export async function mount(root, { params }) {
   });
   $('#reset', root).addEventListener('click', () => {
     if (animating) return;
-    stage.reset();
-    lastSolo = null;
-    hideRecent = true;
-    if (mode === 'team' && !room) lastTeam = null;
-    renderAll();
-    showChallengeOnBoard();
+    shift(() => {
+      stage.reset();
+      lastSolo = null;
+      hideRecent = true;
+      if (mode === 'team' && !room) lastTeam = null;
+      renderAll();
+      showChallengeOnBoard();
+    });
   });
   // "All roles" → tapping one role picks just that role; further taps add or remove roles.
   function pickRole(role) {
@@ -903,8 +948,8 @@ export async function mount(root, { params }) {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (!act) return;
     if (act === 'connect') connectFlow();
-    else if (act === 'show-challenge') { lastSolo = null; picking = false; renderAll(); showChallengeOnBoard(); }
-    else if (act === 'show-result') { picking = false; renderAll(); showChallengeOnBoard(); window.scrollTo({ top: 0 }); }
+    else if (act === 'show-challenge') shift(() => { lastSolo = null; picking = false; renderAll(); showChallengeOnBoard(); });
+    else if (act === 'show-result') { shift(() => { picking = false; renderAll(); showChallengeOnBoard(); }); window.scrollTo({ top: 0 }); }
     else if (act === 'ch-refresh') { e.target.closest('button').disabled = true; await refreshMe({ manual: true }); }
     else if (act === 'ch-giveup') {
       const dlg = modal(`<h2>${esc(t('ch.giveUp'))}</h2><p style="color:var(--fg-2)">${esc(t('ch.giveUpConfirm'))}</p>
