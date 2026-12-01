@@ -225,6 +225,10 @@ Winrate hat. Nach größeren Meta-Änderungen die Pools mit denselben Kriterien 
   (1. Dezember – 6. Januar). Unter `/admin` → Patch-Check → **Karte** lässt sich das fest einstellen
   (Automatisch / Winter / Normal). Mit `PATCH_WEBHOOK_URL` kommt bei jedem Wechsel eine Discord-Nachricht.
   Spieler können im Winter über „❄ Winter: An/Aus“ selbst zur normalen Karte wechseln.
+- Der Sound der Champion-Walze (`public/assets/sounds/champion-roll.mp3`) ist ein eigener Sound: er wird von
+  `scripts/make-roll-sound.py` vollständig berechnet (keine Aufnahme, kein fremdes Material). Walze und Team-Slots
+  laufen nach seinem Zeitablauf (`TIMELINE` in `public/js/reel.js`). Alle anderen Töne erzeugt die Seite selbst
+  (siehe `SOURCE.md` im selben Ordner).
 - Die Schriften (Cinzel, Barlow Condensed) liegen selbst gehostet bei (OFL-Lizenz, keine Google-Anfragen, DSGVO).
 - Datenschutzseite: `/privacy`, Impressum: `/impressum` (beide DE/EN). Beide zeigen die Angaben aus
   `OPERATOR_CONTACT` (Name, ladungsfähige Anschrift, E-Mail; ein Postfach reicht fürs Impressum nicht).

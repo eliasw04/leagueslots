@@ -98,6 +98,7 @@ export async function mount(root, { params }) {
     </aside>`;
 
   const board = $('#board', root);
+  sfx.preloadRoll();
   const serverTheme = state.config?.mapTheme; // follows League's own winter map
   const stage = createStage(board, { onBadge: (pos) => pickRole(pos), theme: mapTheme(serverTheme) });
   const rollButtons = [...root.querySelectorAll('.js-roll')];
@@ -426,17 +427,21 @@ export async function mount(root, { params }) {
     stage.drawLane(s.position);
     if (!skip.skipped) await sleep(380);
     await preload(s.champion.img);
+    // The reel runs by the roll sound: rattle, five clunks (one card each), a pause, the reveal.
+    let sample = skip.skipped ? null : sfx.playRoll();
     const winCell = await runReel(stage.reelLayer, {
-      pool: poolFor(s.position), winner: { id: s.champion.id, img: s.champion.img, gold }, skip, onTick: sfx.tick, gold, goldRate,
-      onFocus: () => { if (!skip.skipped) sfx.riser(1.5); },
+      pool: poolFor(s.position), winner: { id: s.champion.id, img: s.champion.img, gold }, skip, gold, goldRate,
+      clock: sfx.rollClock(sample), onTick: sample ? null : sfx.tick,
     });
+    if (disposed) { sfx.stopRoll(); return; }
+    if (skip.skipped) sample = sfx.playRoll({ from: sfx.REVEAL_AT - 0.02 }); // skipped: cut to the reveal
     if (gold) {
       stage.reelLayer.classList.add('gold');
-      sfx.gold();
+      if (sample) sfx.sparkle(); else sfx.gold();
       sfx.buzz([40, 60, 90]);
       if (!skip.skipped) await sleep(950); // the winning card glows gold for a moment
     } else {
-      sfx.reveal();
+      if (!sample) sfx.reveal();
       sfx.buzz(30);
       if (!skip.skipped) await sleep(650);
     }
@@ -478,20 +483,25 @@ export async function mount(root, { params }) {
       stage.addLane(slots[i].position, 'normal');
     }
     await Promise.all(slots.map((s) => preload(s.champion.img)));
+    // The slots run by the roll sound: all spin through the rattle, then one column locks in on each clunk.
+    let sample = skip?.skipped ? null : sfx.playRoll();
     const cells = await runSlots(stage.slotsLayer, {
       columns: slots.map((s) => ({ pool: poolFor(s.position), winner: { id: s.champion.id, img: s.champion.img, gold: s.spinType === 'gold' } })),
       goldRate,
       skip,
-      onTick: sfx.tick,
+      clock: sfx.rollClock(sample),
+      onTick: sample ? null : sfx.tick,
       onStop: (i, cell, col) => { if (slots[i].spinType === 'gold') col.classList.add('gold'); },
     });
+    if (disposed) { sfx.stopRoll(); return; }
+    if (skip?.skipped) sample = sfx.playRoll({ from: sfx.REVEAL_AT - 0.02 }); // skipped: cut to the reveal
     const anyGold = slots.some((s) => s.spinType === 'gold');
     if (anyGold) {
-      sfx.gold();
+      if (sample) sfx.sparkle(); else sfx.gold();
       sfx.buzz([40, 60, 90]);
       if (!skip?.skipped) await sleep(900);
     } else {
-      sfx.reveal();
+      if (!sample) sfx.reveal();
       if (!skip?.skipped) await sleep(600);
     }
     await Promise.all(slots.map((s, i) => stage.fly(cells[i], stage.ring(s.position, { label: label(s, i), kind: s.spinType, team: true, name: s.champion.name }), s.champion.img)));
@@ -798,6 +808,7 @@ export async function mount(root, { params }) {
     if (skip) skip.skipped = true;
     clearInterval(roomTimer);
     offMe();
+    sfx.stopRoll();
     document.removeEventListener('keydown', onKey);
     document.body.classList.remove('drawer-open');
     ambience(null);

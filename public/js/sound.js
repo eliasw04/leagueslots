@@ -1,4 +1,4 @@
-// Original synthesized sounds (no external audio files).
+// Sounds: the champion roll is a sample (assets/sounds/champion-roll.mp3); everything else is synthesized here.
 import { store } from './util.js';
 
 let ctx = null;
@@ -8,12 +8,13 @@ let revIR = null;
 let enabled = store.get('ls_sound', true);
 
 export const soundOn = () => enabled;
-export function setSound(on) { enabled = on; store.set('ls_sound', on); }
+export function setSound(on) { enabled = on; store.set('ls_sound', on); if (!on) stopRoll(); }
 
 function audio() {
   if (!enabled) return null;
   if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; } }
   if (ctx.state === 'suspended') ctx.resume();
+  decodeRoll(ctx);
   return ctx;
 }
 export const unlockAudio = () => { audio(); };
@@ -129,21 +130,6 @@ export function impact() {
   s.connect(lp).connect(ng).connect(c.destination); s.start(t); s.stop(t + 0.1);
 }
 
-// Tension while the reel brakes: filtered noise that rises in pitch and volume.
-export function riser(seconds = 1.4) {
-  const c = audio(); if (!c) return;
-  const t = c.currentTime;
-  const n = Math.floor(c.sampleRate * seconds);
-  const buf = c.createBuffer(1, n, c.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-  const s = c.createBufferSource(); s.buffer = buf;
-  const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 6;
-  bp.frequency.setValueAtTime(300, t); bp.frequency.exponentialRampToValueAtTime(3200, t + seconds);
-  const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + seconds * 0.9); g.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
-  s.connect(bp).connect(g).connect(c.destination); s.start(t); s.stop(t + seconds);
-}
-
 // Card flip: a quick airy "fwip".
 export function flip() {
   const c = audio(); if (!c) return;
@@ -189,4 +175,101 @@ export function zap() {
   lp.frequency.setValueAtTime(900, t); lp.frequency.exponentialRampToValueAtTime(140, t + 0.8);
   const ng = c.createGain(); ng.gain.value = 0.28;
   s.connect(lp).connect(ng).connect(c.destination); s.start(t + 0.03); s.stop(t + 0.95);
+}
+
+// Gold glitter over the roll sample's reveal (the full fanfare is only used when the sample is not playing).
+export function sparkle() {
+  const c = audio(); if (!c) return;
+  const t = c.currentTime;
+  for (let j = 0; j < 26; j++) {
+    const dd = 0.12 + j * 0.05; const so = c.createOscillator(); const sg = c.createGain();
+    so.type = 'triangle'; so.frequency.value = 1400 + Math.random() * 2600;
+    sg.gain.setValueAtTime(0.0001, t + dd); sg.gain.exponentialRampToValueAtTime(0.07, t + dd + 0.01); sg.gain.exponentialRampToValueAtTime(0.0001, t + dd + 0.22);
+    so.connect(sg).connect(c.destination); so.start(t + dd); so.stop(t + dd + 0.24);
+  }
+}
+
+/* ---------- the champion roll sample ---------- */
+// A ratchet rattling fast, five slowing clunks, a pause, then the reveal (timeline in reel.js). The file is
+// fetched when the play page opens and decoded once sound is unlocked; the reels run by its clock.
+const ROLL_URL = '/assets/sounds/champion-roll.mp3';
+export const REVEAL_AT = 6.065; // where the reveal starts in the file (seconds)
+let rollBytes = null;  // Promise<ArrayBuffer | null>
+let rollBuffer = null;
+let rollShift = 0;     // this browser's decoder offset in seconds, measured on the reveal
+let decoding = false;
+let current = null;    // the sample that is playing
+
+export function preloadRoll() {
+  if (!rollBytes) rollBytes = fetch(ROLL_URL).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+  if (ctx) decodeRoll(ctx);
+}
+
+function decodeRoll(c) {
+  if (rollBuffer || decoding || !rollBytes) return;
+  decoding = true;
+  rollBytes.then((bytes) => {
+    if (!bytes) { rollBytes = null; return null; }
+    // decodeAudioData takes the buffer away, so it gets a copy
+    return new Promise((resolve, reject) => { c.decodeAudioData(bytes.slice(0), resolve, reject); });
+  }).then((buf) => {
+    if (!buf) return;
+    rollShift = measureShift(buf);
+    rollBuffer = buf;
+  }).catch(() => { /* the built-in ticks are used instead */ }).finally(() => { decoding = false; });
+}
+
+// MP3 decoders differ by a few milliseconds at the start. The reveal is a sharp onset, so it shows the offset.
+function measureShift(buf) {
+  const a = buf.getChannelData(0);
+  const b = buf.numberOfChannels > 1 ? buf.getChannelData(1) : a;
+  const v = (i) => Math.abs(a[i] + b[i]) / 2;
+  let peak = 0;
+  for (let i = 0; i < a.length; i++) { const x = v(i); if (x > peak) peak = x; }
+  for (let i = Math.floor(5.6 * buf.sampleRate); i < a.length; i++) {
+    if (v(i) > peak * 0.12) { const shift = i / buf.sampleRate - 6.0647; return Math.abs(shift) < 0.08 ? shift : 0; }
+  }
+  return 0;
+}
+
+// Starts the sample (from: seconds into the file). Returns null if it cannot play right now: sound off, not
+// loaded yet, or the browser has not unlocked audio.
+export function playRoll({ from = 0 } = {}) {
+  const c = audio();
+  if (!c || !rollBuffer || c.state !== 'running') return null;
+  stopRoll();
+  const src = c.createBufferSource(); src.buffer = rollBuffer;
+  const g = c.createGain(); g.gain.value = 0.75;
+  src.connect(g).connect(c.destination);
+  const t0 = c.currentTime + 0.03;
+  const offset = from + rollShift; // a negative offset means: start a moment later instead
+  src.start(t0 + Math.max(0, -offset), Math.max(0, offset));
+  const latency = Math.min(0.3, c.outputLatency || c.baseLatency || 0); // what is heard lags the audio clock
+  const sample = {
+    // Where the sound is right now as it is heard, in seconds of the file.
+    time: () => c.currentTime - t0 - latency + from,
+    stop(fade = 0.06) {
+      if (current === sample) current = null;
+      try { g.gain.setTargetAtTime(0, c.currentTime, fade / 3); src.stop(c.currentTime + fade * 2); } catch { /* already stopped */ }
+    },
+  };
+  src.onended = () => { if (current === sample) current = null; };
+  current = sample;
+  return sample;
+}
+export function stopRoll() { current?.stop(); }
+
+// Seconds since the roll started: by the sound while it plays, so picture and sound stay together, otherwise by
+// the wall clock. If the audio clock stalls (the browser suspended audio), the wall clock takes over.
+export function rollClock(sample) {
+  const p0 = performance.now();
+  if (!sample) return () => (performance.now() - p0) / 1000;
+  let last = -Infinity; let lastAt = p0; let wall = null;
+  return () => {
+    const now = performance.now();
+    if (wall !== null) return (now - wall) / 1000;
+    const t = sample.time();
+    if (t > last) { last = t; lastAt = now; } else if (now - lastAt > 300) { wall = now - Math.max(0, last) * 1000; }
+    return Math.max(0, t);
+  };
 }

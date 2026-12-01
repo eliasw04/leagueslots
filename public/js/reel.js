@@ -1,15 +1,64 @@
 // Champion reels. Solo: horizontal case-style reel. Team: vertical slot-machine reels that stop one by one.
+//
+// The motion follows the roll sound (assets/sounds/champion-roll.mp3): a ratchet that ticks ever more slowly,
+// a pause, then the reveal. Every tick is exactly one card passing the marker: they fly by at first and the last
+// ones crawl. The reel rests through the pause and the winner lights up on the reveal. The same timeline runs
+// without sound (muted, or the sample not loaded yet).
 
-// Distance profile 0→1: short acceleration, then a long braking tail that crawls over the last items.
-export function motion(u, accel = 0.07, power = 3.2) {
-  const total = accel / 2 + (1 - accel) / (power + 1);
-  let s;
-  if (u <= accel) s = (u * u) / (2 * accel);
-  else {
-    const w = (u - accel) / (1 - accel);
-    s = accel / 2 + ((1 - accel) / (power + 1)) * (1 - Math.pow(1 - w, power + 1));
+// Seconds in the sound file.
+const FIRST_TICK = 0.07;
+// From 2.1 s on every tick can be heard on its own, so these are the measured times; the last five are the
+// slow "clunks" on which the team slots lock in.
+const LATE_TICKS = [2.123, 2.275, 2.414, 2.566, 2.717, 2.891, 3.054, 3.206, 3.45, 3.741, 4.078, 4.526, 5.125];
+const EARLY_GAPS = 22; // ticks before that: about 60 ms apart at first, 137 ms at the end
+export const TIMELINE = {
+  ticks: tickTimes(),
+  clunks: 5,      // how many of the last ticks are clunks
+  dim: 3.21,      // the stage dims for the clunks
+  settle: 0.3,    // the last card eases into place
+  reveal: 6.065,  // the reveal sound hits
+};
+
+function tickTimes() {
+  // each early gap is a fixed factor longer than the one before, and they add up to the first measured tick
+  const r = Math.pow(2.3, 1 / (EARLY_GAPS - 1));
+  const a = ((LATE_TICKS[0] - FIRST_TICK) * (r - 1)) / (Math.pow(r, EARLY_GAPS) - 1);
+  const early = [];
+  for (let k = 0; k < EARLY_GAPS; k++) early.push(FIRST_TICK + (a * (Math.pow(r, k) - 1)) / (r - 1));
+  return early.concat(LATE_TICKS);
+}
+
+// Smooth curve through (time, position) points that never moves backwards (monotone cubic interpolation).
+function curve(ts, ps, endSlope = null) {
+  const n = ts.length;
+  const d = [];
+  for (let i = 0; i < n - 1; i++) d.push((ps[i + 1] - ps[i]) / (ts[i + 1] - ts[i]));
+  const m = new Array(n);
+  m[0] = d[0];
+  m[n - 1] = endSlope ?? d[n - 2];
+  for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i]);
+  for (let i = 0; i < n - 1; i++) { // keep it monotone
+    if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
+    const a = m[i] / d[i]; const b = m[i + 1] / d[i];
+    const s = a * a + b * b;
+    if (s > 9) { const k = 3 / Math.sqrt(s); m[i] = k * a * d[i]; m[i + 1] = k * b * d[i]; }
   }
-  return s / total;
+  let i = 0;
+  return (t) => {
+    if (t <= ts[0]) return ps[0];
+    if (t >= ts[n - 1]) return ps[n - 1];
+    while (i < n - 2 && t > ts[i + 1]) i++;
+    while (i > 0 && t < ts[i]) i--;
+    const h = ts[i + 1] - ts[i]; const u = (t - ts[i]) / h;
+    const u2 = u * u; const u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * ps[i] + (u3 - 2 * u2 + u) * h * m[i] + (-2 * u3 + 3 * u2) * ps[i + 1] + (u3 - u2) * h * m[i + 1];
+  };
+}
+
+// Seconds since the roll started, by the wall clock (used when no sound is playing).
+export function wallClock() {
+  const t0 = performance.now();
+  return () => (performance.now() - t0) / 1000;
 }
 
 const pickFrom = (pool) => pool[Math.floor(Math.random() * pool.length)];
@@ -42,9 +91,12 @@ function drum(cells, x, W, cell, pitch) {
 }
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// gold: the frame starts charging with gold light during the final braking phase.
-// onFocus fires once when the reel starts its last stretch (the stage dims, tension sound).
-export function runReel(layer, { pool, winner, duration = 7000, skip, onTick, onFocus, gold = false, goldRate = 0.1 }) {
+// clock: seconds since the roll sound started (the audio clock when the sample plays, else the wall clock).
+// onTick fires for every card passing the marker (for the built-in tick when the sample is not playing).
+// onFocus fires once when the clunks begin (the stage dims).
+// gold: the frame charges with gold light during the clunks.
+// Resolves with the winning cell at the reveal (or at once when skipped).
+export function runReel(layer, { pool, winner, skip, clock = wallClock(), onTick, onFocus, gold = false, goldRate = 0.1 }) {
   layer.classList.remove('gold', 'charging', 'focus', 'done');
   layer.innerHTML = '<div class="reel-frame"><div class="reel-strip"></div></div><div class="marker"></div>';
   const frame = layer.querySelector('.reel-frame');
@@ -57,22 +109,40 @@ export function runReel(layer, { pool, winner, duration = 7000, skip, onTick, on
   layer.style.setProperty('--gap', `${gap}px`);
   strip.style.top = `${Math.round((H - cell) / 2)}px`;
   strip.style.bottom = 'auto';
-  const count = 56;
-  const k = 48;
-  strip.innerHTML = fillItems(pool, winner, count, k, goldRate).map(cellHtml).join('');
   const W = frame.clientWidth;
   const pitch = cell + gap;
-  const xStart = W / 2 - (2 * pitch + cell / 2);
-  const xEnd = W / 2 - (k * pitch + cell / 2) + (Math.random() - 0.5) * cell * 0.7;
+  // Positions in cards: p = (marker − strip start) / pitch. The marker starts on the middle of card 2;
+  // card m passes it when p = m; the winner is card k and the reel rests somewhere inside it.
+  const start = 2;
+  const cross = TIMELINE.ticks;
+  const k = start + cross.length;
+  const count = k + 8;
+  strip.innerHTML = fillItems(pool, winner, count, k, goldRate).map(cellHtml).join('');
+  const half = cell / (2 * pitch);
+  const rest = k + half + ((Math.random() - 0.5) * cell * 0.6) / pitch;
+  const stopAt = cross[cross.length - 1] + TIMELINE.settle;
+  const pos = curve([0, ...cross, stopAt], [start + half, ...cross.map((_, j) => start + 1 + j), rest], 0);
+  const xOf = (p) => W / 2 - p * pitch;
   const fancy = !calm();
   const blurOk = fancy && W > 520; // motion blur only where there is power to spare
   return new Promise((resolve) => {
-    const t0 = performance.now();
     let last = null;
-    let prevX = xStart;
-    const step = (now) => {
-      const u = skip?.skipped ? 1 : Math.min(1, (now - t0) / duration);
-      const x = xStart + (xEnd - xStart) * motion(u);
+    let prevX = xOf(start + half);
+    const finish = () => {
+      const x = xOf(rest);
+      strip.style.transform = `translate3d(${x.toFixed(1)}px,0,0)`;
+      strip.style.filter = 'none';
+      if (fancy) drum(strip.children, x, W, cell, pitch);
+      const win = strip.children[k];
+      win.classList.add('win');
+      layer.classList.add('done');
+      resolve(win);
+    };
+    const step = () => {
+      if (skip?.skipped) { finish(); return; }
+      const t = clock();
+      if (t >= TIMELINE.reveal) { finish(); return; }
+      const x = xOf(pos(t));
       strip.style.transform = `translate3d(${x.toFixed(1)}px,0,0)`;
       if (fancy) drum(strip.children, x, W, cell, pitch);
       if (blurOk) {
@@ -80,25 +150,24 @@ export function runReel(layer, { pool, winner, duration = 7000, skip, onTick, on
         strip.style.filter = speed > 6 ? `blur(${Math.min(2.6, speed / 16).toFixed(2)}px)` : 'none';
       }
       prevX = x;
-      const idx = Math.floor((W / 2 - x) / pitch);
-      if (idx !== last) { if (last !== null && !skip?.skipped) onTick?.(); last = idx; }
-      if (gold && u > 0.8 && !layer.classList.contains('charging')) layer.classList.add('charging');
-      if (u > 0.78 && u < 1 && !layer.classList.contains('focus')) { layer.classList.add('focus'); onFocus?.(); }
-      if (u < 1) requestAnimationFrame(step);
-      else {
-        strip.style.filter = 'none';
-        const win = strip.children[k];
-        win.classList.add('win');
-        layer.classList.add('done');
-        resolve(win);
+      const idx = Math.floor((W / 2 - x) / pitch + 1e-6);
+      if (idx !== last) { if (last !== null) onTick?.(); last = idx; }
+      if (t >= TIMELINE.dim && !layer.classList.contains('focus')) {
+        layer.classList.add('focus');
+        if (gold) layer.classList.add('charging');
+        onFocus?.();
       }
+      requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
   });
 }
 
-// columns: [{ pool, winner }] → resolves with the winning cell elements. onStop(i, cell) fires per column.
-export function runSlots(layer, { columns, skip, onTick, onStop, base = 2600, stagger = 620, goldRate = 0.1 }) {
+// columns: [{ pool, winner }] → resolves with the winning cell elements at the reveal. onStop(i, cell, col)
+// fires per column. The columns spin together, one card per tick; then one column locks in on each clunk (the
+// last column on the last clunk) while the others move on. With fewer than five columns the first clunks only
+// move the cards on.
+export function runSlots(layer, { columns, skip, clock = wallClock(), onTick, onStop, goldRate = 0.1 }) {
   layer.innerHTML = columns.map(() => '<div class="slot-col"><div class="slot-strip"></div><div class="payline"></div></div>').join('');
   layer.classList.add('on');
   const H = layer.clientHeight;
@@ -110,40 +179,46 @@ export function runSlots(layer, { columns, skip, onTick, onStop, base = 2600, st
   layer.style.setProperty('--cell', `${cell}px`);
   layer.style.setProperty('--gap', `${gap}px`);
   const pitch = cell + gap;
+  const half = cell / (2 * pitch);
+  const start = 1;
   const cols = [...layer.querySelectorAll('.slot-col')].map((col, i) => {
     const strip = col.querySelector('.slot-strip');
-    const count = 26 + i * 5;
-    const k = count - 3;
-    strip.innerHTML = fillItems(columns[i].pool, columns[i].winner, count, k, goldRate).map(cellHtml).join('');
-    const yStart = H / 2 - (1 * pitch + cell / 2);
-    const yEnd = H / 2 - (k * pitch + cell / 2);
-    return { col, strip, k, yStart, yEnd, duration: base + i * stagger, done: false, last: null };
+    // This column comes to rest exactly on its clunk; until then one card passes on every earlier tick.
+    const own = TIMELINE.ticks.length - (n - i);
+    const cross = TIMELINE.ticks.slice(0, own);
+    const k = start + cross.length + 1;
+    strip.innerHTML = fillItems(columns[i].pool, columns[i].winner, k + 3, k, goldRate).map(cellHtml).join('');
+    const stopAt = TIMELINE.ticks[own];
+    const pos = curve([0, ...cross, stopAt], [start + half, ...cross.map((_, j) => start + 1 + j), k + half], 0);
+    return { col, strip, k, pos, stopAt, done: false, last: null };
   });
+  const yOf = (p) => H / 2 - p * pitch;
+  const lock = (c, i) => {
+    c.done = true;
+    c.strip.style.transform = `translate3d(0,${yOf(c.k + half).toFixed(1)}px,0)`;
+    const win = c.strip.children[c.k];
+    win.classList.add('win');
+    onStop?.(i, win, c.col);
+  };
   return new Promise((resolve) => {
-    const t0 = performance.now();
-    let lastTick = 0;
-    const step = (now) => {
-      let running = 0;
+    let lastTick = -1;
+    const step = () => {
+      const skipped = Boolean(skip?.skipped);
+      const t = skipped ? Infinity : clock();
       for (let i = 0; i < cols.length; i++) {
         const c = cols[i];
         if (c.done) continue;
-        const u = skip?.skipped ? 1 : Math.min(1, (now - t0) / c.duration);
-        const y = c.yStart + (c.yEnd - c.yStart) * motion(u, 0.08, 2.6);
-        c.strip.style.transform = `translate3d(0,${y.toFixed(1)}px,0)`;
-        const idx = Math.floor((H / 2 - y) / pitch);
+        if (t >= c.stopAt) { lock(c, i); continue; }
+        const p = c.pos(t);
+        c.strip.style.transform = `translate3d(0,${yOf(p).toFixed(1)}px,0)`;
+        const idx = Math.floor(p + 1e-6);
         if (idx !== c.last) {
-          if (c.last !== null && !skip?.skipped && now - lastTick > 40) { onTick?.(); lastTick = now; }
+          if (c.last !== null && t - lastTick > 0.04) { onTick?.(); lastTick = t; }
           c.last = idx;
         }
-        if (u >= 1) {
-          c.done = true;
-          const win = c.strip.children[c.k];
-          win.classList.add('win');
-          onStop?.(i, win, c.col);
-        } else running++;
       }
-      if (running) requestAnimationFrame(step);
-      else resolve(cols.map((c) => c.strip.children[c.k]));
+      if (skipped || t >= TIMELINE.reveal) resolve(cols.map((c) => c.strip.children[c.k]));
+      else requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
   });
