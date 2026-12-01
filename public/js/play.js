@@ -40,6 +40,10 @@ export async function mount(root, { params }) {
   let rolling = null;       // null | 'role' | position — what the headline says while rolling
   let lastSolo = null;      // last solo spin response
   let hideRecent = false;   // "Reset" hides a finished challenge until the next roll
+  // The start screen (map, mode, roles, roll button) although there is a result: after "Roll again" or a click on
+  // the logo. The result is only put aside; "Back to the result" brings it back.
+  let picking = Boolean(state.goHome);
+  state.goHome = false;
   let lastTeam = null;      // { slots, practice }
   let tab = store.get('ls_side_tab', 'hist') === 'pool' ? 'pool' : 'hist';
   let drawerOpen = false;
@@ -56,6 +60,7 @@ export async function mount(root, { params }) {
       <header class="a-head">
         <div class="a-title" id="phead"></div>
         <div class="a-tools">
+          <button class="chip-btn back-chip" id="backchip" data-act="show-result" hidden></button>
           <span class="room-chip" id="roomchip" hidden></span>
           <button class="chip-btn" data-drawer="pool">${esc(t('side.pool'))} <b id="pool-count"></b></button>
           <button class="chip-btn" data-drawer="hist">${esc(t('hist.open'))} <b id="hist-count"></b></button>
@@ -118,8 +123,8 @@ export async function mount(root, { params }) {
   const activeRoles = () => (canPick() ? POSITIONS.filter((p) => pools.has(p)) : POSITIONS);
   const poolSize = () => new Set(activeRoles().flatMap((p) => state.static.pools[p] || [])).size;
 
-  // What the main area shows in solo mode once nothing is rolling.
-  function soloView() {
+  // The solo result there is to show, if any.
+  function soloResult() {
     const me = state.me;
     if (lastSolo && !lastSolo.scored) return { kind: 'practice', spin: lastSolo.spin };
     if (me?.challenge) return { kind: 'challenge', spin: me.challenge };
@@ -127,6 +132,8 @@ export async function mount(root, { params }) {
     if (me?.recent && !hideRecent) return { kind: 'recent', spin: me.recent };
     return null;
   }
+  // What the main area shows in solo mode once nothing is rolling: the result, or the start screen.
+  const soloView = () => (picking ? null : soloResult());
 
   // The map is big while rolling and in team mode; next to a solo result it shrinks into the header.
   function placeBoard() {
@@ -165,6 +172,13 @@ export async function mount(root, { params }) {
     const hint = $('#roles-hint', root);
     hint.hidden = !tooFew;
     if (tooFew) hint.textContent = t('roles.needMore', { n: teamSize });
+    // On the start screen the result that was put aside (the running challenge above all) stays one tap away.
+    const aside = picking && mode === 'solo' && !animating ? soloResult() : null;
+    const back = $('#backchip', root);
+    back.hidden = !aside;
+    if (aside) {
+      back.innerHTML = `<img src="${esc(aside.spin.champion.img)}" alt="" width="26" height="26"><span>${esc(t(aside.kind === 'challenge' ? 'back.challenge' : 'back.result'))}: <b>${esc(aside.spin.champion.name)}</b></span>`;
+    }
     const chip = $('#roomchip', root);
     chip.hidden = !(mode === 'team' && room?.data);
     if (room?.data) chip.innerHTML = `Room <code>${esc(room.code)}</code> · ${esc(t('lb.players', { n: room.data.members.length }))}`;
@@ -466,6 +480,7 @@ export async function mount(root, { params }) {
     }
     lastSolo = res;
     hideRecent = false;
+    picking = false;
     reveal = true;
     rolling = null;
     remember({ id: `s-${Date.now()}`, at: new Date().toISOString(), kind: 'solo', picks: [pickOf(s, 0, { scored: Boolean(res.scored) })] });
@@ -690,7 +705,24 @@ export async function mount(root, { params }) {
   }
 
   /* ---------- controls ---------- */
-  rollButtons.forEach((b) => b.addEventListener('click', roll));
+  // The start screen: the result is put aside, the map is big again and the player chooses mode and roles.
+  function goHome() {
+    if (animating) return;
+    picking = true;
+    if (mode === 'team' && !room) lastTeam = null;
+    stage.reset();
+    renderAll();
+    if (mode === 'team' && lastTeam) showTeamStatic(lastTeam.slots);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  // The roll button. Next to a solo result it says "Roll again" and leads to the start screen first, so mode and
+  // roles can be chosen; there (and in team mode, where the controls are on screen) it rolls.
+  function onRollButton() {
+    if (!animating && mode === 'solo' && soloView()) { goHome(); return; }
+    roll();
+  }
+  rollButtons.forEach((b) => b.addEventListener('click', onRollButton));
+  const offHome = on('home', goHome);
   root.querySelectorAll('#mode button').forEach((b) => b.addEventListener('click', () => {
     if (animating || b.dataset.mode === mode) return;
     mode = b.dataset.mode;
@@ -772,7 +804,8 @@ export async function mount(root, { params }) {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (!act) return;
     if (act === 'connect') connectFlow();
-    else if (act === 'show-challenge') { lastSolo = null; renderAll(); showChallengeOnBoard(); }
+    else if (act === 'show-challenge') { lastSolo = null; picking = false; renderAll(); showChallengeOnBoard(); }
+    else if (act === 'show-result') { picking = false; renderAll(); showChallengeOnBoard(); window.scrollTo({ top: 0 }); }
     else if (act === 'ch-refresh') { e.target.closest('button').disabled = true; await refreshMe({ manual: true }); }
     else if (act === 'ch-giveup') {
       const dlg = modal(`<h2>${esc(t('ch.giveUp'))}</h2><p style="color:var(--fg-2)">${esc(t('ch.giveUpConfirm'))}</p>
@@ -812,6 +845,7 @@ export async function mount(root, { params }) {
     if (skip) skip.skipped = true;
     clearInterval(roomTimer);
     offMe();
+    offHome();
     sfx.stopRoll();
     document.removeEventListener('keydown', onKey);
     document.body.classList.remove('drawer-open');

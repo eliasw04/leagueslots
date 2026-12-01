@@ -416,8 +416,17 @@ document.addEventListener('click', (e) => {
   if (!a || e.metaKey || e.ctrlKey || e.shiftKey || a.target === '_blank') return;
   e.preventDefault();
   document.querySelectorAll('.menu').forEach((m) => m.remove());
+  if (a.classList.contains('brand')) { goHome(); return; }
   navigate(a.getAttribute('href'));
 });
+
+// The logo leads to the start screen of the play page: also from a result, where the address stays the same.
+function goHome() {
+  const route = routeOf(location.pathname);
+  if (route.view === 'play' && !route.params.room) { emit('home'); return; }
+  state.goHome = true;
+  navigate('/play');
+}
 window.addEventListener('popstate', render);
 document.addEventListener('pointerdown', unlockAudio, { once: true });
 

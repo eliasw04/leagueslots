@@ -827,6 +827,13 @@ body.drawer-open { overflow: hidden; }
 .board.rift3d:not(.winter) .snow, .stage-slot.mini .snow { display: none; }
 .board.rift3d.winter { background: #030712; border-color: rgba(190, 225, 255, .42); }
 .board.rift3d.winter::after { background: radial-gradient(ellipse at 50% 44%, transparent 46%, rgba(3, 8, 20, .72) 100%); }
+/* ---------- start screen: the way back to a result that was put aside ---------- */
+.back-chip { display: inline-flex; align-items: center; gap: 8px; padding-left: 5px; border-color: rgba(200, 155, 60, .6); color: var(--fg); text-transform: none; letter-spacing: .02em; }
+.back-chip[hidden] { display: none; }
+.back-chip img { border-radius: 50%; border: 1px solid rgba(200, 155, 60, .6); }
+.back-chip b { color: var(--gold-2); }
+@media (max-width: 640px) { .back-chip { flex: 1 0 100%; } } /* its own row on phones */
+
 /* ---------- lit lanes ---------- */
 /* The ground of a rolled position glows and the rest of the map dims. Nothing in here is redrawn while it is on
    screen: fading, flashing and the spreading light only change opacity and clip-path of whole elements. */
