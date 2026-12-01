@@ -114,15 +114,26 @@ export async function mount(root) {
       </tr>`;
     const me = data.me && !data.me.private && data.me.rank > 100 ? data.me : null;
     const cols = allTime ? 7 : 5;
+    // The top three stand on a podium (2 · 1 · 3); the table continues from rank 4.
+    const top = data.entries.filter((e) => e.rank <= 3);
+    const rest = data.entries.filter((e) => e.rank > 3);
+    const pod = (e) => `<a class="pod p${e.rank} ${e.isMe ? 'me' : ''}" href="/u/${esc(e.slug)}" data-link>
+        <span class="pod-av">${avatar(e)}<span class="pod-rank">${e.rank}</span></span>
+        <b class="pod-name">${esc(e.gameName)}<small>#${esc(e.tagLine)}</small></b>
+        <span class="pod-pts">${fmtNum(e.points, lang)} <small>${esc(t('lb.points'))}</small></span>
+        <span class="pod-base" aria-hidden="true"></span>
+      </a>`;
+    const order = [top[1], top[0], top[2]].filter(Boolean);
     $('#lb-table', root).innerHTML = `
-      <div class="table-wrap"><table class="lb">
+      <div class="podium n${top.length}">${order.map(pod).join('')}</div>
+      ${rest.length || me ? `<div class="table-wrap"><table class="lb">
         <thead><tr>
           <th scope="col">#</th><th scope="col">${esc(t('lb.player'))}</th><th scope="col">${esc(t('lb.points'))}</th>
           <th scope="col" class="hide-sm">${esc(t('lb.normal'))}</th><th scope="col" class="hide-sm">${esc(t('lb.gold'))}</th>
           ${allTime ? `<th scope="col" class="hide-xs">${esc(t('lb.champs'))}</th><th scope="col" class="hide-xs">${esc(t('lb.goldChamps'))}</th>` : ''}
         </tr></thead>
-        <tbody>${data.entries.map(row).join('')}${me ? `<tr class="gap"><td colspan="${cols}">⋯</td></tr>${row(me)}` : ''}</tbody>
-      </table></div>
+        <tbody>${rest.map(row).join('')}${me ? `<tr class="gap"><td colspan="${cols}">⋯</td></tr>${row(me)}` : ''}</tbody>
+      </table></div>` : ''}
       ${group === 'friends' && data.friendCount === 0 ? `<div class="card cta" style="margin-top:12px"><p>${esc(t('lb.friendsEmpty'))}</p><button class="btn btn-gold btn-sm" id="lb-add">${esc(t('fr.add'))}</button></div>` : ''}`;
     $('#lb-add', root)?.addEventListener('click', friendsDialog);
   }

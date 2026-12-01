@@ -123,7 +123,6 @@ Die Serverfunktion läuft in Frankfurt (`"regions": ["fra1"]` in `vercel.json`),
 | `RSO_CLIENT_ID`, `RSO_CLIENT_SECRET` | nach RSO-Freigabe |
 | `CRON_SECRET` | Zufallswert (schützt den Hintergrund-Abgleich) |
 | `OPERATOR_CONTACT` | Name, Anschrift, E-Mail (Zeilenumbruch als `\n`) |
-| `RIFT_IMAGE_URL` | optional, nur mit Nutzungsrecht (siehe Rechtliches) |
 | `ADMIN_PASSWORD` | Passwort für `/admin`, mind. 12 Zeichen, als **Secret** anlegen |
 | `PATCH_WEBHOOK_URL` | optional: Discord-Webhook, der das Ergebnis des wöchentlichen Patch-Checks bekommt |
 
@@ -215,8 +214,9 @@ Winrate hat. Nach größeren Meta-Änderungen die Pools mit denselben Kriterien 
   mit Riot-API Pflicht. Grundlage ist Riots „Legal Jibber Jabber“-Richtlinie.
 - Logo und goldenes L sind eigene Entwürfe; das offizielle League-Logo wird nicht verwendet.
 - Champion-, Item- und Runenbilder werden zur Laufzeit von Riots Data Dragon geladen.
-- Die Karte ist eine eigene, stilisierte Darstellung. Offizielles Summoner's-Rift-Artwork nur mit Nutzungsrecht als
-  Bild in `public/assets/` ablegen und `RIFT_IMAGE_URL` setzen.
+- Die Karte ist das Summoner's-Rift-Artwork aus dem League-Client (`public/assets/rift/`, Quelle in `SOURCE.md`).
+  Riots „Legal Jibber Jabber“ erlaubt kostenlosen Fan-Projekten die Nutzung von Riot-Grafiken mit dem Hinweis im
+  Footer. Champion-Artworks (Ladebildschirm, Splash) kommen zur Laufzeit von Data Dragon.
 - Die Schriften (Cinzel, Barlow Condensed) liegen selbst gehostet bei (OFL-Lizenz, keine Google-Anfragen, DSGVO).
 - Datenschutzseite: `/privacy`, Impressum: `/impressum` (beide DE/EN). Beide zeigen die Angaben aus
   `OPERATOR_CONTACT` (Name, ladungsfähige Anschrift, E-Mail; ein Postfach reicht fürs Impressum nicht).

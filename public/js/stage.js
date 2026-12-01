@@ -1,51 +1,29 @@
-// Map stage: position badges, role roulette, rings, lane glow, flying portraits and particles.
+// Map stage on the floating Summoner's Rift (Riot's client artwork): position badges on the real lanes,
+// role roulette, rings, lane glow, flying portraits and particles. Everything that sits on the map lives in a
+// 16:9 "world" that matches the artwork; on phones the world is larger than the frame, so the island is zoomed in.
 import { ANCHOR, ICON, LANE, POSITIONS } from './positions.js';
-import { riftSvg, enhanceRift } from './rift.js';
-import { shadedRiftUrl } from './mapshade.js';
 import { t } from './i18n.js';
 import * as sfx from './sound.js';
 import { esc, reduceMotion, sleep } from './util.js';
 
-// One shaded map per patch and size per page load.
-const shadeCache = new Map();
-function shadedMap(version, size) {
-  const key = `${version}|${size}`;
-  if (!shadeCache.has(key)) shadeCache.set(key, shadedRiftUrl(version, size).catch((err) => { shadeCache.delete(key); throw err; }));
-  return shadeCache.get(key);
-}
-
-export function createStage(board, { riftImage = null, onBadge = null, ddVersion = null } = {}) {
+export function createStage(board, { onBadge = null } = {}) {
+  board.classList.add('rift3d');
   board.innerHTML = `
-    <div class="rift">${riftSvg()}</div>
-    <svg class="lanes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
-    <div class="badges">${POSITIONS.map((p) => `
-      <span class="badge" data-pos="${p}" style="left:${ANCHOR[p][0]}%;top:${ANCHOR[p][1]}%" title="${esc(t(`pos.${p}`))}">
-        <img src="${ICON[p]}" alt="${esc(t(`pos.${p}`))}" draggable="false">
-      </span>`).join('')}
+    <div class="world">
+      <img class="rift-art" src="/assets/rift/rift.jpg" alt="" draggable="false">
+      <svg class="lanes" viewBox="0 0 160 90" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="badges">${POSITIONS.map((p) => `
+        <span class="badge" data-pos="${p}" style="left:${ANCHOR[p][0]}%;top:${ANCHOR[p][1]}%" title="${esc(t(`pos.${p}`))}">
+          <img src="${ICON[p]}" alt="${esc(t(`pos.${p}`))}" draggable="false">
+        </span>`).join('')}
+      </div>
+      <div class="roleball" aria-hidden="true"></div>
+      <div class="rings"></div>
+      <canvas class="fx"></canvas>
     </div>
-    <div class="roleball" aria-hidden="true"></div>
-    <div class="rings"></div>
     <div class="reel-layer"></div>
-    <div class="slots-layer"></div>
-    <canvas class="fx"></canvas>`;
-  enhanceRift(board.querySelector('.rift'), riftImage);
-  // Shaded relief of the official layout; the drawn map stays as fallback until it is ready.
-  if (!riftImage && ddVersion) {
-    const riftEl = board.querySelector('.rift');
-    const size = Math.min(1024, Math.max(512, Math.ceil((board.clientWidth || 600) * Math.min(2, window.devicePixelRatio || 1) / 128) * 128));
-    shadedMap(ddVersion, size).then((url) => {
-      const img = new Image();
-      img.className = 'rift-shaded';
-      img.alt = '';
-      img.src = url;
-      // Only swap once the picture really decoded; otherwise the drawn map stays.
-      img.decode().then(() => {
-        riftEl.prepend(img);
-        requestAnimationFrame(() => img.classList.add('on'));
-        setTimeout(() => riftEl.querySelector('svg')?.remove(), 700);
-      }).catch(() => {});
-    }).catch(() => { /* keep the drawn map */ });
-  }
+    <div class="slots-layer"></div>`;
+  const world = board.querySelector('.world');
   if (onBadge) {
     board.classList.add('pickable');
     board.querySelector('.badges').addEventListener('click', (e) => {
@@ -180,9 +158,7 @@ export function createStage(board, { riftImage = null, onBadge = null, ddVersion
     let el = rings.querySelector(`.ring[data-pos="${position}"]`);
     if (!el) {
       el = document.createElement('div');
-      // Rings near the top edge show their label beside them, so it is never cut off.
-      // …and rings near the bottom edge show the champion name beside them.
-      el.className = `ring${team ? ' team' : ''}${ANCHOR[position][1] < 25 ? ' tag-side' : ''}${ANCHOR[position][1] >= 78 ? ' plate-side' : ''}`;
+      el.className = `ring${team ? ' team' : ''}`;
       el.dataset.pos = position;
       el.style.left = `${ANCHOR[position][0]}%`;
       el.style.top = `${ANCHOR[position][1]}%`;
@@ -230,7 +206,7 @@ export function createStage(board, { riftImage = null, onBadge = null, ddVersion
   let fxRunning = false;
   function burst(position, { gold = true, count = 70 } = {}) {
     if (reduceMotion()) return;
-    const rect = board.getBoundingClientRect();
+    const rect = world.getBoundingClientRect();
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     if (!fxRunning) { fx.width = rect.width * dpr; fx.height = rect.height * dpr; }
     const cx = (ANCHOR[position][0] / 100) * rect.width;

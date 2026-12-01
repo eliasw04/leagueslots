@@ -1,5 +1,5 @@
-// Play: the map with role roulette and CS:GO-style reels, the result sheet, and the side bar
-// (mode, roll button, roles, pool, history, team rooms).
+// Play: the floating Rift with role roulette and CS:GO-style reels, the champion card result, the control dock
+// (mode, roles, roll) and a drawer with the champion pool and the roll history.
 import { api } from './api.js';
 import { t, getLang } from './i18n.js';
 import { $, esc, store, sleep, preload, on, emit } from './util.js';
@@ -8,7 +8,7 @@ import { createStage } from './stage.js';
 import { runReel, runSlots, hideLayer } from './reel.js';
 import * as sfx from './sound.js';
 import { toast, errorToast, modal, closeModal, statusPill, checksHtml, timeText } from './ui.js';
-import { headlineHtml, crumbHtml, layoutHtml, cardsHtml, actionsHtml, copyShare } from './result.js';
+import { headlineHtml, crumbHtml, layoutHtml, loadoutHtml, actionsHtml, copyShare, ambience } from './result.js';
 import { state, champImg, setMe, refreshMe, connectFlow, navigate, bumpTracker } from './app.js';
 
 const SIZES = [2, 3, 4, 5];
@@ -40,8 +40,10 @@ export async function mount(root, { params }) {
   let lastSolo = null;      // last solo spin response
   let hideRecent = false;   // "Reset" hides a finished challenge until the next roll
   let lastTeam = null;      // { slots, practice }
-  let tab = store.get('ls_side_tab', 'roles');
-  let openHistory = null;   // history entry opened in the side bar
+  let tab = store.get('ls_side_tab', 'hist') === 'pool' ? 'pool' : 'hist';
+  let drawerOpen = false;
+  let openHistory = null;   // history entry opened in the drawer
+  let reveal = false;       // the champion card flips in once, right after a roll
   let disposed = false;
   let roomTimer = null;
   let joinPrompted = false; // visitors get the join dialog once, automatically
@@ -49,50 +51,60 @@ export async function mount(root, { params }) {
   const openRows = new Set(); // team rows the player expanded (kept across refreshes)
 
   root.innerHTML = `
-    <section class="play2">
-      <div class="p-main">
-        <div class="p-head" id="phead"></div>
-        <div class="stage-slot" id="slot-main"><div class="board" id="board"></div></div>
-        <div class="p-body" id="pbody" aria-live="polite"></div>
-      </div>
-      <aside class="p-side">
+    <section class="arena" id="arena">
+      <header class="a-head">
+        <div class="a-title" id="phead"></div>
+        <div class="a-tools">
+          <span class="room-chip" id="roomchip" hidden></span>
+          <button class="chip-btn" data-drawer="pool">${esc(t('side.pool'))} <b id="pool-count"></b></button>
+          <button class="chip-btn" data-drawer="hist">${esc(t('hist.open'))} <b id="hist-count"></b></button>
+          <div class="stage-slot mini" id="slot-mini" hidden></div>
+          <button class="btn-roll js-roll head-roll" hidden>${esc(t('roll'))}</button>
+        </div>
+      </header>
+      <div class="stage-slot" id="slot-main"><div class="board" id="board"></div></div>
+      <div class="p-body" id="pbody" aria-live="polite"></div>
+      <div class="dock" id="dock">
         <div class="seg two" id="mode" role="group" aria-label="Mode">
           <button data-mode="solo">${esc(t('mode.solo'))}</button><button data-mode="team">${esc(t('mode.team'))}</button>
         </div>
         <div class="seg sizes" id="sizes" role="group" aria-label="Team size">
           ${SIZES.map((n) => `<button data-size="${n}">${esc(t(`size.${n}`))}</button>`).join('')}
         </div>
-        <span class="room-chip" id="roomchip" hidden></span>
-        <div class="stage-slot side" id="slot-side" hidden></div>
-        <button class="btn-roll" id="roll">${esc(t('roll'))}</button>
-        <div class="pool-line" id="pool-line"></div>
-        <div class="side-links"><button class="link-btn" id="reset">${esc(t('reset'))}</button><button class="link-btn" id="sound"></button></div>
-        <div id="room-box"></div>
-        <div class="seg tabs3" id="ptabs" role="tablist">
-          <button data-tab="roles" role="tab">${esc(t('roles.label'))}</button>
-          <button data-tab="pool" role="tab">${esc(t('side.pool'))}<span class="count" id="pool-count"></span></button>
-          <button data-tab="hist" role="tab">${esc(t('hist.open'))}<span class="count" id="hist-count"></span></button>
+        <div class="roles" id="roles" role="group" aria-label="${esc(t('roles.label'))}">
+          <button class="role-chip all" data-role="ALL"><span class="rl">${esc(t('roles.all'))}</span></button>
+          ${POSITIONS.map((p) => `<button class="role-chip" data-role="${p}" title="${esc(t(`pos.${p}`))}" aria-label="${esc(t(`pos.${p}`))}"><img src="${ICON[p]}" alt=""><span class="rl">${esc(t(`pos.${p}`))}</span></button>`).join('')}
         </div>
-        <div class="p-tab" id="tab-roles" role="tabpanel">
-          <div class="roles" id="roles" role="group" aria-label="${esc(t('roles.label'))}">
-            <button class="role-chip all" data-role="ALL"><span class="rl">${esc(t('roles.all'))}</span></button>
-            ${POSITIONS.map((p) => `<button class="role-chip" data-role="${p}" title="${esc(t(`pos.${p}`))}" aria-label="${esc(t(`pos.${p}`))}"><img src="${ICON[p]}" alt=""><span class="rl">${esc(t(`pos.${p}`))}</span></button>`).join('')}
-          </div>
-          <p class="roles-hint" id="roles-hint" hidden></p>
-          <div id="recent-box"></div>
+        <button class="btn-roll js-roll" id="roll">${esc(t('roll'))}</button>
+        <div class="dock-info">
+          <span class="pool-line" id="pool-line"></span>
+          <span class="side-links"><button class="link-btn" id="reset">${esc(t('reset'))}</button><button class="link-btn" id="sound"></button></span>
         </div>
-        <div class="p-tab" id="tab-pool" role="tabpanel" hidden></div>
-        <div class="p-tab" id="tab-hist" role="tabpanel" hidden></div>
-      </aside>
-    </section>`;
+      </div>
+      <p class="roles-hint" id="roles-hint" hidden></p>
+      <div id="room-box"></div>
+      <div class="team-body" id="tbody"></div>
+    </section>
+    <div class="drawer-bg" id="drawer-bg" hidden></div>
+    <aside class="drawer" id="drawer" aria-label="${esc(t('hist.open'))}" hidden>
+      <div class="drawer-head">
+        <div class="seg two" id="dtabs" role="tablist">
+          <button data-tab="pool" role="tab">${esc(t('side.pool'))}</button><button data-tab="hist" role="tab">${esc(t('hist.open'))}</button>
+        </div>
+        <button class="icon-btn" id="drawer-x" aria-label="${esc(t('close'))}">✕</button>
+      </div>
+      <div class="drawer-body" id="drawer-body"></div>
+    </aside>`;
 
   const board = $('#board', root);
-  const stage = createStage(board, { riftImage: state.config?.riftImage, onBadge: (pos) => pickRole(pos), ddVersion: state.static?.version });
-  const rollBtn = $('#roll', root);
+  const stage = createStage(board, { onBadge: (pos) => pickRole(pos) });
+  const rollButtons = [...root.querySelectorAll('.js-roll')];
   const head = $('#phead', root);
   const body = $('#pbody', root);
+  const teamBody = $('#tbody', root);
   const slotMain = $('#slot-main', root);
-  const slotSide = $('#slot-side', root);
+  const slotMini = $('#slot-mini', root);
+  const arena = $('#arena', root);
 
   /* ---------- helpers ---------- */
   const poolFor = (position) => (state.static.pools[position] || []).map((id) => ({ id, img: champImg(id) }));
@@ -113,13 +125,15 @@ export async function mount(root, { params }) {
     return null;
   }
 
-  // The map is big while rolling and in team mode; next to a solo result it moves into the side bar.
+  // The map is big while rolling and in team mode; next to a solo result it shrinks into the header.
   function placeBoard() {
     const big = mode === 'team' || animating || !soloView();
-    const target = big ? slotMain : slotSide;
+    const target = big ? slotMain : slotMini;
     if (board.parentElement !== target) target.appendChild(board);
     slotMain.hidden = !big;
-    slotSide.hidden = big;
+    slotMini.hidden = big;
+    arena.classList.toggle('has-result', !big);
+    root.querySelector('.head-roll').hidden = big;
   }
 
   function syncControls() {
@@ -149,14 +163,18 @@ export async function mount(root, { params }) {
     const visitor = mode === 'team' && room && !room.data?.you; // not (yet) a member of this room
     const waiting = mode === 'team' && room?.data?.you && !room.data.you.isHost;
     const hasResult = mode === 'team' ? Boolean(lastTeam) : Boolean(soloView());
-    rollBtn.disabled = !animating && (waiting || (visitor && !room.data) || (tooFew && !visitor));
-    rollBtn.textContent = animating ? t('skip') : waiting ? t('waitingHost') : visitor ? t('team.join') : hasResult ? t('side.again') : t('roll');
+    for (const b of rollButtons) {
+      b.disabled = !animating && (waiting || (visitor && !room.data) || (tooFew && !visitor));
+      b.textContent = animating ? t('skip') : waiting ? t('waitingHost') : visitor ? t('team.join') : hasResult ? t('side.again') : t('roll');
+    }
     const n = poolSize();
     $('#pool-line', root).innerHTML = `<span class="dot"></span>${esc(t('side.poolLine', { n, pct: new Intl.NumberFormat(getLang(), { style: 'percent', maximumFractionDigits: 1 }).format(goldRate) }))}`;
     $('#pool-count', root).textContent = n;
     $('#hist-count', root).textContent = readHistory().length || '';
-    root.querySelectorAll('#ptabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
-    root.querySelectorAll('#ptabs [data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
+    root.querySelectorAll('#dtabs [data-tab]').forEach((b) => {
+      b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+      b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
+    });
     placeBoard();
   }
 
@@ -232,7 +250,7 @@ export async function mount(root, { params }) {
           <span class="who"><b>${esc(s.champion.name)}${gold ? ' <span class="pill gold mini">★ Gold</span>' : ''}</b><span>${esc(who.join(' · '))} · ${esc(scored)}</span></span>
           <span class="chev" aria-hidden="true">▾</span>
         </button>
-        <div class="details" id="tr-${i}" ${openRows.has(i) ? '' : 'hidden'}>${cardsHtml(s)}${actionsHtml(s)}</div>
+        <div class="details" id="tr-${i}" ${openRows.has(i) ? '' : 'hidden'}>${loadoutHtml(s)}${actionsHtml(s)}</div>
       </div>`;
     }).join('')}</div>`;
   }
@@ -245,12 +263,16 @@ export async function mount(root, { params }) {
       if (animating) head.innerHTML = plainHead(`${t(`size.${n}`)}${where}`, esc(t('res.teamRolling')));
       else if (lastTeam) head.innerHTML = plainHead(`${t(`size.${n}`)}${where}`, esc(t('res.teamTitle')));
       else head.innerHTML = plainHead(`${t('mode.team')}${where}`, esc(t('team.title')), t('team.sub'));
-      body.innerHTML = lastTeam && !animating ? `
+      body.innerHTML = '';
+      teamBody.innerHTML = lastTeam && !animating ? `
         ${lastTeam.practice ? `<p class="status-line"><span class="ico">ⓘ</span><span>${esc(t(`practice.${lastTeam.practice}`))}</span></p>` : ''}
         ${teamRows(lastTeam.slots)}` : '';
+      ambience(null);
       return;
     }
+    teamBody.innerHTML = '';
     if (animating) {
+      ambience(null);
       head.innerHTML = rolling && rolling !== 'role'
         ? plainHead(t('roll.e2'), esc(t('roll.h2', { position: t(`pos.${rolling}`) })).replace(/^([^.。]+)/, '<em>$1</em>'))
         : plainHead(t('roll.e1'), esc(t('roll.h1')));
@@ -261,6 +283,7 @@ export async function mount(root, { params }) {
     if (!view) {
       head.innerHTML = plainHead('LeagueSlots', esc(t('intro.title')), t('intro.sub'));
       body.innerHTML = introHtml();
+      ambience(null);
       return;
     }
     const { kind, spin } = view;
@@ -269,10 +292,14 @@ export async function mount(root, { params }) {
       : kind === 'recent' ? t(`status.${spin.status}`)
         : gold ? t('res.goldDrawn') : t('ch.title');
     head.innerHTML = headlineHtml(spin, { eyebrow, crumb: crumbHtml(spin) });
-    body.innerHTML = `${layoutHtml(spin)}
-      ${kind === 'practice' ? practiceStatusHtml(lastSolo) : challengeStatusHtml(spin)}
-      ${actionsHtml(spin)}
-      ${kind === 'recent' ? `<p class="r-next">${esc(t('ch.newSpin'))} →</p>` : ''}`;
+    body.innerHTML = layoutHtml(spin, {
+      reveal,
+      after: `${kind === 'practice' ? practiceStatusHtml(lastSolo) : challengeStatusHtml(spin)}
+        ${actionsHtml(spin)}
+        ${kind === 'recent' ? `<p class="r-next">${esc(t('ch.newSpin'))} →</p>` : ''}`,
+    });
+    reveal = false;
+    ambience(spin.champion.id);
   }
 
   /* ---------- side bar ---------- */
@@ -313,19 +340,8 @@ export async function mount(root, { params }) {
           <div class="rh-pick-head"><img src="${esc(p.champion.img)}" alt=""><b>${esc(p.champion.name)}</b>
             ${entryWho(e, p) ? `<span class="pill ${p.mine ? 'cyan' : ''}">${esc(entryWho(e, p))}</span>` : ''}
             <span class="pill">${esc(p.scored ? t('team.tracked') : t('spin.practice'))}</span></div>
-          ${cardsHtml(p)}${actionsHtml(p)}</div>`).join('')}</div>` : ''}
+          ${loadoutHtml(p)}${actionsHtml(p)}</div>`).join('')}</div>` : ''}
     </li>`;
-  }
-
-  function recentHtml() {
-    const list = readHistory().slice(0, 3);
-    if (!list.length) return '';
-    return `<div class="side-label">${esc(t('side.recent'))}</div>
-      <ul class="rh-list">${list.map((e, i) => `<li class="rh mini ${e.picks.some((p) => p.spinType === 'gold') ? 'gold' : ''}">
-        <button class="rh-head" data-recent="${i}">
-          <span class="rh-pics">${e.picks.slice(0, 3).map((p) => `<img src="${esc(p.champion.img)}" alt="" class="${p.spinType === 'gold' ? 'gold' : ''}">`).join('')}</span>
-          <span class="rh-text"><b>${esc(entryTitle(e))}</b><small>${esc(kindLabel(e))} · ${esc(timeText(e.at))}</small></span>
-        </button></li>`).join('')}</ul>`;
   }
 
   function historyHtml() {
@@ -348,10 +364,20 @@ export async function mount(root, { params }) {
   function renderSide() {
     if (disposed) return;
     $('#room-box', root).innerHTML = roomHtml();
-    for (const id of ['roles', 'pool', 'hist']) $(`#tab-${id}`, root).hidden = tab !== id;
-    if (tab === 'roles') $('#recent-box', root).innerHTML = recentHtml();
-    if (tab === 'pool') $('#tab-pool', root).innerHTML = poolHtml();
-    if (tab === 'hist') $('#tab-hist', root).innerHTML = historyHtml();
+    if (drawerOpen) $('#drawer-body', root).innerHTML = tab === 'pool' ? poolHtml() : historyHtml();
+  }
+
+  // Drawer with the champion pool and the roll history (from the right; a bottom sheet on phones).
+  function setDrawer(open, which = tab) {
+    drawerOpen = open;
+    tab = which;
+    store.set('ls_side_tab', tab);
+    $('#drawer', root).hidden = !open;
+    $('#drawer-bg', root).hidden = !open;
+    document.body.classList.toggle('drawer-open', open);
+    renderSide();
+    syncControls();
+    if (open) $('#drawer-x', root).focus();
   }
 
   function renderAll() {
@@ -401,6 +427,7 @@ export async function mount(root, { params }) {
     }
     lastSolo = res;
     hideRecent = false;
+    reveal = true;
     rolling = null;
     remember({ id: `s-${Date.now()}`, at: new Date().toISOString(), kind: 'solo', picks: [pickOf(s, 0, { scored: Boolean(res.scored) })] });
     if (state.me?.user) {
@@ -611,7 +638,7 @@ export async function mount(root, { params }) {
   }
 
   /* ---------- controls ---------- */
-  rollBtn.addEventListener('click', roll);
+  rollButtons.forEach((b) => b.addEventListener('click', roll));
   root.querySelectorAll('#mode button').forEach((b) => b.addEventListener('click', () => {
     if (animating || b.dataset.mode === mode) return;
     mode = b.dataset.mode;
@@ -655,14 +682,15 @@ export async function mount(root, { params }) {
     const b = e.target.closest('[data-role]');
     if (b) pickRole(b.dataset.role);
   });
-  $('#ptabs', root).addEventListener('click', (e) => {
+  $('#dtabs', root).addEventListener('click', (e) => {
     const b = e.target.closest('[data-tab]');
-    if (!b || b.dataset.tab === tab) return;
-    tab = b.dataset.tab;
-    store.set('ls_side_tab', tab);
-    renderSide();
-    syncControls();
+    if (b && b.dataset.tab !== tab) setDrawer(true, b.dataset.tab);
   });
+  root.querySelectorAll('[data-drawer]').forEach((b) => b.addEventListener('click', () => setDrawer(true, b.dataset.drawer)));
+  $('#drawer-x', root).addEventListener('click', () => setDrawer(false));
+  $('#drawer-bg', root).addEventListener('click', () => setDrawer(false));
+  const onKey = (e) => { if (e.key === 'Escape' && drawerOpen) setDrawer(false); };
+  document.addEventListener('keydown', onKey);
 
   // One click handler for everything that is re-rendered.
   root.addEventListener('click', async (e) => {
@@ -678,8 +706,6 @@ export async function mount(root, { params }) {
     }
     const rh = e.target.closest('[data-rh]');
     if (rh) { openHistory = openHistory === Number(rh.dataset.rh) ? null : Number(rh.dataset.rh); renderSide(); return; }
-    const recent = e.target.closest('[data-recent]');
-    if (recent) { tab = 'hist'; openHistory = Number(recent.dataset.recent); store.set('ls_side_tab', tab); renderSide(); syncControls(); return; }
     const sim = e.target.closest('[data-sim]');
     if (sim) {
       const [result, build] = sim.dataset.sim.split('-');
@@ -729,5 +755,8 @@ export async function mount(root, { params }) {
     if (skip) skip.skipped = true;
     clearInterval(roomTimer);
     offMe();
+    document.removeEventListener('keydown', onKey);
+    document.body.classList.remove('drawer-open');
+    ambience(null);
   };
 }
