@@ -49,6 +49,9 @@ export async function mount(root, { params }) {
   let drawerOpen = false;
   let openHistory = null;   // history entry opened in the drawer
   let reveal = false;       // the champion card flips in once, right after a roll
+  let pendingIntro = null;  // the champion intro that is still up when a roll ends: it leaves as the result arrives
+  const arrival = { late: null, ghost: null, all: null }; // timers of the movement from the stage to the result
+  let rolled = false;       // the roll that just ended left its result on the stage
   let disposed = false;
   let roomTimer = null;
   let joinPrompted = false; // visitors get the join dialog once, automatically
@@ -139,7 +142,12 @@ export async function mount(root, { params }) {
   function placeBoard() {
     const big = mode === 'team' || animating || !soloView();
     const target = big ? slotMain : slotMini;
-    if (board.parentElement !== target) target.appendChild(board);
+    // (while the stage dissolves over a result it sits in a layer of its own and comes back by itself, see arrive)
+    const dissolving = target === slotMini && board.parentElement?.classList.contains('stage-ghost');
+    if (board.parentElement !== target && !dissolving) {
+      endArrival(); // should the stage still be on its way, it stops here
+      target.appendChild(board);
+    }
     slotMain.hidden = !big;
     slotMini.hidden = big;
     arena.classList.toggle('has-result', !big);
@@ -462,23 +470,36 @@ export async function mount(root, { params }) {
       sfx.buzz(30);
       if (!skip.skipped) await sleep(650);
     }
-    let introShown = false;
+    // The champion intro covers the stage. Underneath, the stage is tidied (the reel goes, the portrait sits in its
+    // ring), and the intro stays up until the page changes to the result (see arrive), so nothing is shown twice.
+    const settle = () => {
+      const ringEl = stage.ring(s.position, { kind: s.spinType, name: s.champion.name });
+      stage.setPortrait(ringEl, s.champion.img);
+      hideLayer(stage.reelLayer, true);
+      if (gold) stage.drawLane(s.position, 'gold');
+    };
+    let intro = false;
     if (!skip.skipped) {
       await Promise.race([splashReady, sleep(900)]);
-      introShown = await stage.intro({
-        splash, name: s.champion.name, title: state.champs.get(s.champion.id)?.title || '', gold, skip,
+      intro = await stage.intro({
+        splash, name: s.champion.name, title: state.champs.get(s.champion.id)?.title || '', gold, skip, stay: true, onCovered: settle,
         eyebrow: `${gold ? `★ ${t('spin.goldShort')} · ` : ''}${t(`pos.${s.position}`)}`,
       });
     }
-    const ringEl = stage.ring(s.position, { kind: s.spinType, name: s.champion.name });
-    // After the big intro the portrait just settles into its ring; otherwise it flies there from the reel.
-    if (introShown || skip.skipped) stage.setPortrait(ringEl, s.champion.img); else await stage.fly(winCell, ringEl, s.champion.img);
-    hideLayer(stage.reelLayer);
-    if (gold) {
-      stage.drawLane(s.position, 'gold');
-      stage.burst(s.position);
-      if (!introShown) toast({ title: t('toast.goldSpin'), sub: t('toast.goldSpinSub'), kind: 'gold', icon: '★' });
+    if (intro) pendingIntro = intro;
+    else if (skip.skipped) settle();
+    else {
+      // no intro (reduced motion): the portrait flies from the reel into its ring
+      const ringEl = stage.ring(s.position, { kind: s.spinType, name: s.champion.name });
+      await stage.fly(winCell, ringEl, s.champion.img);
+      hideLayer(stage.reelLayer);
+      if (gold) stage.drawLane(s.position, 'gold');
     }
+    if (gold) {
+      stage.burst(s.position);
+      if (!intro) toast({ title: t('toast.goldSpin'), sub: t('toast.goldSpinSub'), kind: 'gold', icon: '★' });
+    }
+    rolled = true;
     lastSolo = res;
     hideRecent = false;
     picking = false;
@@ -567,14 +588,88 @@ export async function mount(root, { params }) {
     try {
       if (mode === 'solo') await rollSolo(); else await rollTeam();
     } finally {
+      const intro = pendingIntro;
+      const settled = rolled;
+      pendingIntro = null;
+      rolled = false;
       animating = false;
       skip = null;
       rolling = null;
-      if (!disposed) { // the page may have been left in the middle of the roll
-        renderAll();
-        if (mode === 'solo') showChallengeOnBoard();
-      }
+      if (!disposed) arrive(intro, settled); // (the page may have been left in the middle of the roll)
     }
+  }
+
+  /* ---------- a roll arrives at its result ---------- */
+  const calmMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // From the big stage to the result in one movement, while the result rises in:
+  //   - with the small map in the header (wide screens) the stage shrinks into that place and the champion intro,
+  //     if it is still up, dissolves on the way;
+  //   - without it (phones) the stage stays where it was for a moment, as a layer over the page, and dissolves.
+  // `settled`: the roll left its result on the stage (otherwise, after an error, the stage is put back as it was).
+  //
+  // Building the result page takes the browser a moment, and anything that started moving before that would lose
+  // its first frames. So the page is built first, with the stage held where it was and the result still hidden
+  // ("arrive-wait"), and everything starts together once that frame is on screen.
+  function arrive(intro, settled) {
+    endArrival(); // (should an earlier arrival still be under way)
+    const moving = settled && !calmMotion();
+    const from = board.getBoundingClientRect();
+    const wasBig = board.parentElement === slotMain;
+    if (moving) { arena.classList.add('arrive-wait'); intro?.pin(); }
+    renderAll();
+    if (mode === 'solo' && !settled) showChallengeOnBoard();
+    if (settled && window.scrollY > 0 && arena.getBoundingClientRect().top < 0) window.scrollTo(0, 0); // a result is read from its top
+    if (!moving) { intro?.leave(300); return; }
+    const inHeader = board.parentElement === slotMini;
+    const small = inHeader && slotMini.getClientRects().length > 0;
+    const to = small ? board.getBoundingClientRect() : null;
+    const fly = wasBig && small && from.width > 0 && to.width > 0 && to.height > 0;
+    let ghost = null;
+    if (fly) {
+      // the stage is in its new place already; it only looks as if it had not moved yet
+      board.classList.remove('shake'); // (a shake still running, after a skip, would overrule the flight)
+      board.style.transition = 'none';
+      board.style.transformOrigin = '0 0';
+      board.style.transform = `translate(${(from.left - to.left).toFixed(1)}px, ${(from.top - to.top).toFixed(1)}px) scale(${(from.width / to.width).toFixed(4)}, ${(from.height / to.height).toFixed(4)})`;
+      board.classList.add('flying');
+    } else if (wasBig && inHeader && from.width > 0) {
+      ghost = document.createElement('div');
+      ghost.className = 'stage-ghost';
+      ghost.style.cssText = `left:${from.left.toFixed(1)}px;top:${from.top.toFixed(1)}px;width:${from.width.toFixed(1)}px;height:${from.height.toFixed(1)}px`;
+      document.body.appendChild(ghost);
+      ghost.appendChild(board);
+    }
+    let started = false;
+    const start = () => {
+      if (started || disposed) return;
+      started = true;
+      arena.classList.remove('arrive-wait');
+      arena.classList.add('arriving');
+      if (fly) {
+        board.style.transition = 'transform .68s cubic-bezier(.45, 0, .2, 1)';
+        board.style.transform = 'none';
+      }
+      // in flight the intro dissolves on its own; in the dissolving layer it goes with the layer
+      if (ghost) { ghost.classList.add('out'); arrival.ghost = setTimeout(() => { intro?.leave(0); endGhost(); }, 480); } else intro?.leave(fly ? 460 : 300);
+      arrival.all = setTimeout(endArrival, 1500);
+    };
+    requestAnimationFrame(() => requestAnimationFrame(start));
+    arrival.late = setTimeout(start, 400); // (a hidden tab gets no frames)
+  }
+  // The stage goes back from its layer over the page into the page.
+  function endGhost() {
+    const ghost = document.querySelector('.stage-ghost');
+    if (!ghost) return;
+    if (board.parentElement === ghost) (mode === 'team' || animating || !soloView() ? slotMain : slotMini).appendChild(board);
+    ghost.remove();
+  }
+  function endArrival() {
+    clearTimeout(arrival.late); clearTimeout(arrival.ghost); clearTimeout(arrival.all);
+    endGhost();
+    arena.classList.remove('arrive-wait', 'arriving');
+    board.classList.remove('flying');
+    board.style.transition = ''; board.style.transform = ''; board.style.transformOrigin = '';
   }
 
   /* ---------- rooms ---------- */
@@ -851,6 +946,7 @@ export async function mount(root, { params }) {
     clearInterval(roomTimer);
     offMe();
     offHome();
+    endArrival();
     sfx.stopRoll();
     document.removeEventListener('keydown', onKey);
     document.body.classList.remove('drawer-open');

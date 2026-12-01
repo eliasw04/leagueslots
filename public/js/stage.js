@@ -409,7 +409,13 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
   }
 
   // Cinematic intro: the champion's splash art sweeps over the stage with the name, then fades away.
-  function intro({ splash, name, title = '', eyebrow = '', gold = false, skip }) {
+  // The champion intro: the splash fills the stage, with the name. `onCovered` fires once the stage is hidden behind
+  // it (the moment to tidy the stage). With `stay` the intro remains up when its time is over and resolves with
+  // { leave(ms), pin() }, so the page can change underneath and the intro dissolves into it (pin: the picture
+  // holds still where it is, because moving the stage in the page would make its slow zoom jump to the end);
+  // otherwise it fades by itself and resolves with true. Resolves with false when there is no intro (reduced
+  // motion, skipped).
+  function intro({ splash, name, title = '', eyebrow = '', gold = false, skip, stay = false, onCovered = null }) {
     if (reduceMotion() || skip?.skipped) return Promise.resolve(false);
     const el = document.createElement('div');
     el.className = `intro ${gold ? 'gold' : ''}`;
@@ -420,17 +426,32 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     const hold = gold ? 1700 : 1150;
     return new Promise((resolve) => {
       let done = false;
+      let covered = false;
+      const cover = () => { if (!covered) { covered = true; onCovered?.(); } };
+      const leave = (ms = 380) => {
+        el.style.transitionDuration = `${ms}ms`;
+        el.classList.add('out');
+        setTimeout(() => el.remove(), ms + 60);
+      };
       const finish = () => {
         if (done) return;
         done = true;
-        el.classList.add('out');
-        setTimeout(() => { el.remove(); resolve(true); }, 380);
+        cover();
+        if (stay) {
+          const art = el.querySelector('.intro-art');
+          resolve({ leave, pin: () => { art.style.transform = getComputedStyle(art).transform; art.style.transition = 'none'; } });
+          return;
+        }
+        leave();
+        setTimeout(() => resolve(true), 380);
       };
       requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
       const start = performance.now();
       const watch = () => {
         if (done) return;
-        if (skip?.skipped || performance.now() - start > hold) finish(); else requestAnimationFrame(watch);
+        const dt = performance.now() - start;
+        if (dt > 430) cover(); // the fade-in is over
+        if (skip?.skipped || dt > hold) finish(); else requestAnimationFrame(watch);
       };
       requestAnimationFrame(watch);
     });

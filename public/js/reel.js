@@ -334,7 +334,9 @@ export function runSlots(layer, { columns, cards, skip, clock = wallClock(), onT
   });
 }
 
-export function hideLayer(layer) {
+// now: at once (when nothing of the layer can be seen anyway), otherwise it fades out first.
+export function hideLayer(layer, now = false) {
   layer.classList.remove('on', 'focus');
+  if (now) { layer.innerHTML = ''; return; }
   setTimeout(() => { if (!layer.classList.contains('on')) layer.innerHTML = ''; }, 350);
 }
