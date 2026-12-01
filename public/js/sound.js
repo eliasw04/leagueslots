@@ -22,7 +22,7 @@ export const unlockAudio = () => { audio(); };
 
 // Everything is heard through one volume. On a desktop (a mouse, with speakers or headphones) the sounds were too
 // loud next to whatever else is playing there; phones and tablets keep the full level.
-const DESKTOP_VOLUME = 0.4;
+const DESKTOP_VOLUME = 0.2;
 const onDesktop = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 let master = null;
 function speakers(c) {
