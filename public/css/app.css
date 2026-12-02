@@ -1580,6 +1580,9 @@ main.wide #slot-main .board.rift3d::after { background: linear-gradient(180deg, 
 main.wide .arena:not(.has-result) > .a-head { position: absolute; left: 0; right: 0; top: 14px; z-index: 9; width: auto; margin: 0; padding: 0 var(--gutter-r) 0 var(--gutter-l); pointer-events: none; }
 main.wide .arena:not(.has-result) > .a-head > * { pointer-events: auto; }
 main.wide .arena:not(.has-result) .a-title { text-shadow: 0 2px 14px rgba(0, 0, 0, .85), 0 0 3px rgba(0, 0, 0, .6); }
+/* The stage grew, the champion pictures of the reel did not grow with it: they are only a little bigger than they
+   were in the smaller stage (about a tenth). */
+main.wide #slot-main .rl-window { height: clamp(104px, min(28.5cqh, 20cqw), 260px); }
 /* what stands in the stage keeps clear of a control bar that floats over it (--dock-h, set by the page) */
 main.wide #slot-main .reel-layer { padding-bottom: var(--dock-h); }
 main.wide #slot-main .slots-layer { bottom: calc(var(--dock-h) + 3%); height: min(34%, 300px); }
@@ -1599,6 +1602,7 @@ main.wide #slot-main .intro-text { bottom: calc(var(--dock-h) + 9%); }
   /* the tools stand below the map; only the caption of a running roll is written over the map's top edge */
   main.wide .arena:not(.has-result) > .a-head { position: static; order: 2; width: min(1240px, calc(100% - var(--gutter-l) - var(--gutter-r))); margin: 0 auto; padding: 0; pointer-events: auto; }
   main.wide .arena.on-air .a-title { position: absolute; left: 12px; right: 12px; top: 10px; z-index: 9; }
+  main.wide #slot-main .rl-window { height: clamp(92px, 32cqh, 170px); }
 }
 
 /* what a role-only roll drew, in words over the map */
