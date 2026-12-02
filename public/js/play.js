@@ -197,7 +197,7 @@ export async function mount(root, { params }) {
 
   // On a wide window the control bar floats over the lower edge of the map. What stands in the stage (the reels,
   // the champion's name, the middle of the map) keeps clear of it: the page says how much room the bar takes.
-  const floatingDock = window.matchMedia('(min-width: 1181px) and (min-height: 600px)');
+  const floatingDock = window.matchMedia('(min-width: 1160px) and (min-height: 600px)'); // (the same as in app.css)
   const dock = $('#dock', root);
   function fitStage() {
     const floats = floatingDock.matches && !arena.classList.contains('has-result');
@@ -821,6 +821,8 @@ export async function mount(root, { params }) {
     const fromSlot = board.parentElement;
     const seen = from.width > 0 && from.height > 0;
     const hadResult = arena.classList.contains('has-result');
+    // how the big stage is laid out right now (should it stay behind as a dissolving layer, it keeps this look)
+    const look = seen ? ['--world', '--cy', '--dock-h'].map((k) => [k, getComputedStyle(arena).getPropertyValue(k)]) : [];
     if (!calm) { arena.classList.add('arrive-wait'); intro?.pin(); }
     shifting = true;
     try { change(); } finally { shifting = false; }
@@ -835,8 +837,15 @@ export async function mount(root, { params }) {
     const to = board.getBoundingClientRect();
     const moved = board.parentElement !== fromSlot;
     const shown = to.width > 0 && to.height > 0;
-    const fly = moved && seen && shown;
-    const smaller = fly && to.width < from.width;
+    // The stage glides to its new place only where both places have nearly the same shape. Gliding stretches the
+    // stage from the one shape into the other, and a map or a champion's picture pulled wide looks wrong (the big
+    // stage has the shape of the window, the small map is always 16:9). Where the shapes differ, the stage
+    // dissolves where it was and comes up where it now is.
+    const sameShape = seen && shown && Math.abs(Math.log((from.width / from.height) / (to.width / to.height))) < 0.07;
+    const fly = moved && seen && shown && sameShape;
+    const smaller = shown && to.width < from.width;
+    const dissolves = moved && seen && (!shown || (!sameShape && smaller));
+    const rises = moved && shown && (!seen || (!sameShape && !smaller));
     let ghost = null;
     if (fly) {
       // the stage is in its new place already; it only looks as if it had not moved yet
@@ -845,13 +854,15 @@ export async function mount(root, { params }) {
       board.style.transformOrigin = '0 0';
       board.style.transform = `translate(${(from.left - to.left).toFixed(1)}px, ${(from.top - to.top).toFixed(1)}px) scale(${(from.width / to.width).toFixed(4)}, ${(from.height / to.height).toFixed(4)})`;
       board.classList.add('flying');
-    } else if (moved && seen && !shown) {
+    } else if (dissolves) {
       ghost = document.createElement('div');
       ghost.className = 'stage-ghost';
       ghost.style.cssText = `left:${from.left.toFixed(1)}px;top:${from.top.toFixed(1)}px;width:${from.width.toFixed(1)}px;height:${from.height.toFixed(1)}px`;
+      for (const [k, v] of look) if (v) ghost.style.setProperty(k, v);
+      ghost.style.setProperty('--stage-h', `${from.height.toFixed(1)}px`);
       document.body.appendChild(ghost);
       ghost.appendChild(board);
-    } else if (moved && !seen && shown) arena.classList.add('stage-in');
+    } else if (rises) arena.classList.add('stage-in');
     let started = false;
     const start = () => {
       if (started || disposed) return;
@@ -905,7 +916,12 @@ export async function mount(root, { params }) {
   function endGhost() {
     const ghost = document.querySelector('.stage-ghost');
     if (!ghost) return;
-    if (board.parentElement === ghost) (mode === 'team' || animating || !soloView() ? slotMain : slotMini).appendChild(board);
+    if (board.parentElement === ghost) {
+      (mode === 'team' || animating || !soloView() ? slotMain : slotMini).appendChild(board);
+      // (where it now stands, e.g. small in the head of a result, it comes up softly)
+      board.classList.add('land');
+      setTimeout(() => board.classList.remove('land'), 500);
+    }
     ghost.remove();
   }
   function endArrival() {

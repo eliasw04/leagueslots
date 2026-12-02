@@ -348,7 +348,9 @@ label.field { display: grid; gap: 6px; font: 700 13px/1 var(--body); letter-spac
 .rl-emblem img { width: 58%; display: block; }
 .rl-role { font: 800 clamp(14px, 4.7cqh, 32px)/1 var(--disp); letter-spacing: .24em; padding-left: .24em; text-transform: uppercase; color: var(--gold-2); text-shadow: 0 2px 16px rgba(0, 0, 0, .75); white-space: nowrap;
   opacity: 0; transform: translateY(-8px); transition: opacity .4s ease .22s, transform .5s cubic-bezier(.2, .8, .2, 1) .22s; }
-.rl-window { position: relative; width: 100%; height: clamp(104px, 41cqh, 330px); margin-top: 2.4cqh; opacity: 0; transform: scaleX(.95); transition: opacity .38s ease, transform .5s cubic-bezier(.2, .8, .2, 1); }
+/* The band is about five cards wide and stands in the middle of the stage: the card under the marker and its
+   neighbours are clear, the ones further out fade into the map. */
+.rl-window { position: relative; width: min(100%, calc(var(--cellh, 200px) * 5.6)); height: clamp(104px, 41cqh, 330px); margin-top: 2.4cqh; opacity: 0; transform: scaleX(.95); transition: opacity .38s ease, transform .5s cubic-bezier(.2, .8, .2, 1); }
 .reel-layer.on .rl-window { opacity: 1; transform: none; }
 /* the band the cards run in: a darker strip with a hairline of gold above and below, fading out towards the sides */
 .rl-window::before {
@@ -356,14 +358,14 @@ label.field { display: grid; gap: 6px; font: 700 13px/1 var(--body); letter-spac
   background:
     linear-gradient(90deg, transparent, rgba(240, 199, 102, .6) 22%, rgba(240, 199, 102, .6) 78%, transparent) top / 100% 1px no-repeat,
     linear-gradient(90deg, transparent, rgba(240, 199, 102, .6) 22%, rgba(240, 199, 102, .6) 78%, transparent) bottom / 100% 1px no-repeat,
-    linear-gradient(180deg, rgba(2, 7, 10, .86), rgba(4, 14, 18, .92) 50%, rgba(2, 7, 10, .86));
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent); mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent);
+    linear-gradient(180deg, rgba(2, 7, 10, .8), rgba(4, 14, 18, .86) 50%, rgba(2, 7, 10, .8));
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent);
   transition: box-shadow .5s ease;
 }
 .reel-frame {
   position: absolute; inset: 0; overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 13%, #000 87%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 13%, #000 87%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, rgba(0, 0, 0, .3) 10%, #000 31%, #000 69%, rgba(0, 0, 0, .3) 90%, transparent);
+  mask-image: linear-gradient(90deg, transparent, rgba(0, 0, 0, .3) 10%, #000 31%, #000 69%, rgba(0, 0, 0, .3) 90%, transparent);
 }
 .reel-strip { position: absolute; top: 0; bottom: 0; left: 0; display: flex; align-items: flex-start; gap: var(--gap); padding: 0; will-change: transform; }
 .reel-cell { flex: none; width: var(--cell); height: var(--cell); border-radius: 10px; overflow: hidden; border: 1px solid rgba(39, 80, 90, .9); background: #0a1a1f; position: relative; }
@@ -1136,8 +1138,8 @@ body.drawer-open { overflow: hidden; }
 @keyframes shake { 15% { transform: translate(-3px, 2px); } 30% { transform: translate(4px, -2px); } 45% { transform: translate(-3px, -1px); } 60% { transform: translate(2px, 2px); } 80% { transform: translate(-1px, 0); } }
 /* the reel: focus before the stop, flash on the winner */
 .board.rift3d > .focus-veil { z-index: 3; pointer-events: none; background: #02060a; opacity: 0; transition: opacity .7s ease; border-radius: inherit; }
-.board.rift3d:has(.reel-layer.on) > .focus-veil { opacity: .6; }
-.board.rift3d:has(.reel-layer.focus) > .focus-veil { opacity: .76; }
+.board.rift3d:has(.reel-layer.on) > .focus-veil { opacity: .48; }
+.board.rift3d:has(.reel-layer.focus) > .focus-veil { opacity: .62; }
 .reel-layer.focus .marker { box-shadow: 0 0 18px var(--gold-2), 0 0 40px rgba(240, 199, 102, .6); }
 .reel-layer.done .reel-cell:not(.win) { opacity: .26 !important; transition: opacity .4s; }
 .reel-cell.win { z-index: 3; }
@@ -1566,43 +1568,54 @@ table.adm-policy { width: 100%; border-collapse: collapse; }
    - A phone: the tools are below the map too; what is being rolled is written over the map's top edge.
    A result is a page of its own as before, with the map small in its head. */
 main.wide { max-width: none; padding: 0 0 40px; }
-main.wide .arena { max-width: none; position: relative; --dock-h: 0px; --world: min(165cqw, 240cqh); --cy: 50cqh; --stage-h: clamp(360px, min(calc(100vh - var(--nav-h) - 236px), 78vw), 900px); }
-@supports (height: 100svh) { main.wide .arena { --stage-h: clamp(360px, min(calc(100svh - var(--nav-h) - 236px), 78vw), 900px); } }
+main.wide .arena { max-width: none; position: relative; --dock-h: 0px; --world: max(100cqw, min(165cqw, 240cqh)); --cy: 50cqh; --stage-h: clamp(360px, min(calc(100vh - var(--nav-h) - 190px), 78vw), 900px); }
+@supports (height: 100svh) { main.wide .arena { --stage-h: clamp(360px, min(calc(100svh - var(--nav-h) - 190px), 78vw), 900px); } }
 /* everything but the map keeps the page's width and margins */
 main.wide .arena > * { width: min(1240px, calc(100% - var(--gutter-l) - var(--gutter-r))); margin-left: auto; margin-right: auto; }
 main.wide .arena > #slot-main { width: 100%; }
 main.wide .arena.has-result { padding-top: 26px; }
-main.wide #slot-main .board.rift3d { width: 100%; min-width: 0; height: var(--stage-h); aspect-ratio: auto; margin: 0; border-radius: 0; border-width: 0 0 1px; box-shadow: none; }
-main.wide #slot-main .board.rift3d > .world { width: var(--world); left: calc(50cqw - var(--world) * .49); top: calc(var(--cy) - var(--world) * .5625 * .5); }
+:is(main.wide #slot-main, .stage-ghost) .board.rift3d { width: 100%; min-width: 0; height: var(--stage-h); aspect-ratio: auto; margin: 0; border-radius: 0; border-width: 0 0 1px; box-shadow: none; }
+:is(main.wide #slot-main, .stage-ghost) .board.rift3d > .world { width: var(--world); left: calc(50cqw - var(--world) * .49); top: calc(var(--cy) - var(--world) * .5625 * .5); }
 /* darker towards the top and the lower edge, where the tools and the control bar stand over the map */
-main.wide #slot-main .board.rift3d::after { background: linear-gradient(180deg, rgba(2, 5, 8, .62), transparent 17%, transparent 76%, rgba(2, 5, 8, .66)), radial-gradient(ellipse at 50% 44%, transparent 50%, rgba(2, 5, 8, .62) 100%); }
+:is(main.wide #slot-main, .stage-ghost) .board.rift3d::after { background: linear-gradient(180deg, rgba(2, 5, 8, .62), transparent 17%, transparent 76%, rgba(2, 5, 8, .66)), radial-gradient(ellipse at 50% 44%, transparent 50%, rgba(2, 5, 8, .62) 100%); }
 /* the tools, and while a roll runs its caption, stand over the top edge of the map */
 main.wide .arena:not(.has-result) > .a-head { position: absolute; left: 0; right: 0; top: 14px; z-index: 9; width: auto; margin: 0; padding: 0 var(--gutter-r) 0 var(--gutter-l); pointer-events: none; }
 main.wide .arena:not(.has-result) > .a-head > * { pointer-events: auto; }
 main.wide .arena:not(.has-result) .a-title { text-shadow: 0 2px 14px rgba(0, 0, 0, .85), 0 0 3px rgba(0, 0, 0, .6); }
+/* The map always reaches from edge to edge (--world is never narrower than the stage).
+   A stage that stays behind as a dissolving layer (.stage-ghost, see shift in play.js) keeps this look. */
+.stage-ghost { overflow: hidden; }
+.board.land { animation: fade .35s ease backwards; }
 /* The stage grew, the champion pictures of the reel did not grow with it: they are only a little bigger than they
    were in the smaller stage (about a tenth). */
-main.wide #slot-main .rl-window { height: clamp(104px, min(28.5cqh, 20cqw), 260px); }
+:is(main.wide #slot-main, .stage-ghost) .rl-window { height: clamp(104px, min(28.5cqh, 20cqw), 260px); }
 /* what stands in the stage keeps clear of a control bar that floats over it (--dock-h, set by the page) */
-main.wide #slot-main .reel-layer { padding-bottom: var(--dock-h); }
-main.wide #slot-main .slots-layer { bottom: calc(var(--dock-h) + 3%); height: min(34%, 300px); }
-main.wide #slot-main .intro-text { bottom: calc(var(--dock-h) + 9%); }
+:is(main.wide #slot-main, .stage-ghost) .reel-layer { padding-bottom: var(--dock-h); }
+:is(main.wide #slot-main, .stage-ghost) .slots-layer { bottom: calc(var(--dock-h) + 3%); height: min(34%, 300px); }
+:is(main.wide #slot-main, .stage-ghost) .intro-text { bottom: calc(var(--dock-h) + 9%); }
 
-@media (min-width: 1181px) and (min-height: 600px) {
+/* (from 1160 px: tablets held sideways are 1180 wide; the page uses the same numbers, see fitStage in play.js) */
+@media (min-width: 1160px) and (min-height: 600px) {
   /* the map fills the window; map and control bar share one place, the bar at its lower edge */
   main.wide .arena:not(.has-result) { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 16px; --stage-h: max(560px, calc(100vh - var(--nav-h))); --cy: calc((100cqh - var(--dock-h) + 64px) / 2); }
   @supports (height: 100svh) { main.wide .arena:not(.has-result) { --stage-h: max(560px, calc(100svh - var(--nav-h))); } }
   main.wide .arena:not(.has-result) > #slot-main { grid-area: 1 / 1; }
   main.wide .arena:not(.has-result) > .dock { grid-area: 1 / 1; align-self: end; margin-bottom: 16px; z-index: 9; background: rgba(6, 16, 20, .9); box-shadow: 0 18px 50px rgba(0, 0, 0, .55); }
 }
+/* a tablet held sideways: the control bar stays on one line */
+@media (min-width: 1160px) and (max-width: 1279px) {
+  /* a fixed width, so the bar does not jump to two lines when the label changes mid-roll ("Skip" is longer in some languages) */
+  main.wide .dock .btn-roll { width: 238px; min-width: 0; padding: 0 10px; font-size: 20px; letter-spacing: .08em; line-height: 1.1; }
+  main.wide .dock { gap: 12px; }
+}
 @media (max-width: 640px) {
-  main.wide .arena { --stage-h: clamp(240px, 38vh, 380px); --world: min(205cqw, 250cqh); --cy: 49cqh; gap: 12px; }
+  main.wide .arena { --stage-h: clamp(240px, 38vh, 380px); --world: max(100cqw, min(205cqw, 250cqh)); --cy: 49cqh; gap: 12px; }
   @supports (height: 100svh) { main.wide .arena { --stage-h: clamp(240px, 38svh, 380px); } }
   main.wide .arena.has-result { padding-top: 16px; }
   /* the tools stand below the map; only the caption of a running roll is written over the map's top edge */
   main.wide .arena:not(.has-result) > .a-head { position: static; order: 2; width: min(1240px, calc(100% - var(--gutter-l) - var(--gutter-r))); margin: 0 auto; padding: 0; pointer-events: auto; }
   main.wide .arena.on-air .a-title { position: absolute; left: 12px; right: 12px; top: 10px; z-index: 9; }
-  main.wide #slot-main .rl-window { height: clamp(92px, 32cqh, 170px); }
+  :is(main.wide #slot-main, .stage-ghost) .rl-window { height: clamp(92px, 32cqh, 170px); }
 }
 
 /* what a role-only roll drew, in words over the map */
