@@ -89,8 +89,13 @@ function popMenu(anchorBtn, items) {
   document.querySelectorAll('.menu').forEach((m) => m.remove());
   const menu = html(`<div class="menu" role="menu">${items}</div>`);
   anchorBtn.parentElement.appendChild(menu);
+  // (A press that began inside the menu never closes it: the volume slider may be let go of outside its edge.)
+  let heldInside = false;
+  menu.addEventListener('pointerdown', () => { heldInside = true; });
   const close = (e) => {
-    if (e && menu.contains(e.target)) return;
+    const inside = e && (menu.contains(e.target) || heldInside);
+    heldInside = false;
+    if (inside) return;
     menu.remove();
     document.removeEventListener('click', close, true);
   };
