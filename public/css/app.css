@@ -1213,10 +1213,40 @@ table.adm-policy { width: 100%; border-collapse: collapse; }
 .adm-sfoot .spacer { flex: 1; }
 .adm-sfoot .btn img { width: 16px; height: 16px; margin-right: 6px; }
 .adm-progress { margin-left: auto; color: var(--muted); font-size: 15px; }
+.adm-file { cursor: pointer; }
+.adm-imported { align-items: flex-start; line-height: 1.5; }
+.adm-taken { margin: 12px 14px 0; padding: 12px 14px; border-radius: 10px; background: rgba(240, 199, 102, .06); border: 1px solid rgba(200, 155, 60, .35); color: var(--fg-2); font-size: 15px; }
+.adm-taken b { color: var(--gold-2); font-weight: 700; margin-right: 10px; }
+.adm-taken a { color: var(--cyan); white-space: nowrap; }
+.adm-taken ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 3px; }
+.adm-taken p { margin: 8px 0 0; color: var(--dim); font-size: 14px; }
 /* a normal spin's standard build: runes and spells above the items, all inside the one panel marked as a tip
    (that mark stays on phones too, where the other notes are left out) */
 .r-guide .r-row3 { margin-bottom: 16px; }
 .r-guide > .r-lab { flex-wrap: wrap; }
+/* a build taken over from a statistics site: its figures, the whole rune page, other cores, the source */
+.r-stats { display: flex; flex-wrap: wrap; gap: 8px 10px; margin: -2px 0 16px; }
+.r-stat { padding: 6px 12px; border-radius: 999px; background: rgba(5, 14, 16, .6); border: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+.r-stat b { color: var(--fg); font: 700 16px/1 var(--body); }
+.r-row3 > .wide { grid-column: span 2; }
+.r-page { display: grid; gap: 10px; }
+.r-tree { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.r-tree b { font: 600 17px/1.2 var(--body); margin-right: 6px; }
+.r-tree img.round { width: 34px; height: 34px; border-radius: 50%; background: #05090d; border: 1px solid rgba(200, 155, 60, .5); padding: 3px; }
+.r-tree img.round.big { width: 42px; height: 42px; padding: 2px; }
+.r-rune { width: 30px; height: 30px; border-radius: 50%; background: #05090d; border: 1px solid var(--line-2); }
+.r-rune.shard { width: 24px; height: 24px; padding: 2px; }
+.r-shards { display: inline-flex; gap: 5px; margin-left: 8px; padding-left: 12px; border-left: 1px solid var(--line); }
+.r-corefig { margin: 10px 0 0; color: var(--dim); font-size: 14px; }
+.r-alts { margin-top: 16px; display: grid; gap: 8px; }
+.r-alts .r-lab { margin-bottom: 2px; }
+.r-alt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.r-altitems { display: inline-flex; align-items: center; gap: 6px; }
+.r-altitems img { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--line-2); }
+.r-altfig { color: var(--dim); font-size: 14px; }
+.r-src { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--dim); font-size: 14px; }
+.r-src a { color: var(--cyan); }
+@media (max-width: 640px) { .r-row3 > .wide { grid-column: auto; } }
 .r-guide > .r-lab i { display: inline; text-align: left; }
 .adm-policy th, .adm-policy td { padding: 10px 8px; border-bottom: 1px solid rgba(28, 58, 66, .6); text-align: left; vertical-align: top; }
 .adm-policy thead th { font: 700 13px/1 var(--body); color: var(--muted); letter-spacing: .12em; text-transform: uppercase; }

@@ -193,7 +193,14 @@ Spieler jede Bedingung mit ✓/✗ und Begründung.
   normaler Spin zählt weiterhin mit jedem Build. Rollen ohne Eintrag zeigen wie bisher nur die Links zu den
   Build-Seiten. Die Einträge liegen nur in der Datenbank (keine Datei in `data/`); der Patch-Check meldet Einträge,
   deren Items, Runen oder Zauber es nicht mehr gibt, und solche Teile werden bis zur Korrektur einfach nicht
-  angezeigt. Trag hier eigene Builds ein, keine abgeschriebenen Tabellen einer anderen Seite.
+  angezeigt.
+  **Import:** Über „Build-Datei importieren“ lässt sich eine JSON-Datei mit den meistgespielten Builds einer
+  Statistik-Seite einlesen (Format siehe `public/js/buildimport.js`: pro Champion und Rolle Runenseite, Zauber,
+  Skill-Reihenfolge, Startitems, Schuhe, Core, 4. Item, weitere Cores, Win-/Pick-/Rollenrate, Quelle). Der Import
+  landet im Entwurf und wird erst mit „Speichern“ übernommen. Solche Builds stehen beim Spieler als „Meistgespielter
+  Build“ und nennen immer ihre Quelle mit Link, Stichprobe, Patch und Datum; änderst du einen davon von Hand, wird
+  daraus dein eigener Tipp ohne Quelle und Zahlen. Nach einem neuen Patch meldet der Patch-Check, dass ein neuer
+  Import fällig ist. Kläre vor dem Import, ob die Quelle die Weiterverwendung ihrer Daten erlaubt.
 
 Gespeichert wird nur, was zum aktuellen Patch passt (sonst zeigt die Seite die Probleme). Änderungen liegen in der
 Datenbank (`app_settings`) und sind meist sofort, spätestens nach zehn Minuten live (so lange merkt sich jede

@@ -73,14 +73,52 @@ export function loadoutHtml(spin) {
     .filter(([, list]) => list?.length)
     .map(([key, list]) => `<div>${lab(t(key))}<div class="r-icons">${list.map((it) => `
       <span class="r-mini" title="${esc(it.name)}"><img src="${esc(it.img)}" alt=""><span>${esc(it.name)}</span></span>`).join('')}</div></div>`).join('');
-  if (!gold) {
-    // one panel, marked as a tip as a whole; below it the free choice with the links, as without a standard build
-    return `<div class="pnl r-guide">${lab(t('res.guide'), t('res.guideNote'))}${row}
-      <div class="r-slots">${slots}</div>${minor ? `<div class="r-minor">${minor}</div>` : ''}</div>${free}`;
-  }
+  if (!gold) return `${guideHtml(b, { keys, slots })}${free}`;
   return `${row ? `<div class="pnl">${row}</div>` : ''}<div class="pnl">${lab(`${t('build.title')} · ${b.name}`, t('res.coreNote'))}
       <div class="r-slots">${slots}</div>${minor ? `<div class="r-minor">${minor}</div>` : ''}
       <p class="r-note">${esc(t('build.coreHint'))}</p></div>`;
+}
+
+// A normal spin's standard build: one panel, marked as a whole as "not checked"; the free choice with the links
+// follows below it, as without a standard build. A build the operator entered is their tip. One taken over from a
+// statistics site is that site's most played build: it carries the whole rune page, the first items, choices for
+// the fourth item and other common cores, the site's figures, and it always names its source.
+function guideHtml(b, { keys, slots }) {
+  const src = b.src;
+  const st = b.stats || {};
+  const pct = (v) => `${new Intl.NumberFormat(getLang(), { maximumFractionDigits: 1 }).format(v)} %`;
+  const icons = (list) => `<div class="r-icons">${list.map((it) => `
+      <span class="r-mini" title="${esc(it.name)}"><img src="${esc(it.img)}" alt=""><span>${esc(it.name)}</span></span>`).join('')}</div>`;
+  const dots = (list, cls = '') => list.map((r) => `<img class="r-rune ${cls}" src="${esc(r.img)}" alt="${esc(r.name)}" title="${esc(r.name)}">`).join('');
+
+  const figures = src ? [['res.winRate', st.winRate], ['res.pickRate', st.pickRate], ['res.roleRate', st.roleRate]].filter(([, v]) => v != null)
+    .map(([key, v]) => `<span class="r-stat"><b>${esc(pct(v))}</b> ${esc(t(key))}</span>`).join('') : '';
+  const page = b.runes && (b.runes.primary.length || b.runes.secondary.length);
+  const runes = page ? `<div class="r-page">
+        <div class="r-tree">${b.keystone ? `<img class="round big" src="${esc(b.keystone.img)}" alt=""><b>${esc(b.keystone.name)}</b>` : ''}${dots(b.runes.primary)}</div>
+        <div class="r-tree">${b.secondaryStyle ? `<img class="round" src="${esc(b.secondaryStyle.img)}" alt=""><b>${esc(b.secondaryStyle.name)}</b>` : ''}${dots(b.runes.secondary)}${b.runes.shards.length ? `<span class="r-shards">${dots(b.runes.shards, 'shard')}</span>` : ''}</div>
+      </div>` : pair([b.keystone, b.secondaryStyle], true);
+  const cells = [
+    b.spells?.length ? `<div>${lab(t('build.spells'))}${pair(b.spells)}</div>` : '',
+    b.keystone || b.secondaryStyle || page ? `<div class="${page ? 'wide' : ''}">${lab(t('build.runes'))}${runes}</div>` : '',
+    keys.length ? `<div>${lab(t('res.skill'))}<div class="r-keys">${keys.map((k, i) => `${i ? '<span class="r-arr" aria-hidden="true">›</span>' : ''}<span class="r-key ${i === 0 ? 'on' : ''}">${k}</span>`).join('')}</div></div>` : '',
+    b.starter?.length ? `<div>${lab(t('res.starter'))}${icons(b.starter)}</div>` : '',
+  ].filter(Boolean).join('');
+  const minor = [['res.fourth', b.fourth], ['build.optional', b.optional], ['build.situational', b.situational], ['build.boots', b.boots]]
+    .filter(([, list]) => list?.length).map(([key, list]) => `<div>${lab(t(key))}${icons(list)}</div>`).join('');
+  const alts = b.alts?.length ? `<div class="r-alts">${lab(t('res.altCores'))}${b.alts.map((a) => `<div class="r-alt">
+        ${a.label ? `<span class="pill mini">${esc(a.label)}</span>` : ''}
+        <span class="r-altitems">${a.items.map((it, i) => `${i ? '<span class="r-arr" aria-hidden="true">›</span>' : ''}<img src="${esc(it.img)}" alt="${esc(it.name)}" title="${esc(it.name)}">`).join('')}</span>
+        ${a.pick != null || a.win != null ? `<span class="r-altfig">${[a.pick != null ? t('res.played', { pick: pct(a.pick) }) : '', a.win != null ? `${pct(a.win)} ${t('res.winRate')}` : ''].filter(Boolean).map(esc).join(' · ')}</span>` : ''}
+      </div>`).join('')}</div>` : '';
+  const date = src?.date ? new Intl.DateTimeFormat(getLang(), { dateStyle: 'medium' }).format(new Date(`${src.date}T12:00:00Z`)) : '';
+  const source = src ? `<p class="r-src">${esc(t('res.source'))}: ${src.url ? `<a href="${esc(src.url)}" target="_blank" rel="noopener noreferrer">${esc(src.name)} ↗</a>` : esc(src.name)}${[src.scope, src.patch ? t('nav.patch', { v: src.patch }) : '', date ? t('res.asOf', { date }) : ''].filter(Boolean).map((x) => ` · ${esc(x)}`).join('')}</p>` : '';
+  return `<div class="pnl r-guide">${lab(t(src ? 'res.mostPlayed' : 'res.guide'), t(src ? 'res.notChecked' : 'res.guideNote'))}
+      ${figures ? `<div class="r-stats">${figures}</div>` : ''}
+      ${cells ? `<div class="r-row3">${cells}</div>` : ''}
+      <div class="r-slots">${slots}</div>
+      ${src && st.corePick != null && st.coreWin != null ? `<p class="r-corefig">${esc(t('res.coreFig', { pick: pct(st.corePick), win: pct(st.coreWin) }))}</p>` : ''}
+      ${minor ? `<div class="r-minor">${minor}</div>` : ''}${alts}${source}</div>`;
 }
 
 // Card + loadout; `after` goes under the loadout (challenge status, links).

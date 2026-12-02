@@ -5,6 +5,7 @@ import { t, getLang } from './i18n.js';
 import { $, esc, patchName } from './util.js';
 import { toast, errorToast, timeText, confirmDialog, modal, closeModal } from './ui.js';
 import { POSITIONS, ICON } from './positions.js';
+import { convertBuildsFile } from './buildimport.js';
 
 const norm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
 const LISTS = ['core', 'optional', 'situational', 'boots'];
@@ -28,6 +29,7 @@ export async function mount(root) {
   let open = null;    // build being edited, e.g. "curated:Teemo" or "theme:apnuke"
   let std = null;     // draft of the standard builds: { "<champion name>": { POSITION: build } }
   let stdOpen = null; // standard build being edited: "Ahri|MIDDLE"
+  let stdImport = null; // what the last import of a builds file brought (shown until it is saved or discarded)
   let dropped = [];   // pool entries that no longer exist on this patch
   const filter = { q: '', none: false };
   const stdFilter = { q: '', missing: false };
@@ -71,6 +73,7 @@ export async function mount(root) {
       std = clone(d.stdbuilds?.builds);
       dirty.std = false;
       problems.std = [];
+      stdImport = null;
     }
   }
 
@@ -201,6 +204,7 @@ export async function mount(root) {
         <span class="ch-timer">${esc(t('adm.checkHint'))}</span>
       </div>
       ${pc?.previousVersion && pc.previousVersion !== pc.version ? `<p class="status-line"><span class="ico">ⓘ</span><span>${esc(t('adm.newPatch', patchName(pc.previousVersion) === patchName(pc.version) ? { from: pc.previousVersion, to: pc.version } : { from: patchName(pc.previousVersion), to: patchName(pc.version) }))}</span></p>` : ''}
+      ${pc?.outdatedBuilds?.length ? `<p class="status-line"><span class="ico">ⓘ</span><span>${esc(t('adm.stdOutdated', { list: pc.outdatedBuilds.map((o) => `${o.n} × Patch ${o.patch}`).join(', ') }))}</span></p>` : ''}
       ${pc?.problems?.length ? `<div class="section-label">${esc(t('adm.problems'))}</div>${problemList(pc.problems)}` : ''}
       ${pc?.newChampions?.length ? `<div class="section-label">${esc(t('adm.newChamps'))}</div>
         <p class="item-legend" style="margin-top:0">${esc(t('adm.newChampsHint'))}</p>
@@ -363,7 +367,9 @@ export async function mount(root) {
     if (kind === 'std') {
       const [name, pos] = key.split('|');
       const lists = Object.fromEntries(LISTS.map((l) => [l, [...form.querySelectorAll(`[data-list="${l}"] .chip`)].map((c) => c.dataset.v)]));
-      stdSet(name, pos, { keystone: v('keystone'), secondary: v('secondary'), spells: [v('spell0'), v('spell1')].filter(Boolean), skill: v('skill'), ...lists });
+      const hadSource = Boolean(stdGet(name, pos)?.src);
+      stdSet(name, pos, stdEdited(stdGet(name, pos), { keystone: v('keystone'), secondary: v('secondary'), spells: [v('spell0'), v('spell1')].filter(Boolean), skill: v('skill'), ...lists }));
+      if (hadSource && !stdGet(name, pos)?.src) form.closest('[data-build]').querySelector('.adm-taken')?.remove(); // it is the operator's own build now
       stdRefresh(name);
       setDirty('std');
       return;
@@ -397,15 +403,46 @@ export async function mount(root) {
 
   /* ---------- standard builds ---------- */
   // One build per champion and role, entered by hand. The roles offered are the ones the champion is rolled on.
+  // (the same fields, in the same order, as the server stores them: lib/admin.js cleanStdBuild)
+  const STD_EXTRA = ['starter', 'fourth'];
+  const STD_STATS = ['roleRate', 'winRate', 'pickRate', 'corePick', 'coreWin', 'runePick'];
   const stdTidy = (raw) => {
     const b = {};
     if (raw?.keystone) b.keystone = raw.keystone;
     if (raw?.secondary) b.secondary = raw.secondary;
     if (raw?.spells?.length) b.spells = raw.spells.slice(0, 2);
     if (raw?.skill) b.skill = raw.skill;
-    for (const l of LISTS) if (raw?.[l]?.length) b[l] = raw[l].slice();
+    for (const l of [...LISTS, ...STD_EXTRA]) if (raw?.[l]?.length) b[l] = raw[l].slice();
+    if (raw?.runes) {
+      const r = {};
+      for (const k of ['primary', 'secondary', 'shards']) if (raw.runes[k]?.length) r[k] = raw.runes[k].slice();
+      if (Object.keys(r).length) b.runes = r;
+    }
+    if (raw?.alts?.length) {
+      b.alts = raw.alts.map((a) => ({ ...(a.label ? { label: a.label } : {}), items: a.items.slice(), ...(a.pick !== undefined ? { pick: a.pick } : {}), ...(a.win !== undefined ? { win: a.win } : {}) }));
+    }
+    if (raw?.stats) {
+      const s = {};
+      for (const k of STD_STATS) if (raw.stats[k] !== undefined) s[k] = raw.stats[k];
+      if (Object.keys(s).length) b.stats = s;
+    }
+    if (raw?.src?.name) {
+      b.src = { name: raw.src.name };
+      for (const k of ['url', 'scope', 'patch', 'date']) if (raw.src[k]) b.src[k] = raw.src[k];
+    }
     return b;
   };
+  // What the form edits. Changing any of it makes a taken-over build the operator's own: the source and its figures
+  // no longer describe it and are dropped (the first items and the fourth-item choices stay, and the small runes
+  // as long as keystone and second tree are the same).
+  const stdBasic = (raw) => JSON.stringify([raw?.keystone || '', raw?.secondary || '', raw?.spells || [], raw?.skill || '', ...LISTS.map((l) => raw?.[l] || [])]);
+  function stdEdited(prev, next) {
+    if (!prev || stdBasic(stdTidy(prev)) === stdBasic(stdTidy(next))) return { ...prev, ...next };
+    const kept = { ...next };
+    for (const l of STD_EXTRA) if (prev[l]?.length) kept[l] = prev[l];
+    if (prev.runes && (prev.keystone || '') === (next.keystone || '') && (prev.secondary || '') === (next.secondary || '')) kept.runes = prev.runes;
+    return kept;
+  }
   const stdGet = (name, pos) => std[name]?.[pos] || null;
   const stdState = (raw) => (raw?.core?.length ? 'full' : raw && Object.keys(raw).length ? 'part' : 'none');
   function stdSet(name, pos, raw) {
@@ -431,6 +468,7 @@ export async function mount(root) {
     const raw = stdGet(c.name, pos) || {};
     const others = POSITIONS.filter((p) => p !== pos && stdState(stdGet(c.name, p)) === 'full');
     return `<div data-build="${esc(`std:${c.name}|${pos}`)}">
+      ${stdTakenHtml(raw)}
       ${buildForm('std', raw)}
       <div class="adm-sfoot">
         ${others.length ? `<span>${esc(t('adm.stdCopy'))}</span>${others.map((p) => `<button type="button" class="btn btn-ghost btn-sm" data-act="std-copy" data-from="${p}"><img src="${ICON[p]}" alt="">${esc(t(`pos.${p}`))}</button>`).join('')}` : ''}
@@ -439,6 +477,72 @@ export async function mount(root) {
         <button type="button" class="btn btn-ghost btn-sm" data-act="std-open" data-pos="${pos}">${esc(t('adm.done'))}</button>
       </div>
     </div>`;
+  }
+
+  // A build taken over from a statistics site: where it is from and what it carries besides the fields below.
+  function stdTakenHtml(raw) {
+    if (!raw.src) return '';
+    const s = raw.stats || {};
+    const pct = (v) => `${new Intl.NumberFormat(getLang(), { maximumFractionDigits: 1 }).format(v)} %`;
+    const facts = [
+      raw.runes ? `${t('build.runes')}: ${[raw.keystone, ...(raw.runes.primary || [])].filter(Boolean).join(', ')} · ${[raw.secondary, ...(raw.runes.secondary || [])].filter(Boolean).join(', ')}${raw.runes.shards?.length ? ` · ${raw.runes.shards.join(', ')}` : ''}` : '',
+      raw.starter?.length ? `${t('adm.stdStarter')}: ${raw.starter.join(', ')}` : '',
+      raw.fourth?.length ? `${t('adm.stdFourth')}: ${raw.fourth.join(', ')}` : '',
+      raw.alts?.length ? `${t('adm.stdAlts')}: ${raw.alts.map((a) => `${a.label ? `${a.label}: ` : ''}${a.items.join(' › ')}`).join(' · ')}` : '',
+      s.winRate !== undefined ? `${t('adm.stdFigures')}: ${[s.winRate !== undefined ? `Win ${pct(s.winRate)}` : '', s.pickRate !== undefined ? `Pick ${pct(s.pickRate)}` : '', s.roleRate !== undefined ? `${t('adm.stdRole')} ${pct(s.roleRate)}` : '', s.corePick !== undefined ? `Core ${pct(s.corePick)} / ${pct(s.coreWin ?? 0)}` : ''].filter(Boolean).join(' · ')}` : '',
+    ].filter(Boolean);
+    return `<div class="adm-taken">
+      <b>${esc(t('adm.stdTaken', { source: raw.src.name, scope: raw.src.scope || '—', patch: raw.src.patch || '—', date: raw.src.date ? new Intl.DateTimeFormat(getLang(), { dateStyle: 'medium' }).format(new Date(`${raw.src.date}T12:00:00Z`)) : '—' }))}</b>
+      ${raw.src.url ? `<a href="${esc(raw.src.url)}" target="_blank" rel="noopener noreferrer">${esc(raw.src.name)} ↗</a>` : ''}
+      <ul>${facts.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
+      <p>${esc(t('adm.stdTakenHint'))}</p>
+    </div>`;
+  }
+
+  // Import of a builds file (see buildimport.js). The builds go into the draft; nothing is stored before "Save".
+  async function importBuilds(fileInput) {
+    const file = fileInput.files?.[0];
+    fileInput.value = '';
+    if (!file) return;
+    let out;
+    try {
+      if (file.size > 5 * 1024 * 1024) throw new Error('too_large');
+      out = convertBuildsFile(JSON.parse(await file.text()), { boughtAs: data.options.boughtAs || {}, champions: champs.map((c) => c.name) });
+      if (!out.info.roles) throw new Error('empty');
+    } catch {
+      toast({ title: t('adm.stdImportBad'), kind: 'error', icon: '!' });
+      return;
+    }
+    let outside = 0;
+    for (const [name, byPos] of Object.entries(out.builds)) {
+      const c = byNorm.get(norm(name));
+      for (const [pos, b] of Object.entries(byPos)) {
+        stdSet(name, pos, b);
+        if (c && !pools[pos]?.has(c.id)) outside += 1;
+      }
+    }
+    let open = 0;
+    for (const c of champs) for (const p of POSITIONS) if (pools[p].has(c.id) && stdState(stdGet(c.name, p)) !== 'full') open += 1;
+    stdImport = { ...out.info, outside, open };
+    stdOpen = null;
+    problems.std = [];
+    dirty.std = true;
+    renderTab();
+    toast({ title: t('adm.stdImported', { roles: out.info.roles, champions: out.info.champions }), icon: '+' });
+  }
+
+  function stdImportHtml() {
+    const i = stdImport;
+    if (!i) return '';
+    const lines = [
+      t('adm.stdImportSum', { roles: i.roles, champions: i.champions, source: i.source, scope: i.scope || '—', patch: i.patch || '—', date: i.date ? new Intl.DateTimeFormat(getLang(), { dateStyle: 'medium' }).format(new Date(`${i.date}T12:00:00Z`)) : '—' }),
+      i.renamed.length ? t('adm.stdImportRenamed', { list: i.renamed.map(([a, b]) => `${a} → ${b}`).join(', ') }) : '',
+      i.outside ? t('adm.stdImportOutside', { n: i.outside }) : '',
+      i.open ? t('adm.stdImportOpen', { n: i.open }) : '',
+      i.skipped.length || i.unknownChampions.length ? t('adm.stdImportSkipped', { list: [...i.unknownChampions, ...i.skipped].slice(0, 12).join(', ') }) : '',
+      t('adm.stdImportSave'),
+    ].filter(Boolean);
+    return `<div class="status-line adm-imported"><span class="ico">ⓘ</span><span>${lines.map((l) => esc(l)).join('<br>')}</span></div>`;
   }
 
   function stdRow(c) {
@@ -462,8 +566,10 @@ export async function mount(root) {
       <div class="adm-toolbar">
         <input class="input" id="adm-sq" type="search" placeholder="${esc(t('adm.search'))}" value="${esc(stdFilter.q)}" autocomplete="off">
         <label class="adm-check"><input type="checkbox" id="adm-smissing" ${stdFilter.missing ? 'checked' : ''}> ${esc(t('adm.stdOnlyMissing'))}</label>
+        <label class="btn btn-outline btn-sm adm-file">${esc(t('adm.stdImport'))}<input type="file" id="adm-simport" accept="application/json,.json" hidden></label>
         <span class="adm-progress" id="adm-sprog">${esc(stdProgress())}</span>
       </div>
+      ${stdImportHtml()}
       ${orphans.length ? `<p class="status-line warn"><span class="ico">!</span><span>${esc(t('adm.stdOrphans', { names: orphans.join(', ') }))} · <button type="button" class="link-btn" data-act="std-orphans">${esc(t('adm.stdOrphansRemove'))}</button></span></p>` : ''}
       <div class="adm-std">${champs.map(stdRow).join('')}</div>
     </div>
@@ -624,6 +730,8 @@ export async function mount(root) {
     } else if (el.id === 'adm-smissing') {
       stdFilter.missing = el.checked;
       applyStdFilter();
+    } else if (el.id === 'adm-simport') {
+      importBuilds(el);
     } else if (el.matches('.chip-input')) {
       addChip(el, { onlyKnown: true });
     } else if (el.closest('.bform')) {
@@ -661,6 +769,24 @@ export async function mount(root) {
     root.querySelector(`[data-build="${CSS.escape(open)}"] input[name="name"]`)?.focus();
   }
 
+  // The changes of the standard builds, a few champions per request: a whole import stays below any size limit.
+  // (Should one part be refused, the parts before it are saved already; the next save sends what is left.)
+  async function saveStdChanges() {
+    const all = stdChanges();
+    let res = null;
+    let part = {};
+    let size = 0;
+    const send = async () => { res = await api('admin/stdbuilds', { method: 'PUT', body: { changes: part } }); part = {}; size = 0; };
+    for (const [name, change] of Object.entries(all)) {
+      const bytes = JSON.stringify(change).length + name.length + 8;
+      if (size && size + bytes > 40_000) await send();
+      part[name] = change;
+      size += bytes;
+    }
+    if (size || !res) await send();
+    return res;
+  }
+
   // After a save the stored check result is refreshed, so the overview shows the current state.
   async function recheck() {
     try {
@@ -676,7 +802,7 @@ export async function mount(root) {
       const res = kind === 'pools'
         ? await api('admin/pools', { method: 'PUT', body: { pools: poolsBody() } })
         : kind === 'std'
-          ? await api('admin/stdbuilds', { method: 'PUT', body: { changes: stdChanges() } })
+          ? await saveStdChanges()
           : await api('admin/funbuilds', { method: 'PUT', body: { funbuilds: builds } });
       adopt(res, [kind]);
       if (kind === 'builds') open = null;

@@ -8,6 +8,7 @@ import { getCore } from '../lib/ddragon.js';
 import { gameData, guideView, invalidateGameData } from '../lib/gamedata.js';
 import { setSetting, deleteSetting } from '../lib/settings.js';
 import { call } from './helpers.js';
+import { convertBuildsFile } from '../public/js/buildimport.js';
 
 let admin; // cookie header
 const adminCookie = (r) => r.setCookie.map((c) => c.split(';')[0]).find((c) => c.startsWith('ls_admin=')) || null;
@@ -211,5 +212,93 @@ test('standard builds: an item that left the game is reported by the patch check
     await call('DELETE', 'admin/overrides/pools', { cookie: admin });
     invalidateGameData();
   }
+});
+
+// A builds file as the owner exports it from a statistics site (two roles, the first with a second build).
+const BUILDS_FILE = {
+  meta: { source: 'op.gg (Ranked Solo/Duo, Emerald+, Global)', patch: '26.23 (op.gg label 16.23)', generated: '2026-12-02' },
+  champions: [{
+    id: 'ahri', name: 'Ahri',
+    roles: [{
+      role: 'MID', roleRate: 100, winRate: 51.4, pickRate: 11.2, sourceUrl: 'https://www.op.gg/champions/ahri/build/mid?tier=emerald_plus',
+      builds: [{
+        label: 'AP',
+        runes: { pick: 61.5, primaryTree: 'Domination', keystone: 'Electrocute', primary: ['Taste of Blood', 'Sixth Sense', 'Ultimate Hunter'], secondaryTree: 'Sorcery', secondary: ['Manaflow Band', 'Transcendence'], shards: ['Adaptive Force', 'Adaptive Force', 'Health Scaling'] },
+        skillMax: 'Q>W>E', summoners: ['Flash', 'Ignite'], starter: ["Doran's Ring", 'Health Potion'], boots: "Sorcerer's Shoes",
+        core: ["Luden's Echo", 'Shadowflame', "Seraph's Embrace"], corePick: 13.2, coreWinRate: 52.8, fourth: ["Rabadon's Deathcap", 'Shadowflame'],
+      }, { label: 'AD', core: ['Lich Bane', 'Void Staff'], corePick: 4.5, coreWinRate: 49.9 }],
+      otherCores: [{ pick: 7.3, winRate: 54.5, items: ["Luden's Echo", 'Shadowflame', "Rabadon's Deathcap"] }, { pick: 1, winRate: 50, items: ["Luden's Echo", 'Shadowflame', "Seraph's Embrace"] }],
+    }, { role: 'SUPPORT', roleRate: 3, winRate: 47, pickRate: 0.2, builds: [{ runes: { keystone: 'Electrocute' }, core: ['Shadowflame'] }], otherCores: [] }],
+  }, { name: 'Somebody Else', roles: [{ role: 'TOP', builds: [{ core: ['Shadowflame'] }] }] }, { name: 'Garen', roles: [{ role: 'TOP', builds: [{ core: [] }] }] }],
+};
+
+test('builds file: converted to standard builds, with the figures and their source', async () => {
+  const core = await getCore();
+  const { builds, info } = convertBuildsFile(BUILDS_FILE, { boughtAs: Object.fromEntries(core.boughtAs), champions: core.champions.map((c) => c.name) });
+  assert.deepEqual(Object.keys(builds), ['Ahri']);
+  assert.deepEqual(Object.keys(builds.Ahri), ['MIDDLE', 'UTILITY'], 'the roles under the names the game uses');
+  const mid = builds.Ahri.MIDDLE;
+  assert.equal(mid.keystone, 'Electrocute');
+  assert.equal(mid.secondary, 'Sorcery');
+  assert.equal(mid.skill, 'Q > W > E');
+  assert.deepEqual(mid.core, ["Luden's Echo", 'Shadowflame', "Archangel's Staff"], 'a grown item under the name it is bought as');
+  assert.deepEqual(info.renamed, [["Seraph's Embrace", "Archangel's Staff"]]);
+  assert.deepEqual(mid.fourth, ["Rabadon's Deathcap"], 'what is in the core already is no choice for the fourth item');
+  assert.deepEqual(mid.boots, ["Sorcerer's Shoes"]);
+  assert.deepEqual(mid.runes, { primary: ['Taste of Blood', 'Sixth Sense', 'Ultimate Hunter'], secondary: ['Manaflow Band', 'Transcendence'], shards: ['Adaptive Force', 'Adaptive Force', 'Health Scaling'] });
+  assert.deepEqual(mid.alts, [{ items: ['Lich Bane', 'Void Staff'], label: 'AD', pick: 4.5, win: 49.9 }, { items: ["Luden's Echo", 'Shadowflame', "Rabadon's Deathcap"], pick: 7.3, win: 54.5 }], 'the other build first; the main core is not repeated');
+  assert.deepEqual(mid.stats, { roleRate: 100, winRate: 51.4, pickRate: 11.2, corePick: 13.2, coreWin: 52.8, runePick: 61.5 });
+  assert.deepEqual(mid.src, { name: 'OP.GG', url: 'https://www.op.gg/champions/ahri/build/mid?tier=emerald_plus', scope: 'Ranked Solo/Duo, Emerald+, Global', patch: '26.23', date: '2026-12-02' });
+  assert.deepEqual(info.unknownChampions, ['Somebody Else']);
+  assert.deepEqual(info.skipped, ['Garen TOP'], 'a role without a core is left out');
+  assert.equal(info.roles, 2);
+  assert.throws(() => convertBuildsFile({ builds: [] }), /unknown_format/);
+  assert.throws(() => convertBuildsFile({ champions: [] }), /no_source/, 'a file that does not say where it is from is not taken');
+
+  // the converted builds pass the server's check and are stored as they are
+  const saved = await putStd(builds);
+  assert.equal(saved.status, 200, JSON.stringify(saved.body.problems));
+  assert.deepEqual(saved.body.stdbuilds.builds.Ahri.MIDDLE, mid);
+  assert.equal(saved.body.options.boughtAs.muramana, 'Manamune');
+
+  // what the player gets: the whole page, the figures and the source
+  const db = await getDb();
+  const tip = guideView(await gameData(db, { fresh: true }), core, null, { championId: 'Ahri', position: 'MIDDLE', spinType: 'normal' });
+  assert.deepEqual(tip.runes.primary.map((r) => r.name), ['Taste of Blood', 'Sixth Sense', 'Ultimate Hunter']);
+  assert.ok(tip.runes.primary[0].img.includes('perk-images'));
+  assert.deepEqual(tip.runes.shards.map((x) => x.name), ['Adaptive Force', 'Adaptive Force', 'Health Scaling']);
+  assert.ok(tip.runes.shards[0].img.endsWith('StatModsAdaptiveForceIcon.png'));
+  assert.deepEqual(tip.starter.map((i) => i.name), ["Doran's Ring", 'Health Potion']);
+  assert.deepEqual(tip.fourth.map((i) => i.name), ["Rabadon's Deathcap"]);
+  assert.deepEqual(tip.alts.map((a) => [a.label, a.items.length, a.pick, a.win]), [['AD', 2, 4.5, 49.9], [null, 3, 7.3, 54.5]]);
+  assert.deepEqual(tip.stats, mid.stats);
+  assert.equal(tip.src.name, 'OP.GG');
+
+  // only sound extras are saved
+  for (const [extra, expected] of [
+    [{ runes: { primary: ['No Such Rune'] } }, 'No Such Rune'],
+    [{ runes: { shards: ['Luck'] } }, 'Luck'],
+    [{ starter: ['Imaginary Potion'] }, 'Imaginary Potion'],
+    [{ alts: [{ items: ['Imaginary Blade'] }] }, 'Imaginary Blade'],
+    [{ alts: [{ items: [] }] }, 'expected form'],
+    [{ stats: { winRate: 140 } }, 'expected form'],
+    [{ src: { name: 'OP.GG', url: 'javascript:alert(1)' } }, 'expected form'],
+    [{ src: { name: 'OP.GG', date: 'yesterday' } }, 'expected form'],
+  ]) {
+    const refused = await putStd({ Ahri: { MIDDLE: { core: ['Shadowflame'], ...extra } } });
+    assert.equal(refused.status, 400, JSON.stringify(extra));
+    assert.ok(refused.body.problems.some((p) => p.message.includes(expected)), `${expected}: ${JSON.stringify(refused.body.problems)}`);
+  }
+
+  // a later patch: the builds stay, and the check says that a fresh import is due
+  const check = await call('POST', 'admin/patch-check', { cookie: admin });
+  assert.deepEqual(check.body.outdatedBuilds, [], 'builds of the current patch are up to date');
+  await setSetting(db, 'stdbuilds', { builds: { Ahri: { MIDDLE: { ...mid, src: { ...mid.src, patch: '26.22' } } } } });
+  invalidateGameData();
+  const later = await call('POST', 'admin/patch-check', { cookie: admin });
+  assert.deepEqual(later.body.outdatedBuilds, [{ patch: '26.22', n: 1 }]);
+  assert.equal(later.body.ok, true, 'that is a reminder, not a problem');
+  await deleteSetting(db, 'stdbuilds');
+  invalidateGameData();
 });
 
