@@ -337,7 +337,8 @@ export async function mount(root) {
           <input class="input" name="entry" list="adm-champs" placeholder="${esc(t('adm.champion'))}" required autocomplete="off" aria-label="${esc(t('adm.champion'))}">
           <button class="btn btn-outline btn-sm" type="submit">${esc(t('adm.newBuild'))}</button>
         </form>
-        <p class="adm-imp"><label class="btn btn-outline btn-sm adm-file">${esc(t('adm.funImport'))}<input type="file" id="adm-fimport" accept="application/json,.json" hidden></label></p>
+        <p class="adm-imp"><label class="btn btn-outline btn-sm adm-file">${esc(t('adm.funImport'))}<input type="file" id="adm-fimport" accept="application/json,.json" hidden></label>
+          ${funTaken().length ? `<button type="button" class="link-btn" data-act="fun-remove-taken">${esc(t('adm.funRemoveTaken'))}</button>` : ''}</p>
         ${funImportHtml()}
         <div class="adm-builds">${curated.map(([key, raw]) => buildRow('curated', key, raw)).join('')}</div>
       </div>
@@ -401,6 +402,9 @@ export async function mount(root) {
     renderTab();
     toast({ title: t('adm.funImported', { builds: out.info.builds, champions: out.info.champions }), icon: '+' });
   }
+
+  // The fun builds taken over from community guides: they are the ones that name whose idea they are.
+  const funTaken = () => Object.keys(builds.curated).filter((k) => builds.curated[k]?.by);
 
   // Imported builds made only for positions their champion is not rolled on (they would never come up).
   const funOutside = () => (funImport?.entries || []).filter((e) => e.roles.length && !e.roles.some((p) => pools[p].has(byNorm.get(norm(e.champion))?.id)));
@@ -757,6 +761,18 @@ export async function mount(root) {
       const form = b.closest('.bform');
       b.closest('.chip').remove();
       syncForm(form);
+    } else if (act === 'fun-remove-taken') {
+      // the counterpart of the import: all fun builds taken over leave the draft at once; nothing is stored before "Save"
+      const keys = funTaken();
+      const sources = [...new Set(keys.map((k) => builds.curated[k].by.source).filter(Boolean))].join(', ') || '—';
+      if (!(await confirmDialog(t('adm.funRemoveTakenConfirm', { n: keys.length, source: sources }), { ok: t('adm.stdRemoveTakenOk') }))) return;
+      for (const k of keys) delete builds.curated[k];
+      funImport = null;
+      open = null;
+      problems.builds = [];
+      dirty.builds = true;
+      renderTab();
+      toast({ title: t('adm.funRemovedTaken', { n: keys.length }), icon: '−' });
     } else if (act === 'fun-add-roles') {
       // the roles the imported builds are made for go into the draft of the pools; the operator saves them there
       let n = 0;

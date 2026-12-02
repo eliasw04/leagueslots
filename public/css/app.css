@@ -1214,7 +1214,7 @@ table.adm-policy { width: 100%; border-collapse: collapse; }
 .adm-sfoot .btn img { width: 16px; height: 16px; margin-right: 6px; }
 .adm-progress { margin-left: auto; color: var(--muted); font-size: 15px; }
 .adm-file { cursor: pointer; }
-.adm-imp { margin: 0 0 14px; }
+.adm-imp { margin: 0 0 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .adm-credit a { color: var(--cyan); }
 .r-idea { margin: -4px 0 14px; color: var(--fg-2); }
 .adm-imported { align-items: flex-start; line-height: 1.5; }
