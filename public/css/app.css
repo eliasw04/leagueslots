@@ -325,7 +325,9 @@ label.field { display: grid; gap: 6px; font: 700 13px/1 var(--body); letter-spac
 .rl-head { align-self: start; margin-top: 4.4cqh; display: grid; justify-items: center; gap: max(6px, 1.1cqh); }
 .rl-foot { align-self: end; margin-bottom: 4.6cqh; padding: 0 12px; text-align: center; opacity: 0; transform: translateY(8px); transition: opacity .4s ease .16s, transform .55s cubic-bezier(.2, .8, .2, 1) .16s;
   color: var(--fg-2); font: 700 clamp(9px, 1.95cqh, 13px)/1.3 var(--body); letter-spacing: .2em; text-transform: uppercase; text-shadow: 0 1px 8px rgba(0, 0, 0, .8); }
-.reel-layer.on .rl-role, .reel-layer.on .rl-foot { opacity: 1; transform: none; }
+.rl-sub { color: var(--gold); font: 700 clamp(9px, 1.75cqh, 12px)/1.2 var(--body); letter-spacing: .24em; text-transform: uppercase; text-shadow: 0 1px 8px rgba(0, 0, 0, .8); white-space: nowrap;
+  opacity: 0; transform: translateY(-6px); transition: opacity .4s ease .3s, transform .5s cubic-bezier(.2, .8, .2, 1) .3s; }
+.reel-layer.on .rl-role, .reel-layer.on .rl-sub, .reel-layer.on .rl-foot { opacity: 1; transform: none; }
 .rl-emblem.away { visibility: hidden; } /* on its way up from the map (see lift in stage.js) */
 /* the role's ring on the map makes way: its emblem stands at the head of the reel now */
 .board.rift3d .rings { transition: opacity .3s ease; }
@@ -1549,4 +1551,46 @@ table.adm-policy { width: 100%; border-collapse: collapse; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}
+
+/* ---------- the big stage (play page) ----------
+   The map is the page: edge to edge, right under the menu.
+   - A wide window: it fills the whole window; the tools float over its top edge, the control bar over its lower edge.
+   - A narrower window (a tablet held upright): the control bar is a card below the map.
+   - A phone: the tools are below the map too; what is being rolled is written over the map's top edge.
+   A result is a page of its own as before, with the map small in its head. */
+main.wide { max-width: none; padding: 0 0 40px; }
+main.wide .arena { max-width: none; position: relative; --dock-h: 0px; --world: min(165cqw, 240cqh); --cy: 50cqh; --stage-h: clamp(360px, min(calc(100vh - var(--nav-h) - 236px), 78vw), 900px); }
+@supports (height: 100svh) { main.wide .arena { --stage-h: clamp(360px, min(calc(100svh - var(--nav-h) - 236px), 78vw), 900px); } }
+/* everything but the map keeps the page's width and margins */
+main.wide .arena > * { width: min(1240px, calc(100% - var(--gutter-l) - var(--gutter-r))); margin-left: auto; margin-right: auto; }
+main.wide .arena > #slot-main { width: 100%; }
+main.wide .arena.has-result { padding-top: 26px; }
+main.wide #slot-main .board.rift3d { width: 100%; min-width: 0; height: var(--stage-h); aspect-ratio: auto; margin: 0; border-radius: 0; border-width: 0 0 1px; box-shadow: none; }
+main.wide #slot-main .board.rift3d > .world { width: var(--world); left: calc(50cqw - var(--world) * .49); top: calc(var(--cy) - var(--world) * .5625 * .5); }
+/* darker towards the top and the lower edge, where the tools and the control bar stand over the map */
+main.wide #slot-main .board.rift3d::after { background: linear-gradient(180deg, rgba(2, 5, 8, .62), transparent 17%, transparent 76%, rgba(2, 5, 8, .66)), radial-gradient(ellipse at 50% 44%, transparent 50%, rgba(2, 5, 8, .62) 100%); }
+/* the tools, and while a roll runs its caption, stand over the top edge of the map */
+main.wide .arena:not(.has-result) > .a-head { position: absolute; left: 0; right: 0; top: 14px; z-index: 9; width: auto; margin: 0; padding: 0 var(--gutter-r) 0 var(--gutter-l); pointer-events: none; }
+main.wide .arena:not(.has-result) > .a-head > * { pointer-events: auto; }
+main.wide .arena:not(.has-result) .a-title { text-shadow: 0 2px 14px rgba(0, 0, 0, .85), 0 0 3px rgba(0, 0, 0, .6); }
+/* what stands in the stage keeps clear of a control bar that floats over it (--dock-h, set by the page) */
+main.wide #slot-main .reel-layer { padding-bottom: var(--dock-h); }
+main.wide #slot-main .slots-layer { bottom: calc(var(--dock-h) + 3%); height: min(34%, 300px); }
+main.wide #slot-main .intro-text { bottom: calc(var(--dock-h) + 9%); }
+
+@media (min-width: 1181px) and (min-height: 600px) {
+  /* the map fills the window; map and control bar share one place, the bar at its lower edge */
+  main.wide .arena:not(.has-result) { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 16px; --stage-h: max(560px, calc(100vh - var(--nav-h))); --cy: calc((100cqh - var(--dock-h) + 64px) / 2); }
+  @supports (height: 100svh) { main.wide .arena:not(.has-result) { --stage-h: max(560px, calc(100svh - var(--nav-h))); } }
+  main.wide .arena:not(.has-result) > #slot-main { grid-area: 1 / 1; }
+  main.wide .arena:not(.has-result) > .dock { grid-area: 1 / 1; align-self: end; margin-bottom: 16px; z-index: 9; background: rgba(6, 16, 20, .9); box-shadow: 0 18px 50px rgba(0, 0, 0, .55); }
+}
+@media (max-width: 640px) {
+  main.wide .arena { --stage-h: clamp(240px, 38vh, 380px); --world: min(205cqw, 250cqh); --cy: 49cqh; gap: 12px; }
+  @supports (height: 100svh) { main.wide .arena { --stage-h: clamp(240px, 38svh, 380px); } }
+  main.wide .arena.has-result { padding-top: 16px; }
+  /* the tools stand below the map; only the caption of a running roll is written over the map's top edge */
+  main.wide .arena:not(.has-result) > .a-head { position: static; order: 2; width: min(1240px, calc(100% - var(--gutter-l) - var(--gutter-r))); margin: 0 auto; padding: 0; pointer-events: auto; }
+  main.wide .arena.on-air .a-title { position: absolute; left: 12px; right: 12px; top: 10px; z-index: 9; }
 }

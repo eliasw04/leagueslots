@@ -126,6 +126,9 @@ export async function mount(root, { params }) {
     </aside>`;
 
   const board = $('#board', root);
+  // The play page is as wide as the window: the map runs from edge to edge (see "the big stage" in app.css).
+  const page = document.getElementById('view');
+  page.classList.add('wide');
   sfx.preloadRoll();
   const serverTheme = state.config?.mapTheme; // follows League's own winter map
   const stage = createStage(board, { onBadge: (pos) => pickRole(pos), theme: mapTheme(serverTheme) });
@@ -183,7 +186,20 @@ export async function mount(root, { params }) {
     if (!onAir) head.parentElement.style.minHeight = '';
     arena.classList.toggle('on-air', onAir);
     root.querySelector('.head-roll').hidden = big;
+    fitStage();
   }
+
+  // On a wide window the control bar floats over the lower edge of the map. What stands in the stage (the reels,
+  // the champion's name, the middle of the map) keeps clear of it: the page says how much room the bar takes.
+  const floatingDock = window.matchMedia('(min-width: 1181px) and (min-height: 600px)');
+  const dock = $('#dock', root);
+  function fitStage() {
+    const floats = floatingDock.matches && !arena.classList.contains('has-result');
+    arena.style.setProperty('--dock-h', floats ? `${dock.offsetHeight + 16}px` : '0px');
+  }
+  const dockSizes = window.ResizeObserver ? new ResizeObserver(fitStage) : null;
+  dockSizes?.observe(dock);
+  window.addEventListener('resize', fitStage);
 
   function syncControls() {
     // As a roll starts, the row above the stage keeps the height it has with the tools (on a phone they may fill two
@@ -390,8 +406,10 @@ export async function mount(root, { params }) {
     teamBody.innerHTML = '';
     if (animating) {
       ambience(null);
+      // While the champion is drawn the reel fills the stage and carries its own heading (the role, and what is
+      // happening); the page keeps the sentence for screen readers only.
       head.innerHTML = rolling && rolling !== 'role'
-        ? plainHead(t('roll.e2'), esc(t('roll.h2', { position: t(`pos.${rolling}`) })).replace(/^([^.。]+)/, '<em>$1</em>'))
+        ? quietHead(`${t('roll.e2')} – ${t('roll.h2', { position: t(`pos.${rolling}`) })}`)
         : plainHead(t('roll.e1'), esc(t('roll.h1')));
       body.innerHTML = '';
       return;
@@ -556,7 +574,7 @@ export async function mount(root, { params }) {
     // the middle and stand still for a moment. Then the roll sound starts and the reel runs by it: rattle, five
     // clunks (one card each), a pause, the reveal.
     const reel = mountReel(stage.reelLayer, {
-      cards, head: { icon: ICON[s.position], title: t(`pos.${s.position}`) },
+      cards, head: { icon: ICON[s.position], title: t(`pos.${s.position}`), sub: t('roll.e2') },
       foot: t('side.poolLine', { n: rolePool.length, pct: goldPct() }),
     });
     if (!skip.skipped) {
@@ -1220,6 +1238,9 @@ export async function mount(root, { params }) {
     sfx.stopRoll();
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('click', closePlanInfo);
+    window.removeEventListener('resize', fitStage);
+    dockSizes?.disconnect();
+    page.classList.remove('wide');
     document.body.classList.remove('drawer-open');
     ambience(null);
   };

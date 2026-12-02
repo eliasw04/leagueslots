@@ -208,7 +208,7 @@ export function prepareReel({ pool, winner, goldRate = 0.1 }) {
 // The solo reel takes the whole stage: the role it draws for at the top, the cards in a band across the middle
 // with the marker at its centre, a line about the pool at the bottom. mountReel puts it on the stage, standing
 // still on its first cards; `run` then spins it.
-// head: { icon, title } – the role the champion is drawn for. foot: one line of text.
+// head: { icon, title, sub } – the role the champion is drawn for and a line on what is happening. foot: one line of text.
 // run({ skip, clock, onTick, onFocus, gold }):
 //   clock: seconds since the roll sound started (the audio clock when the sample plays, else the wall clock).
 //   onTick fires for every card passing the marker (for the built-in tick when the sample is not playing).
@@ -218,7 +218,7 @@ export function prepareReel({ pool, winner, goldRate = 0.1 }) {
 const CARD_SHAPE = 1.2; // a card's height by its width (the picture is square, the name plate is the rest)
 export function mountReel(layer, { pool, winner, cards, goldRate = 0.1, head = null, foot = '' }) {
   layer.classList.remove('gold', 'charging', 'focus', 'done');
-  layer.innerHTML = `${head ? `<div class="rl-head"><span class="rl-emblem"><img src="${esc(head.icon)}" alt=""></span><b class="rl-role">${esc(head.title)}</b></div>` : '<span></span>'}
+  layer.innerHTML = `${head ? `<div class="rl-head"><span class="rl-emblem"><img src="${esc(head.icon)}" alt=""></span><b class="rl-role">${esc(head.title)}</b>${head.sub ? `<small class="rl-sub">${esc(head.sub)}</small>` : ''}</div>` : '<span></span>'}
     <div class="rl-window"><div class="reel-frame"><div class="reel-strip"></div></div><div class="marker"></div></div>
     ${foot ? `<div class="rl-foot">${esc(foot)}</div>` : '<span></span>'}`;
   const frame = layer.querySelector('.reel-frame');
