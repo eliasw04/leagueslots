@@ -168,26 +168,27 @@ Niederlage oder nicht erfüllte Challenge: 0. Jede Vergabe ist als Buchung in `p
   Challenge bleibt dann offen.
 - Im Team bekommt jedes verbundene Mitglied seine eigene Challenge und wird einzeln geprüft.
 
-**Plan B (Solo, abschaltbar über den Schalter „Plan B" über der Bühne).** In der Championauswahl bekommt man nicht
-immer die erste Rolle, und ein Champion kann gebannt oder vergeben sein. Ein Solo-Roll bringt deshalb zusätzlich mit:
-- **Plan B:** eine Zweitrolle mit eigenem Champion. Sie stammt aus den gewählten Rollen; ist nur eine Rolle gewählt,
+**2nd Role (Solo; standardmäßig an, abschaltbar über den Schalter „2nd Role" über der Bühne; im Code „Plan B").** In
+der Championauswahl bekommt man nicht immer die erste Rolle, und ein Champion kann gebannt oder vergeben sein. Ein
+Solo-Roll bringt deshalb zusätzlich mit:
+- **2nd Role:** eine Zweitrolle mit eigenem Champion. Sie stammt aus den gewählten Rollen; ist nur eine Rolle gewählt,
   aus allen übrigen.
 - **Ersatz:** je ein weiterer Champion für die erste und für die zweite Rolle.
 
 Alle vier Champions sind verschieden und werden wie der Roll selbst auf dem Server gezogen (`rollPlan` in
 `lib/spin.js`). Die Challenge speichert sie (`challenges.alts`). Gewertet wird das erste Spiel mit einem der Champions:
-- Champion der ersten Rolle auf der ersten Rolle, oder Plan-B-Champion auf der Zweitrolle: zählt wie bisher.
+- Champion der ersten Rolle auf der ersten Rolle, oder der Champion der 2nd Role auf der Zweitrolle: zählt wie bisher.
 - Ein Ersatz zählt nur, wenn der Champion davor in diesem Spiel **gebannt** war (von einem der Teams) oder **vergeben**
   (ein Mitspieler spielt ihn; ein Gegner nur in Warteschlangen mit Draft: 400, 420, 440). Geprüft wird das an den
   Match-Daten (`unavailable` in `lib/verify.js`). Ein Ersatz, der gespielt wird, obwohl der Champion frei war, wird wie
   ein Spiel mit irgendeinem anderen Champion ignoriert; die Challenge bleibt offen.
 - Die Punkte hängen nur von der Art des Spins ab (+50 / +200). Ein Gold Spin ist für alle vier Champions gold: jeder
   hat seinen eigenen Fun Build, und geprüft wird der Build des Champions, der gespielt wurde.
-- Wurde über Plan B oder einen Ersatz gewertet, trägt die Challenge danach den gespielten Champion (Sammlung, Verlauf
+- Wurde über die 2nd Role oder einen Ersatz gewertet, trägt die Challenge danach den gespielten Champion (Sammlung, Verlauf
   und Rangliste nennen also den Champion, mit dem gewonnen wurde); der Prüfbericht sagt, warum er zählte.
 
 Was das System nicht sehen kann: für welche Rolle man sich in der Warteschlange angemeldet hat. Es sieht nur die
-gespielte Rolle. Wer möchte, kann also die Zweitrolle zuerst anmelden und Plan B spielen.
+gespielte Rolle. Wer möchte, kann also die Zweitrolle zuerst anmelden und die 2nd Role spielen.
 
 **Fun-Build-Prüfung (Gold Spin).** Vorgaben werden beim Spin eingefroren und gelten auch nach einem Patch weiter.
 Geprüft wird:

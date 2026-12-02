@@ -82,7 +82,11 @@ export async function mount(root, { params }) {
           <span class="room-chip" id="roomchip" hidden></span>
           <button class="chip-btn" data-drawer="pool">${esc(t('side.pool'))} <b id="pool-count"></b></button>
           <button class="chip-btn" data-drawer="hist">${esc(t('hist.open'))} <b id="hist-count"></b></button>
-          <button class="chip-btn plan-chip" id="planb" aria-pressed="false" title="${esc(t('plan.hint'))}">${esc(t('plan.toggle'))}<i class="sw" aria-hidden="true"></i></button>
+          <span class="plan-group" id="plan-group">
+            <button class="chip-btn plan-chip" id="planb" aria-pressed="false">${esc(t('plan.toggle'))}<i class="sw" aria-hidden="true"></i></button>
+            <button class="info-dot" id="plan-info" aria-expanded="false" aria-controls="plan-pop" aria-label="${esc(t('plan.infoLabel'))}">i</button>
+            <span class="info-pop" id="plan-pop" role="note">${esc(t('plan.info'))}</span>
+          </span>
           <div class="stage-slot mini" id="slot-mini" hidden></div>
           <button class="btn-roll js-roll head-roll" hidden>${esc(t('roll'))}</button>
         </div>
@@ -190,13 +194,14 @@ export async function mount(root, { params }) {
     root.querySelectorAll('#mode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
     $('#sizes', root).hidden = mode !== 'team';
     root.querySelectorAll('#sizes button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.size) === teamSize)));
-    // Plan B is a choice for solo rolls, made on the start screen. In team mode the switch stays in its place,
-    // greyed out: the row above the stage keeps its height (on a narrow phone the chips fill two lines), so the
-    // stage does not jump when the mode changes.
+    // "2nd Role" (Plan B) is a choice for solo rolls, made on the start screen. In team mode the switch stays in its
+    // place, greyed out: the row above the stage keeps its height (on a narrow phone the chips fill two lines), so
+    // the stage does not jump when the mode changes.
     const planChip = $('#planb', root);
-    planChip.hidden = mode === 'solo' && Boolean(soloView());
+    $('#plan-group', root).hidden = mode === 'solo' && Boolean(soloView());
     planChip.disabled = mode !== 'solo';
     planChip.setAttribute('aria-pressed', String(planOn && mode === 'solo'));
+    if (animating) planInfo(false);
     $('#sound', root).textContent = `${t('sound')}: ${sfx.soundOn() ? t('on') : t('off')}`;
     $('#sound', root).setAttribute('aria-pressed', String(sfx.soundOn()));
     // Winter map: offered during the winter season only.
@@ -296,12 +301,14 @@ export async function mount(root, { params }) {
     const by = (slot) => plan.find((a) => a.slot === slot);
     const tile = (x, slot, first) => {
       const reserve = slot.endsWith('2');
-      const label = reserve ? t('plan.reserve') : `${t(slot === 'a' ? 'plan.a' : 'plan.b')} · ${t(`pos.${x.position}`)}`; // (a reserve is for the role next to it)
-      const tip = reserve ? t('plan.for', { champion: first.champion.name }) : slot === 'b' ? t('plan.second') : '';
+      // "1st Role · Mid", "2nd Role · ADC"; a reserve is for the role next to it. (On a phone the role's name is left
+      // out: its emblem is on the picture.)
+      const label = reserve ? esc(t('plan.reserve')) : `${esc(t(slot === 'a' ? 'plan.a' : 'plan.b'))}<span class="pt-role"> · ${esc(t(`pos.${x.position}`))}</span>`;
+      const tip = reserve ? t('plan.for', { champion: first.champion.name }) : t(`pos.${x.position}`);
       // (the name in full for a narrow tile that cuts it short, and what the pick is for)
       return `<button class="plan-tile ${reserve ? 'reserve' : ''} ${x.spinType === 'gold' ? 'gold' : ''}" data-plan="${slot}" aria-pressed="${planSel === slot}" title="${esc(`${x.champion.name}${tip ? ` – ${tip}` : ''}`)}">
           <span class="pt-pic"><img src="${esc(x.champion.img)}" alt=""><img class="pt-pos" src="${ICON[x.position]}" alt=""></span>
-          <span class="pt-text"><small>${esc(label)}</small><b>${esc(x.champion.name)}</b></span>
+          <span class="pt-text"><small>${label}</small><b>${esc(x.champion.name)}</b></span>
         </button>`;
     };
     const pair = (first, slot, reserve) => (first ? `<div class="plan-pair">${tile(first, slot)}${reserve ? `<span class="plan-or" aria-hidden="true">›</span>${tile(reserve, reserve.slot, first)}` : ''}</div>` : '');
@@ -403,7 +410,7 @@ export async function mount(root, { params }) {
     if (!plan?.some((a) => a.slot === planSel)) planSel = 'a';
     const pick = shownPick(view);
     const first = planSel === 'a2' ? spin : plan?.find((a) => a.slot === 'b'); // the champion a reserve stands in for
-    const eyebrow = planSel === 'b' ? `${t('plan.b')} · ${t('plan.second')}`
+    const eyebrow = planSel === 'b' ? t('plan.b')
       : planSel !== 'a' ? t('plan.for', { champion: first?.champion.name || '' })
         : kind === 'practice' ? `${t('spin.practice')}${gold ? ` · ★ ${t('spin.gold')}` : ''}`
           : kind === 'recent' ? t(`status.${spin.status}`)
@@ -1040,12 +1047,39 @@ export async function mount(root, { params }) {
     planOn = !planOn;
     store.set('ls_plan', planOn);
     syncControls();
-    // says what the switch does (not again while that toast is still up, should somebody flick the switch)
+    // a short word that it took (not again while that toast is still up, should somebody flick the switch); what
+    // the switch is for stands behind the info point next to it
     if (Date.now() - planToastAt > 4500) {
       planToastAt = Date.now();
-      toast({ title: t(planOn ? 'plan.line' : 'plan.off'), sub: planOn ? t('plan.rule') : '', icon: 'B' });
+      toast({ title: t(planOn ? 'plan.on' : 'plan.off'), icon: '2' });
     }
   });
+  // The info point next to the switch: one sentence on what "2nd Role" is. It shows while the pointer is on the
+  // point, and stays open after a tap or click until the next one (anywhere).
+  const planGroup = $('#plan-group', root);
+  const planPop = $('#plan-pop', root);
+  function planInfo(open, how = 'open') {
+    if (!open) planGroup.classList.remove('open', 'peek'); else planGroup.classList.add(how);
+    const shown = planGroup.classList.contains('open') || planGroup.classList.contains('peek');
+    $('#plan-info', root).setAttribute('aria-expanded', String(shown));
+    if (!shown) return;
+    // centred under the switch, but never over the edge of the window
+    planPop.style.transform = 'translateX(-50%)';
+    const r = planPop.getBoundingClientRect();
+    const shift = Math.max(0, 12 - r.left) - Math.max(0, r.right - (document.documentElement.clientWidth - 12));
+    planPop.style.transform = `translateX(calc(-50% + ${shift.toFixed(0)}px))`;
+  }
+  $('#plan-info', root).addEventListener('click', (e) => {
+    e.stopPropagation();
+    const open = !planGroup.classList.contains('open');
+    planInfo(false);
+    if (open) planInfo(true);
+  });
+  $('#plan-info', root).addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') planInfo(true, 'peek'); });
+  $('#plan-info', root).addEventListener('pointerleave', () => { planGroup.classList.remove('peek'); planInfo(planGroup.classList.contains('open')); });
+  // (a tap anywhere else closes it, and so does a tap on the explanation itself)
+  const closePlanInfo = (e) => { if (planGroup.classList.contains('open') && (!planGroup.contains(e.target) || planPop.contains(e.target))) planInfo(false); };
+  document.addEventListener('click', closePlanInfo);
   $('#sound', root).addEventListener('click', () => { sfx.setSound(!sfx.soundOn()); syncControls(); });
   $('#winter', root).addEventListener('click', () => {
     setMapTheme(mapTheme(serverTheme) === 'winter' ? 'classic' : 'winter', serverTheme);
@@ -1087,7 +1121,11 @@ export async function mount(root, { params }) {
   root.querySelectorAll('[data-drawer]').forEach((b) => b.addEventListener('click', () => setDrawer(true, b.dataset.drawer)));
   $('#drawer-x', root).addEventListener('click', () => setDrawer(false));
   $('#drawer-bg', root).addEventListener('click', () => setDrawer(false));
-  const onKey = (e) => { if (e.key === 'Escape' && drawerOpen) setDrawer(false); };
+  const onKey = (e) => {
+    if (e.key !== 'Escape') return;
+    if (planGroup.classList.contains('open')) planInfo(false);
+    else if (drawerOpen) setDrawer(false);
+  };
   document.addEventListener('keydown', onKey);
 
   // One click handler for everything that is re-rendered.
@@ -1181,6 +1219,7 @@ export async function mount(root, { params }) {
     endArrival();
     sfx.stopRoll();
     document.removeEventListener('keydown', onKey);
+    document.removeEventListener('click', closePlanInfo);
     document.body.classList.remove('drawer-open');
     ambience(null);
   };

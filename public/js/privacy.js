@@ -30,7 +30,7 @@ const DE = (contact) => `
     <li><code>ls_session</code> – hält dich angemeldet (30 Tage, HttpOnly). Auf dem Server liegt nur ein Hash davon.</li>
     <li><code>ls_in</code> – merkt nur, dass in diesem Browser jemand angemeldet ist (30 Tage, Inhalt „1“). So fragt die Seite den Server nur bei angemeldeten Nutzern nach dem Konto; Zugriff gibt dieses Cookie keinen.</li>
     <li><code>ls_oauth</code> – schützt die Riot-Anmeldung vor Fälschung (10 Minuten).</li>
-    <li>Im lokalen Speicher deines Browsers merken wir uns Sprache, Sound, Positionsfilter, Spielmodus, den Plan-B-Schalter, Teamgröße, Sammlungsfilter, den Gold-Spin-Zähler ohne Account und Zugangsschlüssel zu Team-Räumen. Außerdem liegt dort dein Roll-Verlauf (die letzten 20 Rolls mit Builds). Diese Daten verlassen dein Gerät nicht.</li>
+    <li>Im lokalen Speicher deines Browsers merken wir uns Sprache, Sound, Positionsfilter, Spielmodus, den Schalter „2nd Role“, Teamgröße, Sammlungsfilter, den Gold-Spin-Zähler ohne Account und Zugangsschlüssel zu Team-Räumen. Außerdem liegt dort dein Roll-Verlauf (die letzten 20 Rolls mit Builds). Diese Daten verlassen dein Gerät nicht.</li>
   </ul>
   <p>Es gibt keine Werbe- oder Analyse-Cookies und kein Tracking.</p>
 
@@ -76,7 +76,7 @@ const EN = (contact) => `
     <li><code>ls_session</code> – keeps you signed in (30 days, HttpOnly). The server only keeps a hash of it.</li>
     <li><code>ls_in</code> – only notes that somebody is signed in in this browser (30 days, content “1”). This way the page asks the server for the account only for signed-in users; the cookie gives no access to anything.</li>
     <li><code>ls_oauth</code> – protects the Riot sign-in against forgery (10 minutes).</li>
-    <li>Your browser’s local storage remembers language, sound, position pools, play mode, the Plan B switch, team size, collection filter, the guest Gold Spin counter and team room keys. It also holds your roll history (your last 20 rolls with their builds). This data never leaves your device.</li>
+    <li>Your browser’s local storage remembers language, sound, position pools, play mode, the 2nd Role switch, team size, collection filter, the guest Gold Spin counter and team room keys. It also holds your roll history (your last 20 rolls with their builds). This data never leaves your device.</li>
   </ul>
   <p>There are no advertising or analytics cookies and no tracking.</p>
 
