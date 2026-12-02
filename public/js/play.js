@@ -832,7 +832,7 @@ export async function mount(root, { params }) {
       if (d.you) {
         remember({
           id: `r-${room.code}-${spin.seq}`, at: spin.at || new Date().toISOString(), kind: 'room', room: room.code,
-          picks: spin.slots.map((x, i) => pickOf(x, i, { scored: Boolean(x.scored), who: x.memberName || null, mine: x.seat === d.you.seat })),
+          picks: spin.slots.map((x, i) => pickOf(x, i, { scored: Boolean(x.scored), who: x.memberName || null, mine: x.mine ?? x.seat === d.you.seat })),
         });
       }
       openRows.clear();
