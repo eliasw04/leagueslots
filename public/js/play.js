@@ -895,8 +895,10 @@ export async function mount(root, { params }) {
     // (after a moment: first the champions are seen standing on the map)
     lineupTimer = setTimeout(() => {
       if (disposed || animating || mode !== 'team' || !lastTeam) return;
+      // (on a phone or tablet the roll button and the tab bar cover the lowest part of the window)
+      const room = window.innerHeight - (window.matchMedia('(max-width: 860px)').matches ? 140 : 0);
       const top = teamBody.getBoundingClientRect().top;
-      if (top > window.innerHeight - 160) window.scrollTo({ top: window.scrollY + top - window.innerHeight * 0.45, behavior: calmMotion() ? 'auto' : 'smooth' });
+      if (top > room - 280) window.scrollTo({ top: window.scrollY + top - room * 0.42, behavior: calmMotion() ? 'auto' : 'smooth' });
     }, 1100);
   }
   // The stage goes back from its layer over the page into the page.
