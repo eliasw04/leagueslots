@@ -196,7 +196,8 @@ Spieler jede Bedingung mit ✓/✗ und Begründung.
   angezeigt. Trag hier eigene Builds ein, keine abgeschriebenen Tabellen einer anderen Seite.
 
 Gespeichert wird nur, was zum aktuellen Patch passt (sonst zeigt die Seite die Probleme). Änderungen liegen in der
-Datenbank (`app_settings`) und sind nach spätestens einer Minute live; „Auf Standard zurücksetzen“ nimmt wieder die
+Datenbank (`app_settings`) und sind meist sofort, spätestens nach zehn Minuten live (so lange merkt sich jede
+Server-Instanz die Spieldaten, damit Rollen keine Datenbank braucht und sie bei wenig Betrieb schlafen kann); „Auf Standard zurücksetzen“ nimmt wieder die
 Dateien aus `data/`. Bereits gerollte Challenges behalten ihren Build.
 
 **Oder im Code:**

@@ -445,9 +445,13 @@ async function boot() {
   setLang(lang);
   setApiLang(lang);
   try {
-    const [config, me] = await Promise.all([api('config'), api('me').catch(() => ({ user: null })), loadStatic()]);
+    // Only a browser that has signed in is asked for its account (the server sets a marker next to the session):
+    // a guest's page view needs no server call of its own.
+    const signedIn = () => document.cookie.split('; ').includes('ls_in=1');
+    const [config, me] = await Promise.all([api('config'), signedIn() ? api('me').catch(() => ({ user: null })) : { user: null }, loadStatic()]);
     state.config = config;
     state.me = me?.user ? me : null;
+    if (!state.me && signedIn()) document.cookie = 'ls_in=; Max-Age=0; Path=/'; // the session has ended
   } catch (err) {
     state.config = state.config || { env: 'production' };
     errorToast(err);

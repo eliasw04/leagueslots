@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { createMemoryDb, setDbForTests } from '../lib/db.js';
 import { setRiotFetch } from '../lib/riot.js';
 import { getCore } from '../lib/ddragon.js';
-import { rawBuildFor, resolveBuild } from '../lib/gamedata.js';
+import { rawBuildFor, resolveBuild, gameData, invalidateGameData } from '../lib/gamedata.js';
+import { setSetting, deleteSetting } from '../lib/settings.js';
 import { tryCreateChallenge } from '../lib/challenges.js';
 import { config, RULES } from '../lib/config.js';
 import { call, sessionCookie, riotMock, participant, match, timeline } from './helpers.js';
@@ -241,3 +242,97 @@ test('privacy: data export and full account deletion', async () => {
   assert.equal((await db.query(`SELECT COUNT(*)::int AS n FROM point_events`)).rows[0].n, 0);
   assert.equal((await call('GET', 'leaderboard')).body.entries.length, 0);
 });
+
+test('sign-in marker: set next to the session, readable by the page, gone after signing out', async () => {
+  riotState.accounts['marker#euw'] = { puuid: 'PUUID-MARKER', gameName: 'Marker', tagLine: 'EUW' };
+  const r = await call('POST', 'auth/dev-link', { body: { riotId: 'Marker#EUW', platform: 'euw1' } });
+  const session = r.setCookie.find((c) => c.startsWith('ls_session='));
+  const marker = r.setCookie.find((c) => c.startsWith('ls_in='));
+  assert.match(session, /HttpOnly/, 'the session stays out of reach of scripts');
+  assert.ok(marker.startsWith('ls_in=1;') && !/HttpOnly/.test(marker), 'the marker can be read by the page');
+  assert.ok(!marker.includes(session.split(';')[0].split('=')[1]), 'and it carries nothing of the session');
+  assert.equal((await call('GET', 'me', { cookie: 'ls_in=1' })).body.user, null, 'the marker alone signs nobody in');
+  const out = await call('POST', 'auth/logout', { cookie: sessionCookie(r) });
+  assert.ok(out.setCookie.some((c) => c.startsWith('ls_in=;') && /Max-Age=0/.test(c)));
+  assert.ok(out.setCookie.some((c) => c.startsWith('ls_session=;') && /Max-Age=0/.test(c)));
+});
+
+test('rooms: the shared signal changes exactly when something a member can see changes', async () => {
+  const host = await call('POST', 'rooms', { body: { displayName: 'Host', size: 2 } });
+  const { code, token } = host.body;
+  const pulse = async () => { const r = await call('GET', `rooms/${code}/pulse`); assert.equal(r.status, 200); return r; };
+  const first = await pulse();
+  assert.match(first.headers['cache-control'], /public/);
+  assert.match(first.headers['cache-control'], /s-maxage=8/, 'the CDN may share it between the members for a few seconds');
+  assert.deepEqual(Object.keys(first.body), ['v'], 'it says nothing about the room but its version');
+  const view = await call('GET', `rooms/${code}`, { roomToken: token });
+  assert.equal(view.body.v, first.body.v, 'the full room carries the same version');
+  assert.equal((await pulse()).body.v, first.body.v, 'asking changes nothing');
+
+  const seen = new Set([first.body.v]);
+  const changed = async (what) => { const v = (await pulse()).body.v; assert.ok(!seen.has(v), `${what} shows in the signal`); seen.add(v); };
+  const buddy = await call('POST', `rooms/${code}/join`, { body: { displayName: 'Buddy' } });
+  await changed('a player joining');
+  await call('POST', `rooms/${code}/size`, { roomToken: token, body: { size: 3 } });
+  await changed('a new size');
+  await call('POST', `rooms/${code}/spin`, { roomToken: token });
+  await changed('a roll');
+  await call('POST', `rooms/${code}/leave`, { roomToken: buddy.body.token });
+  await changed('a player leaving');
+
+  // a member who has just been heard from counts as present, also when their page only checks in now and then
+  const members = (await call('GET', `rooms/${code}`, { roomToken: token })).body.members;
+  assert.equal(members.find((m) => m.name === 'Host').online, true);
+  await db.query(`UPDATE room_members SET last_seen_at = now() - interval '60 seconds' WHERE room_id = $1`, [code]);
+  assert.equal((await call('GET', `rooms/${code}`)).body.members[0].online, true, 'a minute of silence is still present');
+  await db.query(`UPDATE room_members SET last_seen_at = now() - interval '3 minutes' WHERE room_id = $1`, [code]);
+  assert.equal((await call('GET', `rooms/${code}`)).body.members[0].online, false);
+
+  assert.equal((await call('GET', 'rooms/ZZZZZZ/pulse')).status, 404);
+});
+
+test('game data: kept between rolls, and a database that does not answer changes nothing', async (t) => {
+  await setSetting(db, 'stdbuilds', { builds: { Ahri: { MIDDLE: { core: ["Rabadon's Deathcap"] } } } });
+  invalidateGameData();
+  let asked = 0;
+  let down = false;
+  const watched = { query: (...a) => { asked += 1; if (down) throw new Error('connection refused'); return db.query(...a); } };
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  try {
+    const good = await gameData(watched);
+    assert.ok(good.stdbuilds.builds.Ahri, 'the saved version is read');
+    await gameData(watched); await gameData(watched);
+    assert.equal(asked, 1, 'further rolls do not ask the database');
+    t.mock.timers.tick(9 * 60_000);
+    await gameData(watched);
+    assert.equal(asked, 1, 'for ten minutes');
+    t.mock.timers.tick(2 * 60_000);
+    await gameData(watched);
+    assert.equal(asked, 2, 'then it is read again');
+
+    // the database stops answering: the last good data stays, and it is asked again soon
+    down = true;
+    t.mock.timers.tick(11 * 60_000);
+    const stale = await gameData(watched);
+    assert.ok(stale.stdbuilds.builds.Ahri, 'not swapped for the files');
+    assert.equal(asked, 3);
+    await gameData(watched);
+    assert.equal(asked, 3, 'not on every roll');
+    assert.ok((await gameData(null)).stdbuilds.builds.Ahri, 'nor without a database connection at all');
+    t.mock.timers.tick(31_000);
+    down = false;
+    assert.ok((await gameData(watched)).stdbuilds.builds.Ahri);
+    assert.equal(asked, 4, 'but again after half a minute');
+    // the admin page always reads the database itself and is told when that fails
+    down = true;
+    await assert.rejects(() => gameData(watched, { fresh: true }), /connection refused/);
+    // an instance that has never read the database starts from the files
+    invalidateGameData();
+    assert.deepEqual((await gameData(watched)).stdbuilds.builds, {});
+  } finally {
+    t.mock.timers.reset();
+    await deleteSetting(db, 'stdbuilds');
+    invalidateGameData();
+  }
+});
+

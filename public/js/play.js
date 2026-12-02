@@ -54,6 +54,13 @@ export async function mount(root, { params }) {
   let rolled = false;       // the roll that just ended left its result on the stage
   let disposed = false;
   let roomTimer = null;
+  // The room is asked every 2.5 s while somebody is at the page. Once nothing was touched and nothing changed for
+  // three minutes (people have left for their game, the tab stays open), it is watched sparingly: a small signal
+  // that all members share ("has anything changed?") every 10 s, and the full room about every 45 s, so the others
+  // still see this player as present. Any touch of the page, and any change, brings the quick rhythm back at once.
+  const ROOM = { fast: 2500, idleAfter: 180_000, slow: 10_000, heartbeat: 45_000 };
+  const roomSeen = { active: Date.now(), full: 0, pulse: 0 };
+  const roomIdle = () => Date.now() - roomSeen.active > ROOM.idleAfter;
   let joinPrompted = false; // visitors get the join dialog once, automatically
   let lastRoomSig = null;   // re-render only when the room really changed
   const openRows = new Set(); // team rows the player expanded (kept across refreshes)
@@ -729,6 +736,7 @@ export async function mount(root, { params }) {
     if (!room || disposed) return;
     let arrived = false; // this poll has just shown a roll of the room
     const prev = room.data;
+    roomSeen.full = Date.now();
     try {
       room.data = await api(`rooms/${room.code}`, { roomToken: room.token });
     } catch (err) {
@@ -749,6 +757,7 @@ export async function mount(root, { params }) {
     if (spin && spin.seq !== room.seenSeq) {
       const first = room.seenSeq === null;
       room.seenSeq = spin.seq;
+      roomSeen.active = Date.now(); // a roll: everybody is watching again
       if (d.you) {
         remember({
           id: `r-${room.code}-${spin.seq}`, at: spin.at || new Date().toISOString(), kind: 'room', room: room.code,
@@ -772,15 +781,50 @@ export async function mount(root, { params }) {
       lastRoomSig = null;
     }
     const sig = JSON.stringify([d.size, d.you, d.members.map((m) => [m.seat, m.name, m.isHost, m.linked, m.online]), spin?.seq ?? null]);
-    if (sig !== lastRoomSig) { lastRoomSig = sig; if (arrived && !disposed) shift(renderAll); else renderAll(); } else syncControls();
+    if (sig !== lastRoomSig) {
+      if (lastRoomSig !== null) roomSeen.active = Date.now(); // somebody came or went
+      lastRoomSig = sig;
+      if (arrived && !disposed) shift(renderAll); else renderAll();
+    } else syncControls();
     if (!d.you && !joinPrompted) { joinPrompted = true; openJoinDialog(); }
   }
+
+  // The small shared signal: only if it shows a change is the full room fetched.
+  async function pulseRoom() {
+    const code = room.code;
+    roomSeen.pulse = Date.now();
+    try {
+      const p = await api(`rooms/${code}/pulse`);
+      if (disposed || room?.code !== code || p.v === room.data?.v) return;
+    } catch (err) {
+      if (err.status !== 404) return; // (a hiccup: the next signal will tell)
+    }
+    roomSeen.active = Date.now();
+    pollRoom(); // (it also says goodbye if the room is gone)
+  }
+
+  function roomTick() {
+    if (!room || document.visibilityState !== 'visible' || animating) return;
+    const now = Date.now();
+    if (!roomIdle() || now - roomSeen.full >= ROOM.heartbeat) pollRoom();
+    else if (now - roomSeen.pulse >= ROOM.slow) pulseRoom();
+  }
+
+  // Somebody is at the page again: the room is brought up to date at once.
+  function roomTouched() {
+    const wasIdle = roomIdle();
+    roomSeen.active = Date.now();
+    if (wasIdle && room && !animating && document.visibilityState === 'visible') pollRoom();
+  }
+  const TOUCHES = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'focus', 'visibilitychange'];
+  for (const type of TOUCHES) window.addEventListener(type, roomTouched, { passive: true, capture: true });
 
   function startRoomPolling() {
     clearInterval(roomTimer);
     if (!room) return;
+    roomSeen.active = Date.now();
     pollRoom();
-    roomTimer = setInterval(() => { if (document.visibilityState === 'visible' && !animating) pollRoom(); }, 2500);
+    roomTimer = setInterval(roomTick, ROOM.fast);
   }
 
   // Visitors join through a dialog: it is not touched by the room refresh, so typing a name always works.
@@ -1004,6 +1048,7 @@ export async function mount(root, { params }) {
     if (skip) { skip.skipped = true; skip.gone = true; } // a running roll ends at once and without a sound
     sfx.stopRole();
     clearInterval(roomTimer);
+    for (const type of TOUCHES) window.removeEventListener(type, roomTouched, { capture: true });
     offMe();
     offHome();
     endArrival();
