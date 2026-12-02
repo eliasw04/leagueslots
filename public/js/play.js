@@ -1063,11 +1063,11 @@ export async function mount(root, { params }) {
     const shown = planGroup.classList.contains('open') || planGroup.classList.contains('peek');
     $('#plan-info', root).setAttribute('aria-expanded', String(shown));
     if (!shown) return;
-    // centred under the switch, but never over the edge of the window
-    planPop.style.transform = 'translateX(-50%)';
-    const r = planPop.getBoundingClientRect();
-    const shift = Math.max(0, 12 - r.left) - Math.max(0, r.right - (document.documentElement.clientWidth - 12));
-    planPop.style.transform = `translateX(calc(-50% + ${shift.toFixed(0)}px))`;
+    // It hangs from the right edge of the switch. Where that would cut it off at the left edge of the window (a
+    // narrow phone), it is moved in.
+    planPop.style.transform = 'none';
+    const cut = 12 - planPop.getBoundingClientRect().left;
+    if (cut > 0) planPop.style.transform = `translateX(${cut.toFixed(0)}px)`;
   }
   $('#plan-info', root).addEventListener('click', (e) => {
     e.stopPropagation();
