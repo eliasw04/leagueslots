@@ -1026,6 +1026,7 @@ body.drawer-open { overflow: hidden; }
 /* another page: its content fades in (opacity only, so nothing fixed in it is pulled along) */
 @keyframes viewin { from { opacity: 0; } }
 #view.view-in { animation: viewin .24s ease backwards; }
+.view-box { display: contents; } /* each page's own box inside #view (see render in app.js) */
 @media (prefers-reduced-motion: reduce) { .a-title.swap > * { animation-name: arrivesoft; } }
 
 /* ---------- start screen: the way back to a result that was put aside ---------- */

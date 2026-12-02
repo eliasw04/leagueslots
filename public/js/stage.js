@@ -477,7 +477,10 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
       let done = false;
       let covered = false;
       const cover = () => { if (!covered) { covered = true; onCovered?.(); } };
+      const handle = { left: false };
       const leave = (ms = 380) => {
+        if (handle.left) return;
+        handle.left = true;
         el.style.transitionDuration = `${ms}ms`;
         el.classList.add('out');
         setTimeout(() => el.remove(), ms + 60);
@@ -488,7 +491,7 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
         cover();
         if (stay) {
           const art = el.querySelector('.intro-art');
-          resolve({ leave, pin: () => { art.style.transform = getComputedStyle(art).transform; art.style.transition = 'none'; } });
+          resolve(Object.assign(handle, { leave, pin: () => { art.style.transform = getComputedStyle(art).transform; art.style.transition = 'none'; } }));
           return;
         }
         leave();

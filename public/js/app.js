@@ -149,7 +149,8 @@ export function bumpTracker() {
 async function changeLang(code) {
   setLang(code);
   setApiLang(code);
-  await loadStatic();
+  // (should the champion names in the new language not load, the page still changes its language)
+  try { await loadStatic(); } catch (err) { errorToast(err); }
   if (state.me?.user) state.me = await api('me').catch(() => state.me);
   renderNav();
   render();
@@ -345,15 +346,24 @@ function notifySocial(prev, next) {
   }
 }
 
+// The account as the server knows it. Of several requests under way at once only the newest one is taken (an
+// older answer arriving late would bring old data back and announce the same news twice). state.meAsked says when
+// the data now in state.me was asked for.
+let meSeq = 0;
 export async function refreshMe({ manual = false } = {}) {
   const prev = state.me;
+  const seq = ++meSeq;
+  const asked = Date.now();
+  let next;
   try {
-    state.me = manual ? await api('challenges/refresh', { method: 'POST' }) : await api('me');
+    next = manual ? await api('challenges/refresh', { method: 'POST' }) : await api('me');
   } catch (err) {
     if (manual) errorToast(err);
     return state.me;
   }
-  if (!state.me?.user) state.me = null;
+  if (seq !== meSeq) return state.me;
+  state.me = next?.user ? next : null;
+  state.meAsked = asked;
   notifyTransitions(prev, state.me);
   notifySocial(prev, state.me);
   if (state.me?.rank) store.set('ls_rank', state.me.rank);
@@ -367,7 +377,9 @@ export async function refreshMe({ manual = false } = {}) {
 
 export function setMe(me) {
   const prev = state.me;
+  meSeq++; // (an answer still under way is older than this)
   state.me = me?.user ? me : null;
+  state.meAsked = Date.now();
   notifyTransitions(prev, state.me);
   notifySocial(prev, state.me);
   renderNav();
@@ -394,10 +406,22 @@ export async function render() {
   cleanup = null;
   const main = $('#view');
   main.innerHTML = `<p style="color:var(--muted)">${esc(t('loading'))}</p>`;
+  // Without the game data (it did not load) no page can be shown: say so, with a way to try again.
+  if (!state.static) {
+    main.innerHTML = `<div class="empty" style="padding:48px 0"><p>${esc(t('err.generic'))}</p><button class="btn btn-outline" id="boot-retry">${esc(t('err.retry'))}</button></div>`;
+    $('#boot-retry', main).addEventListener('click', () => location.reload());
+    return;
+  }
   const mod = await VIEWS[route.view]();
   if (seq !== renderSeq) return;
-  main.innerHTML = '';
-  cleanup = (await mod.mount(main, { params: route.params, state })) || null;
+  // Every page gets a box of its own. A page that is still loading its data when the next one is opened then
+  // writes into its own box, which is no longer on screen, and not into the page that replaced it.
+  const box = document.createElement('div');
+  box.className = 'view-box';
+  main.replaceChildren(box);
+  const off = (await mod.mount(box, { params: route.params, state })) || null;
+  if (seq !== renderSeq) { off?.(); return; } // (another page was opened meanwhile: this one is put away again)
+  cleanup = off;
   // the page fades in instead of popping up
   main.classList.remove('view-in');
   main.getBoundingClientRect();
@@ -448,10 +472,14 @@ async function boot() {
     // Only a browser that has signed in is asked for its account (the server sets a marker next to the session):
     // a guest's page view needs no server call of its own.
     const signedIn = () => document.cookie.split('; ').includes('ls_in=1');
-    const [config, me] = await Promise.all([api('config'), signedIn() ? api('me').catch(() => ({ user: null })) : { user: null }, loadStatic()]);
+    const [config, me] = await Promise.all([api('config'), signedIn() ? api('me').catch(() => null) : { user: null }, loadStatic()]);
     state.config = config;
     state.me = me?.user ? me : null;
-    if (!state.me && signedIn()) document.cookie = 'ls_in=; Max-Age=0; Path=/'; // the session has ended
+    state.meAsked = Date.now();
+    // Only the server's own "nobody is signed in" ends the marker. A request that failed says nothing about the
+    // session: the marker stays, and the account is asked for again in a moment.
+    if (me && !me.user && signedIn()) document.cookie = 'ls_in=; Max-Age=0; Path=/';
+    if (!me) setTimeout(() => refreshMe(), 5000);
   } catch (err) {
     state.config = state.config || { env: 'production' };
     errorToast(err);

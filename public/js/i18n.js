@@ -170,6 +170,7 @@ const en = {
   'adm.dmg.AP': 'Magic (AP)', 'adm.class.Fighter': 'Fighter', 'adm.class.Mage': 'Mage', 'adm.class.Assassin': 'Assassin', 'adm.class.Tank': 'Tank',
   'adm.class.Marksman': 'Marksman', 'adm.class.Support': 'Support',
   'ach.showAll': 'Show all {n} badges',
+  'err.retry': 'Try again',
   // Plan B (solo): a second role and reserve champions
   'plan.toggle': 'Plan B', 'plan.a': 'Plan A', 'plan.b': 'Plan B', 'plan.reserve': 'Reserve', 'plan.second': 'Second role', 'plan.off': 'Plan B off', 'plan.hint': 'Plan B: besides your roll you get a second role with its own champion, and a reserve champion for each role in case yours is banned or taken.',
   'plan.line': 'Plan B on: second role + reserve champions', 'plan.rule': 'Plan B counts when you play the second role. A reserve counts only when the champion before it was banned or taken in your game.',
@@ -375,6 +376,7 @@ const de = {
   'adm.dmg.AP': 'Magisch (AP)', 'adm.class.Fighter': 'Kämpfer', 'adm.class.Mage': 'Magier', 'adm.class.Assassin': 'Assassine', 'adm.class.Tank': 'Tank',
   'adm.class.Marksman': 'Schütze', 'adm.class.Support': 'Unterstützer',
   'ach.showAll': 'Alle {n} Abzeichen anzeigen',
+  'err.retry': 'Nochmal versuchen',
   // Plan B (solo): a second role and reserve champions
   'plan.toggle': 'Plan B', 'plan.a': 'Plan A', 'plan.b': 'Plan B', 'plan.reserve': 'Ersatz', 'plan.second': 'Zweitrolle', 'plan.off': 'Plan B aus', 'plan.hint': 'Plan B: Zu deinem Roll bekommst du eine Zweitrolle mit eigenem Champion und für jede Rolle einen Ersatz-Champion, falls deiner gebannt oder vergeben ist.',
   'plan.line': 'Plan B an: Zweitrolle + Ersatz-Champions', 'plan.rule': 'Plan B zählt, wenn du die Zweitrolle spielst. Ein Ersatz zählt nur, wenn der Champion davor in deinem Spiel gebannt oder vergeben war.',
@@ -534,6 +536,7 @@ const es = {
   'hist.sub': 'Tus últimos 20 sorteos con sus builds. Solo se guardan en este dispositivo.', 'hist.empty': 'Aún no hay sorteos.',
   'hist.clear': 'Borrar historial', 'hist.room': 'Sala {code}', 'hist.local': 'Este dispositivo',
   'ach.showAll': 'Ver las {n} insignias',
+  'err.retry': 'Reintentar',
   // Plan B (solo): a second role and reserve champions
   'plan.toggle': 'Plan B', 'plan.a': 'Plan A', 'plan.b': 'Plan B', 'plan.reserve': 'Reserva', 'plan.second': 'Segundo rol', 'plan.off': 'Plan B desactivado',
   'plan.hint': 'Plan B: además de tu tirada recibes un segundo rol con su propio campeón y un campeón de reserva para cada rol, por si el tuyo está baneado o ya elegido.',
@@ -673,6 +676,7 @@ const fr = {
   'hist.sub': 'Tes 20 derniers tirages avec leurs builds. Enregistrés uniquement sur cet appareil.', 'hist.empty': 'Aucun tirage pour l’instant.',
   'hist.clear': 'Effacer l’historique', 'hist.room': 'Salon {code}', 'hist.local': 'Cet appareil',
   'ach.showAll': 'Voir les {n} badges',
+  'err.retry': 'Réessayer',
   // Plan B (solo): a second role and reserve champions
   'plan.toggle': 'Plan B', 'plan.a': 'Plan A', 'plan.b': 'Plan B', 'plan.reserve': 'Réserve', 'plan.second': 'Second rôle', 'plan.off': 'Plan B désactivé',
   'plan.hint': 'Plan B : en plus de ton tirage, tu reçois un second rôle avec son propre champion et un champion de réserve pour chaque rôle, au cas où le tien serait banni ou déjà pris.',
@@ -800,6 +804,7 @@ const zh = {
   'pr.season': '赛季', 'pr.seasonRank': '赛季排名', 'hist.open': '记录', 'hist.title': '抽取记录', 'hist.sub': '你最近 20 次抽取及其出装，仅保存在此设备上。', 'hist.empty': '还没有抽取记录。',
   'hist.clear': '清除记录', 'hist.room': '房间 {code}', 'hist.local': '此设备',
   'ach.showAll': '显示全部 {n} 个徽章',
+  'err.retry': '重试',
   // Plan B (solo): a second role and reserve champions
   'plan.toggle': 'B计划', 'plan.a': 'A计划', 'plan.b': 'B计划', 'plan.reserve': '替补', 'plan.second': '第二位置', 'plan.off': 'B计划已关闭', 'plan.hint': 'B计划：除了抽到的结果，你还会得到一个带英雄的第二位置，以及每个位置的一名替补英雄，以防你的英雄被禁用或被选走。',
   'plan.line': 'B计划已开启：第二位置 + 替补英雄', 'plan.rule': '打第二位置时，B计划生效。只有当前一名英雄在你的对局中被禁用或被选走时，替补才算数。', 'plan.for': '{champion} 的替补', 'plan.track': 'B计划和替补同样有效，规则见上方。',
@@ -925,6 +930,7 @@ const ja = {
   'hist.title': 'ロール履歴', 'hist.sub': '直近 20 回のロールとビルド。この端末にのみ保存されます。', 'hist.empty': 'まだロールしていません。', 'hist.clear': '履歴を消去', 'hist.room': 'ルーム {code}',
   'hist.local': 'この端末',
   'ach.showAll': 'すべてのバッジ（{n}）を表示',
+  'err.retry': '再試行',
   // Plan B (solo): a second role and reserve champions
   'plan.toggle': 'プランB', 'plan.a': 'プランA', 'plan.b': 'プランB', 'plan.reserve': '控え', 'plan.second': 'セカンドロール', 'plan.off': 'プランB オフ', 'plan.hint': 'プランB：ロール結果に加えて、専用チャンピオン付きのセカンドロールと、チャンピオンがバンまたはピックされた場合の控えチャンピオンが各ロールに1体ずつ付きます。',
   'plan.line': 'プランB オン：セカンドロール + 控えチャンピオン', 'plan.rule': 'セカンドロールでプレイした場合はプランBが有効です。控えは、その前のチャンピオンが試合でバンまたはピックされていた場合のみ有効です。', 'plan.for': '{champion} の控え',
@@ -1050,6 +1056,7 @@ const ko = {
   'pr.seasonRank': '시즌 순위', 'hist.open': '기록', 'hist.title': '롤 기록', 'hist.sub': '최근 20번의 롤과 빌드입니다. 이 기기에만 저장됩니다.', 'hist.empty': '아직 롤 기록이 없습니다.',
   'hist.clear': '기록 지우기', 'hist.room': '방 {code}', 'hist.local': '이 기기',
   'ach.showAll': '배지 {n}개 모두 보기',
+  'err.retry': '다시 시도',
   // Plan B (solo): a second role and reserve champions
   'plan.toggle': '플랜 B', 'plan.a': '플랜 A', 'plan.b': '플랜 B', 'plan.reserve': '예비', 'plan.second': '두 번째 역할', 'plan.off': '플랜 B 꺼짐', 'plan.hint': '플랜 B: 롤 결과에 더해 전용 챔피언이 있는 두 번째 역할과, 챔피언이 밴되거나 선택된 경우를 대비한 역할별 예비 챔피언을 받습니다.',
   'plan.line': '플랜 B 켜짐: 두 번째 역할 + 예비 챔피언', 'plan.rule': '두 번째 역할로 플레이하면 플랜 B가 적용됩니다. 예비는 앞선 챔피언이 해당 게임에서 밴되었거나 이미 선택된 경우에만 인정됩니다.', 'plan.for': '{champion}의 예비',

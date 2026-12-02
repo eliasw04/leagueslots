@@ -310,8 +310,10 @@ export function mountReel(layer, { pool, winner, cards, goldRate = 0.1, head = n
           if (blur !== blurNow) { strip.style.filter = blur ? `blur(${blur}px)` : 'none'; blurNow = blur; }
         }
         prevX = x;
-        const idx = Math.floor((W / 2 - x) / pitch + 1e-6);
-        if (idx !== last) { if (last !== null) onTick?.(); last = idx; }
+        if (pitch) { // (a stage that is not laid out has no cards to count)
+          const idx = Math.floor((W / 2 - x) / pitch + 1e-6);
+          if (idx !== last) { if (last !== null) onTick?.(); last = idx; }
+        }
         if (t >= TIMELINE.dim && !layer.classList.contains('focus')) {
           layer.classList.add('focus');
           if (gold) layer.classList.add('charging');
@@ -328,6 +330,7 @@ export function mountReel(layer, { pool, winner, cards, goldRate = 0.1, head = n
 // Picks the cards of every team column and loads their pictures (see prepareReel); hand the result to runSlots
 // as `cards`.
 const SLOT_START = 1;
+let slotSizes = null; // watches the team reels' size while they are up
 const slotStop = (i, n) => TIMELINE.ticks.length - (n - i); // the tick on which column i of n locks in
 export function prepareSlots({ columns, goldRate = 0.1 }) {
   const strips = fillColumns(columns.map((c, i) => {
@@ -382,11 +385,13 @@ export function runSlots(layer, { columns, cards, skip, clock = wallClock(), onT
     onStop?.(i, win, c.col);
   };
   // after a resize the columns that already stand are put back on their winner
+  slotSizes?.disconnect(); // (the watcher of the roll before; the layer itself stays)
   const sizes = window.ResizeObserver ? new ResizeObserver(() => {
     if (!cols[0].strip.isConnected) { sizes.disconnect(); return; }
     measure();
     for (const c of cols) if (c.done) c.strip.style.transform = `translate3d(0,${yOf(c.k + half).toFixed(1)}px,0)`;
   }) : null;
+  slotSizes = sizes;
   sizes?.observe(layer);
   return new Promise((resolve) => {
     let lastTick = -1;

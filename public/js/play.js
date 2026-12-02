@@ -42,6 +42,7 @@ export async function mount(root, { params }) {
   let skip = null;
   let rolling = null;       // null | 'role' | position — what the headline says while rolling
   let lastSolo = null;      // last solo spin response
+  let lastSoloAt = 0;       // when that response came (account data asked for later knows the roll)
   let hideRecent = false;   // "Reset" hides a finished challenge until the next roll
   // The start screen (map, mode, roles, roll button) although there is a result: after "Roll again" or a click on
   // the logo. The result is only put aside; "Back to the result" brings it back.
@@ -57,7 +58,7 @@ export async function mount(root, { params }) {
   let planToastAt = 0;
   let reveal = false;       // the champion card flips in once, right after a roll
   let pendingIntro = null;  // the champion intro that is still up when a roll ends: it leaves as the result arrives
-  const arrival = { late: null, ghost: null, all: null }; // timers of the movement from the stage to the result
+  const arrival = { late: null, ghost: null, all: null, intro: null }; // timers of the movement from the stage to the result; the intro still up
   let rolled = false;       // the roll that just ended left its result on the stage
   let disposed = false;
   let roomTimer = null;
@@ -521,6 +522,7 @@ export async function mount(root, { params }) {
     try {
       res = await api('spin', { method: 'POST', body: { mode: 'solo', positions: [...pools], planB: planOn } });
     } catch (err) { errorToast(err); return; }
+    const answered = Date.now();
     const s = res.spin;
     planSel = 'a';
     const gold = s.spinType === 'gold';
@@ -601,13 +603,15 @@ export async function mount(root, { params }) {
     }
     rolled = true;
     lastSolo = res;
+    lastSoloAt = answered;
     hideRecent = false;
     picking = false;
     reveal = true;
     rolling = null;
     note();
     if (state.me?.user) {
-      await refreshMe();
+      // (the account data is not needed to show the result: the roll's own answer stands in if it takes long)
+      await Promise.race([refreshMe(), sleep(1500)]);
       if (gold) bumpTracker();
     } else if (gold) emit('gold-drawn');
   }
@@ -661,6 +665,7 @@ export async function mount(root, { params }) {
   }
 
   async function rollTeam() {
+    if (room && !room.data?.you?.isHost) return; // (in a room only the host rolls)
     if (room?.data?.you?.isHost) {
       try { await api(`rooms/${room.code}/spin`, { method: 'POST', body: { positions: [...pools] }, roomToken: room.token }); } catch (err) { errorToast(err); return; }
       await pollRoom(true);
@@ -684,10 +689,10 @@ export async function mount(root, { params }) {
     if (mode === 'team' && room?.data && !room.data.you) { openJoinDialog(); return; }
     animating = true;
     skip = { skipped: false };
-    sfx.unlockAudio();
-    renderAll();
-    if (window.matchMedia('(max-width: 860px)').matches) $('#slot-main', root).scrollIntoView({ block: 'center', behavior: 'smooth' });
     try {
+      sfx.unlockAudio();
+      renderAll();
+      if (window.matchMedia('(max-width: 860px)').matches) $('#slot-main', root).scrollIntoView({ block: 'center', behavior: 'smooth' });
       if (mode === 'solo') await rollSolo(); else await rollTeam();
     } finally {
       const intro = pendingIntro;
@@ -718,6 +723,7 @@ export async function mount(root, { params }) {
   let shifting = false;
   function shift(change, { intro = null } = {}) {
     endArrival(); // (should an earlier one still be under way)
+    arrival.intro = intro; // (should this movement be cut short, the intro goes with it, see endArrival)
     const calm = calmMotion();
     const from = board.getBoundingClientRect();
     const fromSlot = board.parentElement;
@@ -796,6 +802,11 @@ export async function mount(root, { params }) {
   }
   function endArrival() {
     clearTimeout(arrival.late); clearTimeout(arrival.ghost); clearTimeout(arrival.all);
+    // An intro that has not started to leave yet (its dissolving layer was still waiting for its timer, and another
+    // change of the page came first) would stay over the stage for good.
+    const intro = arrival.intro;
+    arrival.intro = null;
+    if (intro && !intro.left) intro.leave(0);
     endGhost();
     arena.classList.remove('arrive-wait', 'arriving', 'soft', 'stage-in', 'rehead');
     board.classList.remove('flying');
@@ -825,7 +836,12 @@ export async function mount(root, { params }) {
       for (const n of before) if (!now.has(n)) toast({ title: t('team.left', { name: n }), icon: '−' });
     }
     const spin = d.lastSpin;
-    if (spin && spin.seq !== room.seenSeq) {
+    // (no roll yet when the room was opened: the first one is new, not "already there")
+    if (!spin && room.seenSeq === null) room.seenSeq = 0;
+    // A roll that turns up in an answer while another roll is on the stage (and is not the host's own answer to
+    // their roll) is left for the next poll, which shows it; marking it as seen here would lose it.
+    const busy = animating && !fromHostSpin && room.seenSeq !== null;
+    if (spin && spin.seq !== room.seenSeq && !busy) {
       const first = room.seenSeq === null;
       room.seenSeq = spin.seq;
       roomSeen.active = Date.now(); // a roll: everybody is watching again
@@ -836,6 +852,7 @@ export async function mount(root, { params }) {
         });
       }
       openRows.clear();
+      let fresh = false; // the account data was brought up to date already
       if (first && !fromHostSpin) {
         lastTeam = { slots: spin.slots, practice: null };
         showTeamStatic(spin.slots);
@@ -843,11 +860,16 @@ export async function mount(root, { params }) {
         const wasAnimating = animating;
         if (!wasAnimating) { animating = true; skip = { skipped: false }; renderAll(); }
         await animateTeam(spin.slots);
+        if (disposed) return;
         lastTeam = { slots: spin.slots, practice: null };
+        // The player's new challenge is fetched while the roll still counts as running, so the button is never
+        // live as "Skip" with nothing to skip (it is not waited for long).
+        if (state.me?.user) { await Promise.race([refreshMe(), sleep(1500)]); fresh = true; }
+        if (disposed) return;
         // the result arrives with a movement: for the host when their roll ends (see roll), for the others below
         if (!wasAnimating) { animating = false; skip = null; arrived = true; } else rolled = true;
       }
-      if (state.me?.user) await refreshMe();
+      if (state.me?.user && !fresh) await refreshMe();
       if (disposed) return;
       lastRoomSig = null;
     }
@@ -943,6 +965,7 @@ export async function mount(root, { params }) {
     try {
       const r = await api('rooms', { method: 'POST', body: { displayName, size: teamSize } });
       store.set(`ls_room_${r.code}`, r.token);
+      if (disposed) return; // (the page was left meanwhile; the room is kept and can be opened from its link)
       history.pushState({}, '', `/room/${r.code}`);
       room = { code: r.code, token: r.token, data: null, seenSeq: null };
       lastRoomSig = null;
@@ -1038,6 +1061,7 @@ export async function mount(root, { params }) {
       if (mode === 'team' && !room) lastTeam = null;
       renderAll();
       showChallengeOnBoard();
+      if (mode === 'team' && lastTeam) showTeamStatic(lastTeam.slots); // (a room keeps its lineup)
     });
   });
   // "All roles" → tapping one role picks just that role; further taps add or remove roles.
@@ -1100,9 +1124,14 @@ export async function mount(root, { params }) {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (!act) return;
     if (act === 'connect') connectFlow();
-    else if (act === 'show-challenge') shift(() => { lastSolo = null; picking = false; renderAll(); showChallengeOnBoard(); });
+    else if (act === 'show-challenge') shift(() => { lastSolo = null; planSel = 'a'; picking = false; renderAll(); showChallengeOnBoard(); });
     else if (act === 'show-result') { shift(() => { picking = false; renderAll(); showChallengeOnBoard(); }); window.scrollTo({ top: 0 }); }
-    else if (act === 'ch-refresh') { e.target.closest('button').disabled = true; await refreshMe({ manual: true }); }
+    else if (act === 'ch-refresh') {
+      const b = e.target.closest('button');
+      b.disabled = true;
+      await refreshMe({ manual: true });
+      b.disabled = false; // (should the check have failed, the button it was asked with is still there)
+    }
     else if (act === 'ch-giveup') {
       const dlg = modal(`<h2>${esc(t('ch.giveUp'))}</h2><p style="color:var(--fg-2)">${esc(t('ch.giveUpConfirm'))}</p>
         <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px"><button class="btn btn-ghost" data-close>${esc(t('cancel'))}</button><button class="btn btn-danger" id="gu">${esc(t('ch.giveUp'))}</button></div>`);
@@ -1129,7 +1158,8 @@ export async function mount(root, { params }) {
     // The roll's own challenge stands in until the account data knows it. Once the account says that another
     // challenge is open, or none (it was decided, given up, or the player signed out), the roll's copy is out of
     // date: what the account says is shown (the decided challenge with its report).
-    if (lastSolo?.scored && state.me?.challenge?.id !== lastSolo.challenge?.id) lastSolo = null;
+    // (Only account data asked for after the roll knows about it; an older answer arriving late is not believed.)
+    if (lastSolo?.scored && (state.meAsked || 0) > lastSoloAt && state.me?.challenge?.id !== lastSolo.challenge?.id) lastSolo = null;
     if (animating) return;
     renderAll();
     if (mode === 'solo') showChallengeOnBoard();

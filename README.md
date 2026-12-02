@@ -154,7 +154,14 @@ Niederlage oder nicht erfüllte Challenge: 0. Jede Vergabe ist als Buchung in `p
 - Gerollt wird nur auf dem Server (kryptografischer Zufall). Der Browser animiert nur das Ergebnis.
 - Pro Spieler genau eine wertbare Challenge gleichzeitig (eindeutiger Datenbank-Index). Weitere Spins sind Übungs-Spins.
 - Aufgeben pausiert wertbare Spins 10 Minuten. So kann man nicht so lange neu rollen, bis ein Lieblingschampion kommt.
-- Nur Spiele, die **nach** dem Spin begonnen haben, zählen; Challenges laufen nach 24 Stunden ab.
+  Aufgeben und ein gleichzeitig abgeschickter Roll werden nacheinander verarbeitet (die Zeile des Spielers ist so
+  lange gesperrt), die Pause lässt sich also nicht überholen. Ein schon gespieltes Spiel entscheidet zuerst: eine
+  Niederlage bleibt eine Niederlage und kann nicht nachträglich aufgegeben werden.
+- Nur Spiele, die **nach** dem Spin begonnen haben, zählen; Challenges laufen nach 24 Stunden ab. Ein Spiel, das
+  innerhalb der 24 Stunden begonnen hat, zählt auch dann, wenn es erst später geprüft wird: eine abgelaufene Challenge
+  wird erst geschlossen, nachdem ihre Spiele noch einmal angesehen wurden (spätestens sechs Stunden nach Ablauf).
+- Das erste Spiel mit dem Champion entscheidet. Hat Riot ein älteres Spiel noch nicht veröffentlicht, wartet die
+  Prüfung darauf (höchstens 30 Minuten), statt ein neueres Spiel vorzuziehen.
 - Jedes Match zählt pro Spieler höchstens einmal (eindeutige Indizes auf Challenge und Punktebuchung).
 - Gewertet werden nur Summoner's-Rift-Warteschlangen (Normal Draft/Blind, Ranked Solo/Duo und Flex, Swiftplay,
   Quickplay; anpassbar über `ALLOWED_QUEUES`). Remakes (unter 5 Minuten oder frühe Aufgabe) werden ignoriert, die
