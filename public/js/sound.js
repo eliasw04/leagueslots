@@ -22,16 +22,44 @@ export const unlockAudio = () => { audio(); };
 
 // Everything is heard through one volume. On a desktop (a mouse, with speakers or headphones) the sounds were too
 // loud next to whatever else is playing there; phones and tablets keep the full level.
+// The player sets it with a slider (settings, in the menu bar) from 0 to 100. The slider starts at 50, and 50 is
+// the level the site has always had: a fifth of the full level on a desktop. 100 is twice that.
 const DESKTOP_VOLUME = 0.2;
 const onDesktop = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+const VOLUME_START = 50;
+const clampVolume = (v) => (Number.isFinite(Number(v)) ? Math.min(100, Math.max(0, Math.round(Number(v)))) : VOLUME_START);
+let volume = clampVolume(store.get('ls_volume', VOLUME_START));
+const level = () => (onDesktop() ? DESKTOP_VOLUME : 1) * (volume / VOLUME_START);
 let master = null;
+let limiter = null;
+// Above the full level (a phone with the slider past the middle) the sound goes through a limiter, so that it gets
+// louder without crackling; up to the full level it goes straight to the speakers, as it always did.
+function wire(c) {
+  master.disconnect();
+  if (level() > 1) {
+    if (!limiter || limiter.context !== c) {
+      limiter = c.createDynamicsCompressor();
+      limiter.threshold.value = -3; limiter.knee.value = 0; limiter.ratio.value = 20; limiter.attack.value = 0.003; limiter.release.value = 0.12;
+      limiter.connect(c.destination);
+    }
+    master.connect(limiter);
+  } else master.connect(c.destination);
+}
 function speakers(c) {
   if (!master || master.context !== c) {
     master = c.createGain();
-    master.gain.value = onDesktop() ? DESKTOP_VOLUME : 1;
-    master.connect(c.destination);
+    master.gain.value = level();
+    wire(c);
   }
   return master;
+}
+export const getVolume = () => volume;
+export function setVolume(value) {
+  volume = clampVolume(value);
+  store.set('ls_volume', volume);
+  if (!master) return;
+  wire(master.context);
+  master.gain.setTargetAtTime(level(), master.context.currentTime, 0.015);
 }
 
 function noise(c) {

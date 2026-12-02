@@ -140,6 +140,17 @@ a { color: var(--gold-2); text-underline-offset: 3px; }
 .menu button:hover, .menu a:hover, .menu [aria-checked="true"] { background: var(--raise); color: var(--fg); }
 .menu .flag { width: 22px; text-align: center; }
 .anchor { position: relative; }
+/* settings (the gear in the menu bar): language, volume */
+.set { padding: 8px 8px 10px; width: min(280px, calc(100vw - 32px)); }
+.set-lab { display: flex; justify-content: space-between; align-items: baseline; margin: 6px 4px 6px; color: var(--muted); font: 700 12px/1.2 var(--body); letter-spacing: .2em; text-transform: uppercase; }
+.set-lab b { color: var(--gold-2); font-weight: 700; letter-spacing: .06em; }
+.set-langs { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin-bottom: 10px; }
+.set-langs button { padding: 8px 10px; font-size: 15px; }
+.set-range { -webkit-appearance: none; appearance: none; display: block; width: calc(100% - 8px); margin: 10px 4px 6px; height: 6px; border-radius: 999px; outline-offset: 6px; cursor: pointer;
+  background: linear-gradient(90deg, var(--gold-2) var(--fill, 50%), rgba(170, 190, 200, .22) var(--fill, 50%)); }
+.set-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 20px; height: 20px; border-radius: 50%; background: var(--gold-2); border: 2px solid #06141a; box-shadow: 0 0 10px rgba(240, 199, 102, .55); }
+.set-range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--gold-2); border: 2px solid #06141a; box-shadow: 0 0 10px rgba(240, 199, 102, .55); }
+.set-range::-moz-range-track { background: transparent; }
 
 /* mobile tab bar */
 .tabbar { display: none; }
@@ -357,16 +368,11 @@ label.field { display: grid; gap: 6px; font: 700 13px/1 var(--body); letter-spac
 .reel-strip { position: absolute; top: 0; bottom: 0; left: 0; display: flex; align-items: flex-start; gap: var(--gap); padding: 0; will-change: transform; }
 .reel-cell { flex: none; width: var(--cell); height: var(--cell); border-radius: 10px; overflow: hidden; border: 1px solid rgba(39, 80, 90, .9); background: #0a1a1f; position: relative; }
 .reel-cell img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.1); }
-/* a card of the band: the picture over a plate with the name; the bar at its foot says normal (blue) or gold */
-.reel-strip .reel-cell { height: var(--cellh); border-radius: clamp(6px, calc(var(--cell) * .065), 13px); border-color: rgba(240, 230, 210, .2); display: grid; grid-template-rows: minmax(0, 1fr) auto; box-shadow: 0 10px 24px rgba(0, 0, 0, .5); }
-.reel-strip .reel-cell img { min-height: 0; object-position: 50% 18%; }
-.rc-name { padding: .56em .45em .5em; font: 700 clamp(8px, calc(var(--cell) * .084), 15px)/1 var(--disp); letter-spacing: .07em; text-transform: uppercase; text-align: center; color: var(--fg);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: linear-gradient(180deg, #0d242b, #071317); border-top: 1px solid rgba(240, 230, 210, .12); position: relative; z-index: 2; }
-.reel-cell.gold .rc-name { color: var(--gold-3); background: linear-gradient(180deg, #2b2210, #171005); border-top-color: rgba(240, 199, 102, .4); }
+/* a card of the band: the champion's picture; the bar at its foot says normal (blue) or gold */
+.reel-strip .reel-cell { height: var(--cellh); border-radius: clamp(6px, calc(var(--cell) * .065), 14px); border-color: rgba(240, 230, 210, .2); box-shadow: 0 10px 24px rgba(0, 0, 0, .5); }
+.reel-strip .reel-cell img { object-position: 50% 18%; display: block; }
 .reel-cell.win { border: 2px solid var(--cyan); box-shadow: 0 0 22px var(--cyan-glow); animation: winpulse .9s ease-in-out 2; }
-.reel-cell.win .rc-name { color: #bff6ff; }
 .reel-layer.gold .reel-cell.win { border-color: var(--gold-2); box-shadow: 0 0 30px var(--gold-glow); }
-.reel-layer.gold .reel-cell.win .rc-name, .reel-cell.win.gold .rc-name { color: var(--gold-3); }
 .reel-layer.charging .rl-window::before { animation: goldcharge 1.5s ease-in forwards; }
 @keyframes goldcharge { to { box-shadow: 0 0 60px rgba(240, 199, 102, .3), inset 0 0 40px rgba(240, 199, 102, .16); } }
 .reel-layer.gold .rl-window::before { box-shadow: 0 0 70px rgba(240, 199, 102, .34), inset 0 0 46px rgba(240, 199, 102, .2); }

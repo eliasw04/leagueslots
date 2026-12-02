@@ -171,6 +171,8 @@ const en = {
   'adm.class.Marksman': 'Marksman', 'adm.class.Support': 'Support',
   'ach.showAll': 'Show all {n} badges',
   'err.retry': 'Try again',
+  // settings (language, volume); rolling a role only
+  'set.title': 'Settings', 'set.volume': 'Volume', 'roleonly.toggle': 'Role only', 'roleonly.info': 'Rolls a random role only – no champion.', 'roleonly.yours': 'Your role', 'roleonly.on': 'Role only on', 'roleonly.off': 'Role only off', 'plan.only': 'Solo and Duo only',
   // 2nd Role (solo; "Plan B" in the code): a second role and reserve champions
   'plan.toggle': '2nd Role', 'plan.a': '1st Role', 'plan.b': '2nd Role', 'plan.reserve': 'Reserve', 'plan.on': '2nd Role on', 'plan.off': '2nd Role off',
   'plan.info': 'You also get a second role with its own champion – and a reserve for each role in case your champion is banned or taken.', 'plan.infoLabel': 'What is 2nd Role?',
@@ -377,6 +379,8 @@ const de = {
   'adm.class.Marksman': 'Schütze', 'adm.class.Support': 'Unterstützer',
   'ach.showAll': 'Alle {n} Abzeichen anzeigen',
   'err.retry': 'Nochmal versuchen',
+  // settings (language, volume); rolling a role only
+  'set.title': 'Einstellungen', 'set.volume': 'Lautstärke', 'roleonly.toggle': 'Nur Rolle', 'roleonly.info': 'Lost nur eine zufällige Rolle aus – ohne Champion.', 'roleonly.yours': 'Deine Rolle', 'roleonly.on': 'Nur Rolle an', 'roleonly.off': 'Nur Rolle aus', 'plan.only': 'Nur für Solo und Duo',
   // 2nd Role (solo; "Plan B" in the code): a second role and reserve champions
   'plan.toggle': '2nd Role', 'plan.a': '1st Role', 'plan.b': '2nd Role', 'plan.reserve': 'Ersatz', 'plan.on': '2nd Role an', 'plan.off': '2nd Role aus', 'plan.info': 'Du bekommst zusätzlich eine zweite Rolle mit eigenem Champion – plus je einen Ersatz, falls dein Champion gebannt oder vergeben ist.',
   'plan.infoLabel': 'Was ist 2nd Role?', 'plan.rule': 'Die 2nd Role zählt, wenn du diese Rolle spielst. Ein Ersatz zählt nur, wenn der Champion davor in deinem Spiel gebannt oder vergeben war.',
@@ -537,6 +541,8 @@ const es = {
   'hist.clear': 'Borrar historial', 'hist.room': 'Sala {code}', 'hist.local': 'Este dispositivo',
   'ach.showAll': 'Ver las {n} insignias',
   'err.retry': 'Reintentar',
+  // settings (language, volume); rolling a role only
+  'set.title': 'Ajustes', 'set.volume': 'Volumen', 'roleonly.toggle': 'Solo rol', 'roleonly.info': 'Sortea solo un rol al azar, sin campeón.', 'roleonly.yours': 'Tu rol', 'roleonly.on': 'Solo rol activado', 'roleonly.off': 'Solo rol desactivado', 'plan.only': 'Solo para Solo y Dúo',
   // 2nd Role (solo; "Plan B" in the code): a second role and reserve champions
   'plan.toggle': '2nd Role', 'plan.a': '1st Role', 'plan.b': '2nd Role', 'plan.reserve': 'Reserva', 'plan.on': '2nd Role activada', 'plan.off': '2nd Role desactivada',
   'plan.info': 'También recibes un segundo rol con su propio campeón, y una reserva por rol por si tu campeón está baneado o ya elegido.', 'plan.infoLabel': '¿Qué es 2nd Role?',
@@ -676,6 +682,8 @@ const fr = {
   'hist.clear': 'Effacer l’historique', 'hist.room': 'Salon {code}', 'hist.local': 'Cet appareil',
   'ach.showAll': 'Voir les {n} badges',
   'err.retry': 'Réessayer',
+  // settings (language, volume); rolling a role only
+  'set.title': 'Réglages', 'set.volume': 'Volume', 'roleonly.toggle': 'Rôle seul', 'roleonly.info': 'Tire seulement un rôle au hasard, sans champion.', 'roleonly.yours': 'Ton rôle', 'roleonly.on': 'Rôle seul activé', 'roleonly.off': 'Rôle seul désactivé', 'plan.only': 'Seulement en Solo et Duo',
   // 2nd Role (solo; "Plan B" in the code): a second role and reserve champions
   'plan.toggle': '2nd Role', 'plan.a': '1st Role', 'plan.b': '2nd Role', 'plan.reserve': 'Réserve', 'plan.on': '2nd Role activée', 'plan.off': '2nd Role désactivée',
   'plan.info': 'Tu reçois aussi un second rôle avec son propre champion, plus une réserve par rôle si ton champion est banni ou déjà pris.', 'plan.infoLabel': 'C’est quoi, 2nd Role ?',
@@ -804,6 +812,8 @@ const zh = {
   'hist.clear': '清除记录', 'hist.room': '房间 {code}', 'hist.local': '此设备',
   'ach.showAll': '显示全部 {n} 个徽章',
   'err.retry': '重试',
+  // settings (language, volume); rolling a role only
+  'set.title': '设置', 'set.volume': '音量', 'roleonly.toggle': '只抽位置', 'roleonly.info': '只随机抽取位置，不抽英雄。', 'roleonly.yours': '你的位置', 'roleonly.on': '只抽位置已开启', 'roleonly.off': '只抽位置已关闭', 'plan.only': '仅限单人和双人',
   // 2nd Role (solo; "Plan B" in the code): a second role and reserve champions
   'plan.toggle': '第二位置', 'plan.a': '第一位置', 'plan.b': '第二位置', 'plan.reserve': '替补', 'plan.on': '第二位置已开启', 'plan.off': '第二位置已关闭', 'plan.info': '你还会得到带英雄的第二位置，每个位置另有一名替补，以防英雄被禁用或被选走。',
   'plan.infoLabel': '什么是第二位置？', 'plan.rule': '打第二位置时，该位置的英雄生效。只有当前一名英雄在你的对局中被禁用或被选走时，替补才算数。', 'plan.for': '{champion} 的替补', 'plan.track': '第二位置和替补同样有效，规则见上方。',
@@ -930,6 +940,8 @@ const ja = {
   'hist.local': 'この端末',
   'ach.showAll': 'すべてのバッジ（{n}）を表示',
   'err.retry': '再試行',
+  // settings (language, volume); rolling a role only
+  'set.title': '設定', 'set.volume': '音量', 'roleonly.toggle': 'ロールのみ', 'roleonly.info': 'ランダムなロールだけを抽選します（チャンピオンなし）。', 'roleonly.yours': 'あなたのロール', 'roleonly.on': 'ロールのみ オン', 'roleonly.off': 'ロールのみ オフ', 'plan.only': 'ソロとデュオのみ',
   // 2nd Role (solo; "Plan B" in the code): a second role and reserve champions
   'plan.toggle': 'セカンドロール', 'plan.a': 'ファーストロール', 'plan.b': 'セカンドロール', 'plan.reserve': '控え', 'plan.on': 'セカンドロール オン', 'plan.off': 'セカンドロール オフ', 'plan.info': 'セカンドロールと専用チャンピオンも付きます。バンやピックに備えて、各ロールに控えが1体ずつ。',
   'plan.infoLabel': 'セカンドロールとは？', 'plan.rule': 'セカンドロールでプレイした場合は、そのチャンピオンが有効です。控えは、その前のチャンピオンが試合でバンまたはピックされていた場合のみ有効です。', 'plan.for': '{champion} の控え', 'plan.track': 'セカンドロールと控えも上のルールどおり有効です。',
@@ -1056,6 +1068,8 @@ const ko = {
   'hist.clear': '기록 지우기', 'hist.room': '방 {code}', 'hist.local': '이 기기',
   'ach.showAll': '배지 {n}개 모두 보기',
   'err.retry': '다시 시도',
+  // settings (language, volume); rolling a role only
+  'set.title': '설정', 'set.volume': '음량', 'roleonly.toggle': '역할만', 'roleonly.info': '무작위 역할만 뽑습니다. 챔피언은 뽑지 않습니다.', 'roleonly.yours': '내 역할', 'roleonly.on': '역할만 켜짐', 'roleonly.off': '역할만 꺼짐', 'plan.only': '솔로와 듀오 전용',
   // 2nd Role (solo; "Plan B" in the code): a second role and reserve champions
   'plan.toggle': '두 번째 역할', 'plan.a': '첫 번째 역할', 'plan.b': '두 번째 역할', 'plan.reserve': '예비', 'plan.on': '두 번째 역할 켜짐', 'plan.off': '두 번째 역할 꺼짐', 'plan.info': '전용 챔피언이 있는 두 번째 역할도 받습니다. 밴이나 선택에 대비해 역할마다 예비 챔피언이 하나씩 있습니다.',
   'plan.infoLabel': '두 번째 역할이란?', 'plan.rule': '두 번째 역할로 플레이하면 그 챔피언이 인정됩니다. 예비는 앞선 챔피언이 해당 게임에서 밴되었거나 이미 선택된 경우에만 인정됩니다.', 'plan.for': '{champion}의 예비',

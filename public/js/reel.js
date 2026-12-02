@@ -68,10 +68,10 @@ const pickFrom = (pool) => pool[Math.floor(Math.random() * pool.length)];
 const star = (c) => (c.gold ? '<span class="gstar" aria-hidden="true">★</span>' : '');
 const cellHtml = (c) => `<div class="reel-cell${c.gold ? ' gold' : ''}"><img src="${c.img}" alt="" draggable="false">${star(c)}</div>`;
 // A card of the solo reel: the champion's large picture (`art`; the small square one stands in should it be
-// missing) over a plate with the name.
+// missing) and nothing else.
 const missing = new Set(); // large pictures that did not load
 const pic = (c) => (c.art && !missing.has(c.art) ? c.art : c.img);
-const cardHtml = (c) => `<div class="reel-cell${c.gold ? ' gold' : ''}"><img src="${pic(c)}" data-alt="${c.img}" alt="" draggable="false">${star(c)}${c.name ? `<span class="rc-name">${esc(c.name)}</span>` : ''}</div>`;
+const cardHtml = (c) => `<div class="reel-cell${c.gold ? ' gold' : ''}"><img src="${pic(c)}" data-alt="${c.img}" alt="" draggable="false">${star(c)}</div>`;
 
 // Loads and decodes the pictures of the cards, so none of that happens while the reel is spinning.
 // The pictures are kept (url → Image), so they stay decoded until the reel runs: the small ones of many rolls,
@@ -215,7 +215,7 @@ export function prepareReel({ pool, winner, goldRate = 0.1 }) {
 //   onFocus fires once when the clunks begin (the stage dims further).
 //   gold: the band charges with gold light during the clunks.
 //   Resolves with the winning cell at the reveal (or at once when skipped).
-const CARD_SHAPE = 1.2; // a card's height by its width (the picture is square, the name plate is the rest)
+const CARD_SHAPE = 1; // a card's height by its width: the picture is square
 export function mountReel(layer, { pool, winner, cards, goldRate = 0.1, head = null, foot = '' }) {
   layer.classList.remove('gold', 'charging', 'focus', 'done');
   layer.innerHTML = `${head ? `<div class="rl-head"><span class="rl-emblem"><img src="${esc(head.icon)}" alt=""></span><b class="rl-role">${esc(head.title)}</b>${head.sub ? `<small class="rl-sub">${esc(head.sub)}</small>` : ''}</div>` : '<span></span>'}

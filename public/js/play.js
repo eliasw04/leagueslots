@@ -142,8 +142,8 @@ export async function mount(root, { params }) {
 
   /* ---------- helpers ---------- */
   const poolFor = (position) => (state.static.pools[position] || []).map((id) => ({ id, img: champImg(id) }));
-  // A card of the solo reel is bigger: it shows the champion's large picture and the name.
-  const cardOf = (id, name) => ({ id, img: champImg(id), art: art.tile(id), name: name ?? state.champs.get(id)?.name ?? '' });
+  // A card of the solo reel is bigger: it shows the champion's large picture.
+  const cardOf = (id) => ({ id, img: champImg(id), art: art.tile(id) });
   // Share of Gold Spins; the reels show gold champions passing by at this real rate.
   const goldRate = state.config?.rules?.goldChance ?? 0.1;
   const goldPct = () => new Intl.NumberFormat(getLang(), { style: 'percent', maximumFractionDigits: 1 }).format(goldRate);
@@ -555,7 +555,7 @@ export async function mount(root, { params }) {
     const splashReady = preload(splash).catch(() => {}); // for the champion intro, ready long before it is needed
     // The reel's cards are picked now and their pictures load during the role roulette.
     const rolePool = state.static.pools[s.position] || [];
-    const cards = prepareReel({ pool: rolePool.map((id) => cardOf(id)), winner: { ...cardOf(s.champion.id, s.champion.name), img: s.champion.img, gold }, goldRate });
+    const cards = prepareReel({ pool: rolePool.map((id) => cardOf(id)), winner: { ...cardOf(s.champion.id), img: s.champion.img, gold }, goldRate });
     const note = () => remember({ id: `s-${res.spin.id || Date.now()}`, at: new Date().toISOString(), kind: 'solo', picks: [pickOf(s, 0, { scored: Boolean(res.scored) })] });
     if (disposed) { note(); return; } // the page was left while the server answered
     stage.reset();
@@ -1210,6 +1210,7 @@ export async function mount(root, { params }) {
     }
   });
 
+  const offSound = on('sound', () => syncControls()); // (the volume slider in the settings turned the sound on)
   const offMe = on('me', () => {
     // The roll's own challenge stands in until the account data knows it. Once the account says that another
     // challenge is open, or none (it was decided, given up, or the player signed out), the roll's copy is out of
@@ -1233,6 +1234,7 @@ export async function mount(root, { params }) {
     clearInterval(roomTimer);
     for (const type of TOUCHES) window.removeEventListener(type, roomTouched, { capture: true });
     offMe();
+    offSound();
     offHome();
     endArrival();
     sfx.stopRoll();

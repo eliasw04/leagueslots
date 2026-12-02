@@ -3,7 +3,7 @@ import { api, setApiLang } from './api.js';
 import { t, setLang, detectLang, LANGS, getLang } from './i18n.js';
 import { $, esc, html, store, emit, on, fmtNum, patchName } from './util.js';
 import { toast, errorToast, modal, closeModal } from './ui.js';
-import { unlockAudio } from './sound.js';
+import * as sfx from './sound.js';
 
 export const state = { config: null, me: null, static: null, champs: new Map() };
 
@@ -64,7 +64,6 @@ function accountHtml() {
 
 export function renderNav() {
   const route = routeOf(location.pathname);
-  const lang = LANGS.find((l) => l.code === getLang());
   $('#nav').innerHTML = `
     <a class="brand" href="/play" data-link aria-label="LeagueSlots">
       <img src="/assets/logo.svg" alt="" width="38" height="38"><span class="brand-word">League<b>Slots</b></span>
@@ -74,7 +73,7 @@ export function renderNav() {
     <div class="nav-right">
       ${state.static?.version ? `<span class="patch-pill" title="${esc(`Riot Data Dragon ${state.static.version}`)}"><span class="dot"></span>${esc(t('nav.patch', { v: patchName(state.static.version) }))}</span>` : ''}
       <span class="anchor">${trackerHtml()}</span>
-      <span class="anchor"><button class="icon-btn" id="lang" aria-haspopup="true" aria-label="${esc(t('menu.language'))}">${lang.flag} <span class="lang-code">${lang.code.toUpperCase()}</span></button></span>
+      <span class="anchor"><button class="icon-btn" id="settings" aria-haspopup="true" aria-label="${esc(t('set.title'))}" title="${esc(t('set.title'))}">${GEAR}</button></span>
       <span class="anchor">${accountHtml()}</span>
     </div>`;
   $('#tabbar').innerHTML = ['play', 'collection', 'leaderboard'].map((v) => `
@@ -99,8 +98,29 @@ function popMenu(anchorBtn, items) {
   return menu;
 }
 
-function languageMenu(btn) {
-  const menu = popMenu(btn, LANGS.map((l) => `<button role="menuitemradio" aria-checked="${l.code === getLang()}" data-lang="${l.code}"><span class="flag">${l.flag}</span>${esc(l.name)}</button>`).join(''));
+const GEAR = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 14.6a1.6 1.6 0 0 0 .32 1.77l.06.06a1.95 1.95 0 1 1-2.76 2.76l-.06-.06a1.6 1.6 0 0 0-1.77-.32 1.6 1.6 0 0 0-.97 1.47V20.5a1.95 1.95 0 1 1-3.9 0v-.09a1.6 1.6 0 0 0-1.05-1.47 1.6 1.6 0 0 0-1.77.32l-.06.06a1.95 1.95 0 1 1-2.76-2.76l.06-.06a1.6 1.6 0 0 0 .32-1.77 1.6 1.6 0 0 0-1.47-.97H3.5a1.95 1.95 0 1 1 0-3.9h.09a1.6 1.6 0 0 0 1.47-1.05 1.6 1.6 0 0 0-.32-1.77l-.06-.06a1.95 1.95 0 1 1 2.76-2.76l.06.06a1.6 1.6 0 0 0 1.77.32h.08a1.6 1.6 0 0 0 .97-1.47V3.5a1.95 1.95 0 1 1 3.9 0v.09a1.6 1.6 0 0 0 .97 1.47 1.6 1.6 0 0 0 1.77-.32l.06-.06a1.95 1.95 0 1 1 2.76 2.76l-.06.06a1.6 1.6 0 0 0-.32 1.77v.08a1.6 1.6 0 0 0 1.47.97h.18a1.95 1.95 0 1 1 0 3.9h-.09a1.6 1.6 0 0 0-1.47.97z"/></svg>';
+
+// The settings behind the gear in the menu bar: the language, and how loud the site is. The slider's middle (50)
+// is the level the site has always had (see sound.js).
+function settingsMenu(btn) {
+  const menu = popMenu(btn, `<div class="set">
+      <div class="set-lab" id="set-lang">${esc(t('menu.language'))}</div>
+      <div class="set-langs" role="group" aria-labelledby="set-lang">${LANGS.map((l) => `<button role="menuitemradio" aria-checked="${l.code === getLang()}" data-lang="${l.code}"><span class="flag">${l.flag}</span>${esc(l.name)}</button>`).join('')}</div>
+      <label class="set-lab" for="set-vol">${esc(t('set.volume'))} <b id="set-vol-val"></b></label>
+      <input class="set-range" id="set-vol" type="range" min="0" max="100" step="5" value="${sfx.getVolume()}">
+    </div>`);
+  const range = menu.querySelector('#set-vol');
+  const show = () => {
+    menu.querySelector('#set-vol-val').textContent = sfx.soundOn() ? `${range.value} %` : t('off');
+    range.style.setProperty('--fill', `${range.value}%`);
+  };
+  show();
+  range.addEventListener('input', () => {
+    if (!sfx.soundOn()) { sfx.setSound(true); emit('sound'); } // moving the slider turns the sound back on
+    sfx.setVolume(range.value);
+    show();
+  });
+  range.addEventListener('change', () => { sfx.unlockAudio(); sfx.tick(); }); // a click at the new level
   menu.addEventListener('click', (e) => {
     const b = e.target.closest('[data-lang]');
     if (b) { menu.remove(); changeLang(b.dataset.lang); }
@@ -108,7 +128,7 @@ function languageMenu(btn) {
 }
 
 function bindNav() {
-  $('#lang')?.addEventListener('click', (e) => languageMenu(e.currentTarget));
+  $('#settings')?.addEventListener('click', (e) => settingsMenu(e.currentTarget));
   $('#connect')?.addEventListener('click', connectFlow);
   $('#tracker')?.addEventListener('click', (e) => {
     const me = state.me;
@@ -456,7 +476,7 @@ function goHome() {
   navigate('/play');
 }
 window.addEventListener('popstate', render);
-document.addEventListener('pointerdown', unlockAudio, { once: true });
+document.addEventListener('pointerdown', sfx.unlockAudio, { once: true });
 
 async function loadStatic() {
   state.static = await api(`static?lang=${getLang()}`);
