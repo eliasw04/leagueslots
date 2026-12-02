@@ -169,6 +169,9 @@ test('standard builds: only sound builds are saved, and they show next to normal
   assert.equal(normal.guide.keystone.name, 'Electrocute');
   assert.equal(normal.guide.secondaryStyle.name, 'Sorcery');
   assert.deepEqual(normal.guide.spells.map((x) => x.name), ['Flash', 'Ignite']);
+  // Flash is shown on the left, however the build lists its spells
+  assert.equal((await putStd({ Ahri: { MIDDLE: { ...AHRI_MID, spells: ['Ignite', 'Flash'] } } })).status, 200);
+  assert.deepEqual((await rollMid(2)).guide.spells.map((x) => x.name), ['Flash', 'Ignite']);
   assert.equal(normal.guide.skill, 'Q > W > E');
   assert.deepEqual(normal.guide.boots.map((i) => i.name), ["Sorcerer's Shoes"]);
   // the shared link of that roll shows the tip as well
@@ -367,7 +370,7 @@ test('fun builds file: only the champions in it are touched; builds made for cer
     const r = await call('POST', 'spin', { body: { mode: 'solo', positions: ['JUNGLE'] }, ip: '10.7.0.1' });
     assert.equal(r.body.spin.spinType, 'gold');
     assert.equal(r.body.spin.build.name, 'Onhit Diana');
-    assert.deepEqual(r.body.spin.build.spells.map((x) => x.name), ['Smite', 'Flash'], 'in the jungle Smite takes a spell slot, as for every fun build');
+    assert.deepEqual(r.body.spin.build.spells.map((x) => x.name), ['Flash', 'Smite'], 'in the jungle Smite takes a spell slot, as for every fun build; Flash is shown on the left');
     assert.deepEqual(r.body.spin.build.by, onhit.by);
     assert.equal(r.body.spin.build.idea, onhit.idea);
     const shared = await call('GET', `build/${r.body.spin.share}`);
