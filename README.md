@@ -187,6 +187,15 @@ Alle vier Champions sind verschieden und werden wie der Roll selbst auf dem Serv
 - Wurde über die 2nd Role oder einen Ersatz gewertet, trägt die Challenge danach den gespielten Champion (Sammlung, Verlauf
   und Rangliste nennen also den Champion, mit dem gewonnen wurde); der Prüfbericht sagt, warum er zählte.
 
+**2nd Role im Duo.** Im Team-Modus gibt es den Schalter für zwei Spieler (Duo), auf einem Gerät und in Räumen
+(dort entscheidet der Host). Jeder der beiden bekommt eine Zweitrolle mit Champion und je einen Ersatz; die vier
+Rollen sind verschieden, sodass sich die beiden nie in die Quere kommen, egal wer welche seiner Rollen bekommt, und
+alle acht Champions sind verschieden (`rollTeamPlans` in `lib/spin.js`). Ab drei Spielern gibt es dafür nicht genug
+Rollen. Gewertet wird je Spieler nach denselben Regeln wie im Solo.
+
+**Nur Rolle (Solo, Schalter „Nur Rolle").** Der Roll lost dann nur eine Rolle aus (mit 2nd Role zwei), ohne Champion
+und ohne Ergebnis-Seite. Auch das würfelt der Server (`rollRoles`); eine Challenge entsteht dabei nie.
+
 Was das System nicht sehen kann: für welche Rolle man sich in der Warteschlange angemeldet hat. Es sieht nur die
 gespielte Rolle. Wer möchte, kann also die Zweitrolle zuerst anmelden und die 2nd Role spielen.
 
@@ -287,6 +296,9 @@ Winrate hat. Nach größeren Meta-Änderungen die Pools mit denselben Kriterien 
   (1. Dezember – 6. Januar). Unter `/admin` → Patch-Check → **Karte** lässt sich das fest einstellen
   (Automatisch / Winter / Normal). Mit `PATCH_WEBHOOK_URL` kommt bei jedem Wechsel eine Discord-Nachricht.
   Spieler können im Winter über „❄ Winter: An/Aus“ selbst zur normalen Karte wechseln.
+- Die Lautstärke stellt jeder Besucher selbst ein (Zahnrad oben in der Menüleiste, neben der Sprachwahl). Die
+  Mitte des Reglers (50 %) ist die Lautstärke, die die Seite schon immer hatte: am Desktop ein Fünftel der vollen
+  Lautstärke (`DESKTOP_VOLUME` in `public/js/sound.js`), auf Handy und Tablet die volle. 100 % ist das Doppelte.
 - Der Sound der Champion-Walze (`public/assets/sounds/champion-roll.mp3`) ist ein eigener Sound: er wird von
   `scripts/make-roll-sound.py` vollständig berechnet (keine Aufnahme, kein fremdes Material). Walze und Team-Slots
   laufen nach seinem Zeitablauf (`TIMELINE` in `public/js/reel.js`). Das Rollen-Roulette nutzt dieselbe Ratsche
