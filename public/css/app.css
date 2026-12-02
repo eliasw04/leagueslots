@@ -557,6 +557,11 @@ label.field { display: grid; gap: 6px; font: 700 13px/1 var(--body); letter-spac
 }
 @keyframes sheen { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
 .tile.gold .mark { background: linear-gradient(180deg, var(--gold-3), var(--gold)); color: var(--gold-ink); }
+/* (with a number: how many Gold Spins were won with the champion) */
+.tile .mark.n { width: auto; min-width: 22px; padding: 0 7px 0 5px; border-radius: 999px; display: flex; align-items: center; gap: 3px; z-index: 2; }
+.tile .mark.n b { font: 800 13px/1 var(--body); font-variant-numeric: tabular-nums; }
+.hist-build { flex-basis: 100%; color: var(--gold-2); font: 600 13px/1.2 var(--body); letter-spacing: .02em; } /* (which Fun Build a Gold Spin was) */
+.detail-note { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: rgba(200, 155, 60, .08); border: 1px solid rgba(200, 155, 60, .22); color: var(--fg-2); font-size: 14px; line-height: 1.4; }
 .tile .frame { border-bottom: 4px solid #22343a; box-shadow: 0 8px 18px rgba(0, 0, 0, .35); }
 .tile.normal .frame { border-bottom-color: #3d7dff; }
 .tile.gold .frame { border-bottom: 4px solid var(--gold-2); }

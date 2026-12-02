@@ -150,6 +150,17 @@ Die Serverfunktion läuft in Frankfurt (`"regions": ["fra1"]` in `vercel.json`),
 **Punkte:** Normal Spin gewonnen +50, Gold Spin mit erfülltem Fun Build +200 (insgesamt, nicht zusätzlich +50).
 Niederlage oder nicht erfüllte Challenge: 0. Jede Vergabe ist als Buchung in `point_events` protokolliert.
 
+**Gold Spin nur einmal pro Fun Build:** Ein Fun Build, mit dem ein Spieler einen Gold Spin geschafft hat, kommt für
+diesen Champion bei ihm nicht noch einmal. Hat der Champion einen weiteren Fun Build, kommt er als Gold Spin nur noch
+mit diesem; gibt es keinen weiteren, kommt er bei diesem Spieler gar nicht mehr als Gold Spin (als Normal Spin
+weiterhin). Die Gold-Chance bleibt unverändert: Ob ein Roll gold ist, wird wie bisher gewürfelt; ist er es, wird der
+Champion unter denen gezogen, die für den Spieler noch einen offenen Fun Build haben (das gilt auch für die Champions
+der „2nd Role“ und für verknüpfte Mitglieder in Team-Räumen). „Derselbe Build“ heißt: gleicher Name – ein
+umbenannter oder neu hinterlegter Build zählt als neuer. Erst wenn ein Spieler auf einer Rolle alle Fun Builds
+geschafft hat, kann dort wieder ein schon geschaffter kommen, damit Gold nicht verschwindet. Gäste ohne Konto sind
+davon nicht betroffen. In der Sammlung zeigt das Gold-Abzeichen ab dem zweiten geschafften Gold Spin die Anzahl
+(★ 2), und die Champion-Details nennen, wie viele seiner Fun Builds geschafft sind (z. B. 1 / 2).
+
 **Anti-Manipulation**
 - Gerollt wird nur auf dem Server (kryptografischer Zufall). Der Browser animiert nur das Ergebnis.
 - Pro Spieler genau eine wertbare Challenge gleichzeitig (eindeutiger Datenbank-Index). Weitere Spins sind Übungs-Spins.

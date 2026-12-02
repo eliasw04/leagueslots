@@ -73,9 +73,12 @@ export async function mount(root) {
   }
 
   function tile(c) {
-    const mark = c.state === 'gold' ? '★' : c.state === 'normal' ? '✓' : '';
-    return `<button class="tile ${c.state === 'none' ? '' : c.state}" data-id="${esc(c.id)}" aria-label="${esc(`${c.name} — ${t(`col.state.${c.state}`)}`)}">
-      <span class="frame"><img src="${c.img}" alt="" loading="lazy" decoding="async" width="120" height="120">${mark ? `<span class="mark" aria-hidden="true">${mark}</span>` : ''}</span>
+    // gold badge: from the second Gold Spin won with a champion on, the badge says how many there were
+    const times = c.state === 'gold' && c.goldDone > 1 ? c.goldDone : 0;
+    const mark = c.state === 'gold' ? `★${times ? `<b>${fmtNum(times, getLang())}</b>` : ''}` : c.state === 'normal' ? '✓' : '';
+    const label = `${c.name} — ${t(`col.state.${c.state}`)}${times ? ` — ${t('col.goldTimes', { n: fmtNum(times, getLang()) })}` : ''}`;
+    return `<button class="tile ${c.state === 'none' ? '' : c.state}" data-id="${esc(c.id)}" aria-label="${esc(label)}">
+      <span class="frame"><img src="${c.img}" alt="" loading="lazy" decoding="async" width="120" height="120">${mark ? `<span class="mark ${times ? 'n' : ''}" aria-hidden="true">${mark}</span>` : ''}</span>
       <span class="nm">${esc(c.name)}</span>
     </button>`;
   }
@@ -110,6 +113,7 @@ export async function mount(root) {
     let d;
     try { d = await api(`collection/${encodeURIComponent(id)}`); } catch (err) { errorToast(err); return; }
     if (!dlg.el.isConnected) return;
+    const gb = d.goldBuilds; // the champion's Fun Builds: { total, done, left } (a won one does not come again)
     dlg.el.querySelector('.dialog').innerHTML = `<button class="icon-btn x" data-close aria-label="${esc(t('close'))}">✕</button>
       ${head(d.state)}
       <dl class="kv">
@@ -117,10 +121,12 @@ export async function mount(root) {
         <div><dt>${esc(t('col.points'))}</dt><dd style="color:var(--gold-2)">${fmtNum(d.points, lang)}</dd></div>
         <div><dt>${esc(t('col.normalDone'))}</dt><dd style="color:var(--cyan)">${fmtNum(d.normalDone, lang)}</dd></div>
         <div><dt>${esc(t('col.goldDone'))}</dt><dd style="color:var(--gold-2)">${fmtNum(d.goldDone, lang)}</dd></div>
-        <div style="grid-column:1/-1"><dt>${esc(t('col.first'))}</dt><dd style="font-size:18px">${esc(fmtDate(d.firstDone, lang))}</dd></div>
+        ${gb?.total ? `<div><dt>${esc(t('col.funBuilds'))}</dt><dd style="color:var(--gold-2)">${fmtNum(gb.done, lang)} / ${fmtNum(gb.total, lang)}</dd></div>` : ''}
+        <div ${gb?.total ? '' : 'style="grid-column:1/-1"'}><dt>${esc(t('col.first'))}</dt><dd style="font-size:18px">${esc(fmtDate(d.firstDone, lang))}</dd></div>
       </dl>
+      ${gb?.total && gb.done ? `<p class="detail-note">${esc(gb.left ? t('col.goldLeft', { n: fmtNum(gb.left, lang) }) : t('col.goldAll', { champion: d.name }))}</p>` : ''}
       ${d.history.length ? `<div class="section-label">${esc(t('col.history'))}</div>
-        <ul class="hist">${d.history.map((h) => `<li><span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${positionPill(h.position)}${spinPill(h.spinType)}${statusPill(h.status)}</span>
+        <ul class="hist">${d.history.map((h) => `<li><span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${positionPill(h.position)}${spinPill(h.spinType)}${statusPill(h.status)}${h.buildName ? `<small class="hist-build">${esc(h.buildName)}</small>` : ''}</span>
           <span style="text-align:right">${h.points ? `<b style="color:var(--gold-2)">+${fmtNum(h.points, lang)}</b><br>` : ''}<small style="color:var(--dim)">${esc(fmtDate(h.at, lang))}</small></span></li>`).join('')}</ul>` : ''}`;
   }
 
