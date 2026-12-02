@@ -513,17 +513,21 @@ export async function mount(root) {
       toast({ title: t('adm.stdImportBad'), kind: 'error', icon: '!' });
       return;
     }
+    // A further file adds to what is there: the roles in the file are set, every other build stays as it is.
     let outside = 0;
+    let added = 0;
+    let replaced = 0;
     for (const [name, byPos] of Object.entries(out.builds)) {
       const c = byNorm.get(norm(name));
       for (const [pos, b] of Object.entries(byPos)) {
+        if (stdState(stdGet(name, pos)) === 'none') added += 1; else replaced += 1;
         stdSet(name, pos, b);
         if (c && !pools[pos]?.has(c.id)) outside += 1;
       }
     }
     let open = 0;
     for (const c of champs) for (const p of POSITIONS) if (pools[p].has(c.id) && stdState(stdGet(c.name, p)) !== 'full') open += 1;
-    stdImport = { ...out.info, outside, open };
+    stdImport = { ...out.info, outside, open, added, replaced };
     stdOpen = null;
     problems.std = [];
     dirty.std = true;
@@ -531,11 +535,15 @@ export async function mount(root) {
     toast({ title: t('adm.stdImported', { roles: out.info.roles, champions: out.info.champions }), icon: '+' });
   }
 
+  // The builds taken over from a statistics site (the operator's own tips are not among them).
+  const stdTaken = () => Object.entries(std).flatMap(([name, byPos]) => Object.entries(byPos).filter(([, b]) => b?.src).map(([pos, b]) => ({ name, pos, source: b.src.name })));
+
   function stdImportHtml() {
     const i = stdImport;
     if (!i) return '';
     const lines = [
       t('adm.stdImportSum', { roles: i.roles, champions: i.champions, source: i.source, scope: i.scope || '—', patch: i.patch || '—', date: i.date ? new Intl.DateTimeFormat(getLang(), { dateStyle: 'medium' }).format(new Date(`${i.date}T12:00:00Z`)) : '—' }),
+      t('adm.stdImportMerge', { added: i.added, replaced: i.replaced }),
       i.renamed.length ? t('adm.stdImportRenamed', { list: i.renamed.map(([a, b]) => `${a} → ${b}`).join(', ') }) : '',
       i.outside ? t('adm.stdImportOutside', { n: i.outside }) : '',
       i.open ? t('adm.stdImportOpen', { n: i.open }) : '',
@@ -567,6 +575,7 @@ export async function mount(root) {
         <input class="input" id="adm-sq" type="search" placeholder="${esc(t('adm.search'))}" value="${esc(stdFilter.q)}" autocomplete="off">
         <label class="adm-check"><input type="checkbox" id="adm-smissing" ${stdFilter.missing ? 'checked' : ''}> ${esc(t('adm.stdOnlyMissing'))}</label>
         <label class="btn btn-outline btn-sm adm-file">${esc(t('adm.stdImport'))}<input type="file" id="adm-simport" accept="application/json,.json" hidden></label>
+        ${stdTaken().length ? `<button type="button" class="link-btn" data-act="std-remove-taken">${esc(t('adm.stdRemoveTaken'))}</button>` : ''}
         <span class="adm-progress" id="adm-sprog">${esc(stdProgress())}</span>
       </div>
       ${stdImportHtml()}
@@ -701,6 +710,18 @@ export async function mount(root) {
       stdSet(name, pos, {});
       dirty.std = true;
       renderTab();
+    } else if (act === 'std-remove-taken') {
+      // the counterpart of the import: all builds taken over leave the draft at once; nothing is stored before "Save"
+      const taken = stdTaken();
+      const sources = [...new Set(taken.map((x) => x.source))].join(', ');
+      if (!(await confirmDialog(t('adm.stdRemoveTakenConfirm', { n: taken.length, source: sources }), { ok: t('adm.stdRemoveTakenOk') }))) return;
+      for (const { name, pos } of taken) stdSet(name, pos, {});
+      stdImport = null;
+      stdOpen = null;
+      problems.std = [];
+      dirty.std = true;
+      renderTab();
+      toast({ title: t('adm.stdRemovedTaken', { n: taken.length }), icon: '−' });
     } else if (act === 'std-orphans') {
       for (const name of stdOrphans()) delete std[name];
       dirty.std = true;
