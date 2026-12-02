@@ -13,7 +13,8 @@ keine käuflichen Spins.
   verifizierten Matches, gesperrte zeigen den Fortschritt
 - **Freunde**: Anfrage per Riot-ID oder Profil, erst nach Annahme in der Freundes-Rangliste
 - **Roll-Verlauf**: die letzten 20 Rolls mit Builds, nur im Browser gespeichert
-- **Admin-Seite** `/admin`: Pools und Fun Builds ohne Code pflegen, wöchentlicher automatischer Patch-Check
+- **Admin-Seite** `/admin`: Pools, Fun Builds und eigene Standard-Builds ohne Code pflegen, wöchentlicher
+  automatischer Patch-Check
 - 7 Sprachen (DE, EN, ES, FR, ZH, JA, KO), Champion-, Item-, Runen- und Zaubernamen kommen lokalisiert von Riot
 
 ---
@@ -186,6 +187,13 @@ Spieler jede Bedingung mit ✓/✗ und Begründung.
 - **Pools**: pro Champion die rollbaren Positionen anhaken.
 - **Fun Builds**: handgemachte Builds pro Champion, Themen für generierte Builds und welche Themen zu welcher Klasse
   passen.
+- **Standard-Builds**: dein eigener empfohlener Build pro Champion und Rolle (Kern-Items in Kaufreihenfolge, dazu
+  freiwillig Runen, Zauber, Skill-Reihenfolge, optionale und situative Items, Schuhe). Er steht bei normalen Spins
+  als Tipp neben dem Ergebnis („Empfohlener Build · wird nicht geprüft“) und ist nie Teil einer Challenge: Ein
+  normaler Spin zählt weiterhin mit jedem Build. Rollen ohne Eintrag zeigen wie bisher nur die Links zu den
+  Build-Seiten. Die Einträge liegen nur in der Datenbank (keine Datei in `data/`); der Patch-Check meldet Einträge,
+  deren Items, Runen oder Zauber es nicht mehr gibt, und solche Teile werden bis zur Korrektur einfach nicht
+  angezeigt. Trag hier eigene Builds ein, keine abgeschriebenen Tabellen einer anderen Seite.
 
 Gespeichert wird nur, was zum aktuellen Patch passt (sonst zeigt die Seite die Probleme). Änderungen liegen in der
 Datenbank (`app_settings`) und sind nach spätestens einer Minute live; „Auf Standard zurücksetzen“ nimmt wieder die

@@ -1192,6 +1192,32 @@ table.adm-pools { width: 100%; border-collapse: collapse; font-variant-numeric: 
 .chip button:hover { background: rgba(255, 255, 255, .08); color: var(--fg); }
 .chip-input.input { width: 210px; height: 34px; font-size: 15px; padding: 0 10px; }
 table.adm-policy { width: 100%; border-collapse: collapse; }
+#adm-tabs { flex-wrap: wrap; max-width: 100%; } /* four tabs: two rows on a phone */
+/* standard builds: every champion with the roles it is rolled on; a role lights up once it has a build */
+.adm-std { display: grid; gap: 6px; }
+.adm-srow[hidden] { display: none; }
+.adm-srow-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 7px 12px; }
+.adm-srow-head > img { width: 32px; height: 32px; border-radius: 8px; flex: none; }
+.adm-srow-head > b { font: 700 16px/1.2 var(--body); margin-right: auto; }
+.adm-sroles { display: flex; flex-wrap: wrap; gap: 6px; }
+.srole { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 12px 0 9px; border-radius: 999px; border: 1px dashed var(--line-2); background: transparent; color: var(--dim); font: 600 14px/1 var(--body); }
+.srole img { width: 18px; height: 18px; opacity: .55; }
+.srole:hover { color: var(--fg); border-color: rgba(240, 199, 102, .55); }
+.srole.full { border: 1px solid rgba(240, 199, 102, .6); background: rgba(240, 199, 102, .12); color: var(--gold-2); }
+.srole.full img { opacity: 1; }
+.srole.part { border: 1px solid rgba(255, 90, 104, .6); color: var(--red); }
+.srole[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--cyan); color: var(--fg); }
+.srole i { font-style: normal; font-size: 12px; color: var(--dim); }
+.srole .tick { font-size: 13px; }
+.adm-sfoot { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 0 14px 14px; color: var(--muted); font-size: 15px; }
+.adm-sfoot .spacer { flex: 1; }
+.adm-sfoot .btn img { width: 16px; height: 16px; margin-right: 6px; }
+.adm-progress { margin-left: auto; color: var(--muted); font-size: 15px; }
+/* a normal spin's standard build: runes and spells above the items, all inside the one panel marked as a tip
+   (that mark stays on phones too, where the other notes are left out) */
+.r-guide .r-row3 { margin-bottom: 16px; }
+.r-guide > .r-lab { flex-wrap: wrap; }
+.r-guide > .r-lab i { display: inline; text-align: left; }
 .adm-policy th, .adm-policy td { padding: 10px 8px; border-bottom: 1px solid rgba(28, 58, 66, .6); text-align: left; vertical-align: top; }
 .adm-policy thead th { font: 700 13px/1 var(--body); color: var(--muted); letter-spacing: .12em; text-transform: uppercase; }
 .adm-policy tbody th { font: 700 16px/1.2 var(--body); white-space: nowrap; }

@@ -1,4 +1,4 @@
-// Admin area (/admin): champion pools, Fun Builds and the patch check. The server checks the password
+// Admin area (/admin): champion pools, Fun Builds, standard builds and the patch check. The server checks the password
 // (ADMIN_PASSWORD, HttpOnly cookie) and validates every change; this page only edits drafts and shows the answer.
 import { api } from './api.js';
 import { t, getLang } from './i18n.js';
@@ -26,10 +26,13 @@ export async function mount(root) {
   let pools = null;   // draft: { TOP: Set(championId), … }
   let builds = null;  // draft: { curated, themes, policy }
   let open = null;    // build being edited, e.g. "curated:Teemo" or "theme:apnuke"
+  let std = null;     // draft of the standard builds: { "<champion name>": { POSITION: build } }
+  let stdOpen = null; // standard build being edited: "Ahri|MIDDLE"
   let dropped = [];   // pool entries that no longer exist on this patch
   const filter = { q: '', none: false };
-  const dirty = { pools: false, builds: false };
-  const problems = { pools: [], builds: [] };
+  const stdFilter = { q: '', missing: false };
+  const dirty = { pools: false, builds: false, std: false };
+  const problems = { pools: [], builds: [], std: [] };
   let champs = [];
   let byNorm = new Map();
   let byId = new Map();
@@ -38,11 +41,12 @@ export async function mount(root) {
   const champIcon = (id) => `https://ddragon.leagueoflegends.com/cdn/${data.version}/img/champion/${id}.png`;
   const sourceText = (kind) => t(data.source[kind === 'pools' ? 'pools' : 'funbuilds'] === 'admin' ? 'adm.src.admin' : 'adm.src.file');
 
-  const onBeforeUnload = (e) => { if (dirty.pools || dirty.builds) { e.preventDefault(); e.returnValue = ''; } };
+  const anyDirty = () => dirty.pools || dirty.builds || dirty.std;
+  const onBeforeUnload = (e) => { if (anyDirty()) { e.preventDefault(); e.returnValue = ''; } };
   window.addEventListener('beforeunload', onBeforeUnload);
 
   // Takes the server state; `which` says which drafts start over from it.
-  function adopt(d, which = ['pools', 'builds']) {
+  function adopt(d, which = ['pools', 'builds', 'std']) {
     data = d;
     champs = d.options.champions.slice().sort((a, b) => a.name.localeCompare(b.name, 'en'));
     byNorm = new Map(champs.map((c) => [norm(c.name), c]));
@@ -62,6 +66,11 @@ export async function mount(root) {
       builds = { curated: clone(d.funbuilds.curated), themes: clone(d.funbuilds.themes), policy: clone(d.funbuilds.policy) };
       dirty.builds = false;
       problems.builds = [];
+    }
+    if (which.includes('std')) {
+      std = clone(d.stdbuilds?.builds);
+      dirty.std = false;
+      problems.std = [];
     }
   }
 
@@ -120,15 +129,16 @@ export async function mount(root) {
           <button data-tab="check">${esc(t('adm.tab.check'))}</button>
           <button data-tab="pools">${esc(t('adm.tab.pools'))}<span class="count" data-dot="pools"></span></button>
           <button data-tab="builds">${esc(t('adm.tab.builds'))}<span class="count" data-dot="builds"></span></button>
+          <button data-tab="std">${esc(t('adm.tab.std'))}<span class="count" data-dot="std"></span></button>
         </div>
       </div>
       <section id="adm-body"></section>
       <datalist id="adm-items">${data.options.items.map((i) => `<option value="${esc(i.name)}"></option>`).join('')}</datalist>
       <datalist id="adm-champs">${champs.map((c) => `<option value="${esc(c.name)}"></option>`).join('')}</datalist>`;
     $('#adm-logout', root).addEventListener('click', async () => {
-      if ((dirty.pools || dirty.builds) && !(await confirmDialog(t('adm.leaveConfirm'), { ok: t('adm.logout') }))) return;
+      if (anyDirty() && !(await confirmDialog(t('adm.leaveConfirm'), { ok: t('adm.logout') }))) return;
       try { await api('admin/logout', { method: 'POST' }); } catch { /* signed out anyway */ }
-      dirty.pools = false; dirty.builds = false;
+      dirty.pools = false; dirty.builds = false; dirty.std = false;
       renderLogin();
     });
     $('#adm-tabs', root).addEventListener('click', (e) => {
@@ -147,8 +157,9 @@ export async function mount(root) {
   function renderTab() {
     root.querySelectorAll('#adm-tabs [data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
     const body = $('#adm-body', root);
-    body.innerHTML = tab === 'check' ? checkHtml() : tab === 'pools' ? poolsHtml() : buildsHtml();
+    body.innerHTML = tab === 'check' ? checkHtml() : tab === 'pools' ? poolsHtml() : tab === 'std' ? stdHtml() : buildsHtml();
     if (tab === 'pools') applyFilter();
+    if (tab === 'std') applyStdFilter();
     showDirty();
   }
 
@@ -160,14 +171,16 @@ export async function mount(root) {
   }
   const setDirty = (kind) => { dirty[kind] = true; showDirty(); };
 
-  const problemList = (list) => `<ul class="adm-problems">${list.map((p) => `<li><span class="pill mini">${esc(p.area === 'pools' ? t('adm.tab.pools') : t('adm.tab.builds'))}</span><span>${esc(p.message)}</span></li>`).join('')}</ul>`;
+  const areaLabel = (area) => t(area === 'pools' ? 'adm.tab.pools' : area === 'stdbuilds' ? 'adm.tab.std' : 'adm.tab.builds');
+  const problemList = (list) => `<ul class="adm-problems">${list.map((p) => `<li><span class="pill mini">${esc(areaLabel(p.area))}</span><span>${esc(p.message)}</span></li>`).join('')}</ul>`;
 
+  // (standard builds exist in the admin's version only: there is no file to go back to)
   const saveBar = (kind) => `<div class="adm-save card" data-bar="${kind}">
       <button class="btn btn-gold btn-sm" data-act="save" data-kind="${kind}">${esc(t('adm.save'))}</button>
       <span class="adm-dirty" data-dirty="${kind}" hidden>${esc(t('adm.unsaved'))} · <button class="link-btn" data-act="discard" data-kind="${kind}">${esc(t('adm.discard'))}</button></span>
       <span class="spacer"></span>
-      <small>${esc(sourceText(kind))}</small>
-      ${data.source[kind === 'pools' ? 'pools' : 'funbuilds'] === 'admin' ? `<button class="link-btn" data-act="reset" data-kind="${kind}">${esc(t('adm.reset'))}</button>` : ''}
+      ${kind === 'std' ? '' : `<small>${esc(sourceText(kind))}</small>
+      ${data.source[kind === 'pools' ? 'pools' : 'funbuilds'] === 'admin' ? `<button class="link-btn" data-act="reset" data-kind="${kind}">${esc(t('adm.reset'))}</button>` : ''}`}
     </div>`;
 
   /* ---------- patch check ---------- */
@@ -263,21 +276,22 @@ export async function mount(root) {
       const list = value && !options.some((x) => norm(x) === norm(value)) ? [value, ...options] : options;
       return `<select class="input" name="${name}"><option value="">—</option>${list.map((x) => `<option ${value && norm(x) === norm(value) ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
     };
-    const label = (l) => t(kind === 'theme' && (l === 'core' || l === 'optional') ? `adm.${l}Pool` : `adm.${l}`);
+    const label = (l) => t(kind === 'std' && l === 'core' ? 'adm.stdCore' : kind === 'theme' && (l === 'core' || l === 'optional') ? `adm.${l}Pool` : `adm.${l}`);
     return `<div class="bform">
       <div class="bgrid">
-        <label class="field">${esc(t('adm.name'))}<input class="input" name="name" value="${esc(raw.name || '')}" maxlength="40"></label>
+        ${kind === 'std' ? '' : `<label class="field">${esc(t('adm.name'))}<input class="input" name="name" value="${esc(raw.name || '')}" maxlength="40"></label>`}
         <label class="field">${esc(t('adm.keystone'))}${sel('keystone', o.keystones, raw.keystone)}</label>
         <label class="field">${esc(t('adm.secondary'))}${sel('secondary', o.styles, raw.secondary)}</label>
         <label class="field">${esc(t('adm.spell1'))}${sel('spell0', o.spells, raw.spells?.[0])}</label>
         <label class="field">${esc(t('adm.spell2'))}${sel('spell1', o.spells, raw.spells?.[1])}</label>
+        ${kind === 'curated' || kind === 'std' ? `
+        <label class="field">${esc(t('adm.skill'))}<input class="input" name="skill" value="${esc(raw.skill || '')}" placeholder="Q > E > W" maxlength="20"></label>` : ''}
         ${kind === 'curated' ? `
-        <label class="field">${esc(t('adm.skill'))}<input class="input" name="skill" value="${esc(raw.skill || '')}" placeholder="Q > E > W" maxlength="20"></label>
         <label class="field">${esc(t('adm.minCore'))}<input class="input" type="number" name="minCore" min="1" max="6" value="${esc(raw.minCore ?? '')}"></label>` : ''}
       </div>
       ${LISTS.map((l) => `<div class="section-label">${esc(label(l))}</div>
         <div class="chips" data-list="${l}">${(raw[l] || []).map(chipHtml).join('')}<input class="input chip-input" list="adm-items" placeholder="${esc(t('adm.addItem'))}" aria-label="${esc(label(l))}" autocomplete="off"></div>`).join('')}
-      <p class="item-legend">${esc(t('adm.formHint'))}</p>
+      <p class="item-legend">${esc(t(kind === 'std' ? 'adm.stdFormHint' : 'adm.formHint'))}</p>
     </div>`;
   }
 
@@ -345,8 +359,16 @@ export async function mount(root) {
   // Copies the open form into the draft (unknown fields of the build are kept).
   function syncForm(form) {
     const { kind, key } = rowKey(form);
-    const store = buildStore(kind);
     const v = (n) => form.querySelector(`[name="${n}"]`)?.value.trim() ?? '';
+    if (kind === 'std') {
+      const [name, pos] = key.split('|');
+      const lists = Object.fromEntries(LISTS.map((l) => [l, [...form.querySelectorAll(`[data-list="${l}"] .chip`)].map((c) => c.dataset.v)]));
+      stdSet(name, pos, { keystone: v('keystone'), secondary: v('secondary'), spells: [v('spell0'), v('spell1')].filter(Boolean), skill: v('skill'), ...lists });
+      stdRefresh(name);
+      setDirty('std');
+      return;
+    }
+    const store = buildStore(kind);
     const next = { ...store[key], name: v('name'), keystone: v('keystone'), secondary: v('secondary'), spells: [v('spell0'), v('spell1')].filter(Boolean) };
     for (const l of LISTS) next[l] = [...form.querySelectorAll(`[data-list="${l}"] .chip`)].map((c) => c.dataset.v);
     if (kind === 'curated') {
@@ -371,6 +393,118 @@ export async function mount(root) {
     if (![...list.querySelectorAll('.chip')].some((c) => norm(c.dataset.v) === norm(name))) input.insertAdjacentHTML('beforebegin', chipHtml(name));
     input.value = '';
     syncForm(input.closest('.bform'));
+  }
+
+  /* ---------- standard builds ---------- */
+  // One build per champion and role, entered by hand. The roles offered are the ones the champion is rolled on.
+  const stdTidy = (raw) => {
+    const b = {};
+    if (raw?.keystone) b.keystone = raw.keystone;
+    if (raw?.secondary) b.secondary = raw.secondary;
+    if (raw?.spells?.length) b.spells = raw.spells.slice(0, 2);
+    if (raw?.skill) b.skill = raw.skill;
+    for (const l of LISTS) if (raw?.[l]?.length) b[l] = raw[l].slice();
+    return b;
+  };
+  const stdGet = (name, pos) => std[name]?.[pos] || null;
+  const stdState = (raw) => (raw?.core?.length ? 'full' : raw && Object.keys(raw).length ? 'part' : 'none');
+  function stdSet(name, pos, raw) {
+    const b = stdTidy(raw);
+    if (Object.keys(b).length) { std[name] = std[name] || {}; std[name][pos] = b; return; }
+    if (std[name]) { delete std[name][pos]; if (!Object.keys(std[name]).length) delete std[name]; }
+  }
+  const stdRoles = (c) => POSITIONS.filter((p) => pools[p].has(c.id) || std[c.name]?.[p]);
+  const stdOrphans = () => Object.keys(std).filter((name) => !byNorm.has(norm(name)));
+  function stdProgress() {
+    let n = 0;
+    let total = 0;
+    for (const c of champs) for (const p of POSITIONS) if (pools[p].has(c.id)) { total++; if (stdState(stdGet(c.name, p)) === 'full') n++; }
+    return t('adm.stdProgress', { n, total });
+  }
+  const sroleHtml = (c, p, openPos) => {
+    const state = stdState(stdGet(c.name, p));
+    return `<button type="button" class="srole ${state}" data-act="std-open" data-pos="${p}" aria-pressed="${openPos === p}" title="${esc(`${t(`pos.${p}`)} · ${t(`adm.std.${state}`)}`)}">
+      <img src="${ICON[p]}" alt=""><span>${esc(t(`pos.${p}`))}</span>${state === 'full' ? '<span class="tick" aria-hidden="true">✓</span>' : ''}${pools[p].has(c.id) ? '' : `<i>${esc(t('adm.stdNotInPool'))}</i>`}</button>`;
+  };
+
+  function stdForm(c, pos) {
+    const raw = stdGet(c.name, pos) || {};
+    const others = POSITIONS.filter((p) => p !== pos && stdState(stdGet(c.name, p)) === 'full');
+    return `<div data-build="${esc(`std:${c.name}|${pos}`)}">
+      ${buildForm('std', raw)}
+      <div class="adm-sfoot">
+        ${others.length ? `<span>${esc(t('adm.stdCopy'))}</span>${others.map((p) => `<button type="button" class="btn btn-ghost btn-sm" data-act="std-copy" data-from="${p}"><img src="${ICON[p]}" alt="">${esc(t(`pos.${p}`))}</button>`).join('')}` : ''}
+        <span class="spacer"></span>
+        ${stdState(raw) !== 'none' ? `<button type="button" class="link-btn" data-act="std-clear">${esc(t('adm.stdRemove'))}</button>` : ''}
+        <button type="button" class="btn btn-ghost btn-sm" data-act="std-open" data-pos="${pos}">${esc(t('adm.done'))}</button>
+      </div>
+    </div>`;
+  }
+
+  function stdRow(c) {
+    const roles = stdRoles(c);
+    if (!roles.length) return '';
+    const openPos = stdOpen && stdOpen.startsWith(`${c.name}|`) ? stdOpen.slice(c.name.length + 1) : null;
+    return `<div class="adm-build adm-srow ${openPos ? 'open' : ''}" data-champ="${esc(c.name)}" data-missing="${roles.some((p) => stdState(stdGet(c.name, p)) !== 'full')}">
+      <div class="adm-srow-head">
+        <img src="${champIcon(c.id)}" alt="" loading="lazy"><b>${esc(c.name)}</b>
+        <span class="adm-sroles">${roles.map((p) => sroleHtml(c, p, openPos)).join('')}</span>
+      </div>
+      ${openPos ? stdForm(c, openPos) : ''}
+    </div>`;
+  }
+
+  function stdHtml() {
+    const orphans = stdOrphans();
+    return `<div class="card panel">
+      <div class="eyebrow">${esc(t('adm.tab.std'))}</div>
+      <p class="sub">${esc(t('adm.stdHint'))}</p>
+      <div class="adm-toolbar">
+        <input class="input" id="adm-sq" type="search" placeholder="${esc(t('adm.search'))}" value="${esc(stdFilter.q)}" autocomplete="off">
+        <label class="adm-check"><input type="checkbox" id="adm-smissing" ${stdFilter.missing ? 'checked' : ''}> ${esc(t('adm.stdOnlyMissing'))}</label>
+        <span class="adm-progress" id="adm-sprog">${esc(stdProgress())}</span>
+      </div>
+      ${orphans.length ? `<p class="status-line warn"><span class="ico">!</span><span>${esc(t('adm.stdOrphans', { names: orphans.join(', ') }))} · <button type="button" class="link-btn" data-act="std-orphans">${esc(t('adm.stdOrphansRemove'))}</button></span></p>` : ''}
+      <div class="adm-std">${champs.map(stdRow).join('')}</div>
+    </div>
+    ${problems.std.length ? `<div class="card panel"><div class="section-label" style="margin-top:0">${esc(t('adm.problems'))}</div>${problemList(problems.std)}</div>` : ''}
+    ${saveBar('std')}`;
+  }
+
+  // The row being edited stays in sight whatever the filter says.
+  function applyStdFilter() {
+    const q = norm(stdFilter.q);
+    root.querySelectorAll('.adm-srow').forEach((row) => {
+      row.hidden = !(row.classList.contains('open') || ((!q || norm(row.dataset.champ).includes(q)) && (!stdFilter.missing || row.dataset.missing === 'true')));
+    });
+  }
+
+  // After typing in a form: the role buttons and the counter follow, without rebuilding the row (the cursor stays).
+  function stdRefresh(name) {
+    const row = root.querySelector(`.adm-srow[data-champ="${CSS.escape(name)}"]`);
+    const c = byNorm.get(norm(name));
+    if (row && c) {
+      const openPos = stdOpen && stdOpen.startsWith(`${name}|`) ? stdOpen.slice(name.length + 1) : null;
+      const roles = stdRoles(c);
+      row.querySelector('.adm-sroles').innerHTML = roles.map((p) => sroleHtml(c, p, openPos)).join('');
+      row.dataset.missing = String(roles.some((p) => stdState(stdGet(name, p)) !== 'full'));
+    }
+    const prog = $('#adm-sprog', root);
+    if (prog) prog.textContent = stdProgress();
+  }
+
+  // What a save sends: only the builds that differ from the server's version (null removes one).
+  function stdChanges() {
+    const before = data.stdbuilds?.builds || {};
+    const out = {};
+    for (const name of new Set([...Object.keys(before), ...Object.keys(std)])) {
+      for (const pos of new Set([...Object.keys(before[name] || {}), ...Object.keys(std[name] || {})])) {
+        const was = before[name]?.[pos] ? JSON.stringify(stdTidy(before[name][pos])) : null;
+        const now = std[name]?.[pos] ? JSON.stringify(stdTidy(std[name][pos])) : null;
+        if (was !== now) { out[name] = out[name] || {}; out[name][pos] = now ? JSON.parse(now) : null; }
+      }
+    }
+    return out;
   }
 
   /* ---------- events ---------- */
@@ -407,6 +541,7 @@ export async function mount(root) {
     } else if (act === 'discard') {
       adopt(data, [b.dataset.kind]);
       open = null;
+      stdOpen = null;
       renderTab();
     } else if (act === 'reset') {
       if (!(await confirmDialog(t('adm.resetConfirm'), { ok: t('adm.reset') }))) return;
@@ -438,6 +573,32 @@ export async function mount(root) {
       const form = b.closest('.bform');
       b.closest('.chip').remove();
       syncForm(form);
+    } else if (act === 'std-open') {
+      const name = b.closest('[data-champ]').dataset.champ;
+      const id = `${name}|${b.dataset.pos}`;
+      stdOpen = stdOpen === id ? null : id;
+      renderTab();
+      if (stdOpen) {
+        const row = root.querySelector(`.adm-srow[data-champ="${CSS.escape(name)}"]`);
+        row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        row?.querySelector('.bform select, .bform input')?.focus({ preventScroll: true });
+      }
+    } else if (act === 'std-copy') {
+      const { key } = rowKey(b);
+      const [name, pos] = key.split('|');
+      stdSet(name, pos, clone(stdGet(name, b.dataset.from)));
+      dirty.std = true;
+      renderTab();
+    } else if (act === 'std-clear') {
+      const { key } = rowKey(b);
+      const [name, pos] = key.split('|');
+      stdSet(name, pos, {});
+      dirty.std = true;
+      renderTab();
+    } else if (act === 'std-orphans') {
+      for (const name of stdOrphans()) delete std[name];
+      dirty.std = true;
+      renderTab();
     } else if (act === 'policy') {
       const { type, cls, theme } = b.dataset;
       builds.policy[type] = builds.policy[type] || {};
@@ -460,6 +621,9 @@ export async function mount(root) {
     } else if (el.id === 'adm-none') {
       filter.none = el.checked;
       applyFilter();
+    } else if (el.id === 'adm-smissing') {
+      stdFilter.missing = el.checked;
+      applyStdFilter();
     } else if (el.matches('.chip-input')) {
       addChip(el, { onlyKnown: true });
     } else if (el.closest('.bform')) {
@@ -469,7 +633,7 @@ export async function mount(root) {
 
   function onInput(e) {
     const el = e.target;
-    if (el.id === 'adm-q') { filter.q = el.value; applyFilter(); } else if (el.closest('.bform') && !el.matches('.chip-input')) syncForm(el.closest('.bform'));
+    if (el.id === 'adm-q') { filter.q = el.value; applyFilter(); } else if (el.id === 'adm-sq') { stdFilter.q = el.value; applyStdFilter(); } else if (el.closest('.bform') && !el.matches('.chip-input')) syncForm(el.closest('.bform'));
   }
 
   function onKeydown(e) {
@@ -511,9 +675,12 @@ export async function mount(root) {
     try {
       const res = kind === 'pools'
         ? await api('admin/pools', { method: 'PUT', body: { pools: poolsBody() } })
-        : await api('admin/funbuilds', { method: 'PUT', body: { funbuilds: builds } });
+        : kind === 'std'
+          ? await api('admin/stdbuilds', { method: 'PUT', body: { changes: stdChanges() } })
+          : await api('admin/funbuilds', { method: 'PUT', body: { funbuilds: builds } });
       adopt(res, [kind]);
       if (kind === 'builds') open = null;
+      if (kind === 'std') stdOpen = null;
       await recheck();
       renderTab();
       toast({ title: t('adm.saved') });

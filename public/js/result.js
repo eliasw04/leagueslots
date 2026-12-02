@@ -50,27 +50,35 @@ const lab = (label, note = '') => `<div class="r-lab"><span>${esc(label)}</span>
 const pair = (list, round = false) => `<div class="r-pair">${list.filter(Boolean).map((x) => `
     <div><img class="${round ? 'round' : ''}" src="${esc(x.img)}" alt="">${esc(x.name)}</div>`).join('')}</div>`;
 
-// Spells, runes, skill and the build. Normal spins: any build counts, with links to build sites.
+// Spells, runes, skill and the build. Gold spins: the Fun Build that has to be played. Normal spins: any build
+// counts, with links to build sites, and LeagueSlots' own standard build as a tip where one is entered.
 export function loadoutHtml(spin) {
-  const b = spin.spinType === 'gold' ? spin.build : null;
-  if (!b) {
-    return `<div class="pnl">${lab(t('res.yourBuild'))}
+  const gold = spin.spinType === 'gold';
+  const b = gold ? spin.build : (spin.guide || null);
+  const free = `<div class="pnl">${lab(t('res.yourBuild'))}
       <p class="r-text">${esc(t('res.yourBuildSub', { champion: spin.champion.name, position: t(`pos.${spin.position}`) }))}</p>
       ${buildLinks(spin.champion.id, spin.position)}</div>`;
-  }
+  if (!b) return free;
   const keys = keysOf(b.skill);
-  const top = `<div class="pnl"><div class="r-row3">
-      <div>${lab(t('build.spells'))}${pair(b.spells)}</div>
-      <div>${lab(t('build.runes'))}${pair([b.keystone, b.secondaryStyle], true)}</div>
-      ${keys.length ? `<div>${lab(t('res.skill'), t('res.skillNote'))}<div class="r-keys">${keys.map((k, i) => `${i ? '<span class="r-arr" aria-hidden="true">›</span>' : ''}<span class="r-key ${i === 0 ? 'on' : ''}">${k}</span>`).join('')}</div></div>` : ''}
-    </div></div>`;
+  // (a standard build may leave runes, spells or the skill order out)
+  const cells = [
+    b.spells?.length ? `<div>${lab(t('build.spells'))}${pair(b.spells)}</div>` : '',
+    b.keystone || b.secondaryStyle ? `<div>${lab(t('build.runes'))}${pair([b.keystone, b.secondaryStyle], true)}</div>` : '',
+    keys.length ? `<div>${lab(t('res.skill'), gold ? t('res.skillNote') : '')}<div class="r-keys">${keys.map((k, i) => `${i ? '<span class="r-arr" aria-hidden="true">›</span>' : ''}<span class="r-key ${i === 0 ? 'on' : ''}">${k}</span>`).join('')}</div></div>` : '',
+  ].filter(Boolean).join('');
+  const row = cells ? `<div class="r-row3">${cells}</div>` : '';
   const slots = b.core.map((it, i) => `<div class="r-slot"><span class="num">${String(i + 1).padStart(2, '0')}</span><img src="${esc(it.img)}" alt="">
       <div><b>${esc(it.name)}</b>${it.gold ? `<em>${nf().format(it.gold)} ${esc(t('res.gold'))}</em>` : ''}</div></div>`).join('');
   const minor = [['build.optional', b.optional], ['build.situational', b.situational], ['build.boots', b.boots]]
     .filter(([, list]) => list?.length)
     .map(([key, list]) => `<div>${lab(t(key))}<div class="r-icons">${list.map((it) => `
       <span class="r-mini" title="${esc(it.name)}"><img src="${esc(it.img)}" alt=""><span>${esc(it.name)}</span></span>`).join('')}</div></div>`).join('');
-  return `${top}<div class="pnl">${lab(`${t('build.title')} · ${b.name}`, t('res.coreNote'))}
+  if (!gold) {
+    // one panel, marked as a tip as a whole; below it the free choice with the links, as without a standard build
+    return `<div class="pnl r-guide">${lab(t('res.guide'), t('res.guideNote'))}${row}
+      <div class="r-slots">${slots}</div>${minor ? `<div class="r-minor">${minor}</div>` : ''}</div>${free}`;
+  }
+  return `${row ? `<div class="pnl">${row}</div>` : ''}<div class="pnl">${lab(`${t('build.title')} · ${b.name}`, t('res.coreNote'))}
       <div class="r-slots">${slots}</div>${minor ? `<div class="r-minor">${minor}</div>` : ''}
       <p class="r-note">${esc(t('build.coreHint'))}</p></div>`;
 }

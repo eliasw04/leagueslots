@@ -27,7 +27,7 @@ function remember(entry) {
 }
 const pickOf = (s, i, extra = {}) => ({
   champion: { id: s.champion.id, name: s.champion.name, img: s.champion.img },
-  position: s.position, spinType: s.spinType, build: s.build || null, share: s.share || null, seat: s.seat ?? i, ...extra,
+  position: s.position, spinType: s.spinType, build: s.build || null, guide: s.guide || null, share: s.share || null, seat: s.seat ?? i, ...extra,
 });
 
 export async function mount(root, { params }) {
