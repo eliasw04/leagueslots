@@ -707,6 +707,75 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .chip-btn { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(200, 155, 60, .3); background: rgba(8, 18, 22, .72); color: var(--muted); font: 700 13px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; }
 .chip-btn:hover { color: var(--fg); border-color: rgba(240, 199, 102, .55); }
 .chip-btn b { color: var(--gold-2); font-weight: 700; }
+/* Plan B: the switch among the tools above the stage */
+.plan-chip { gap: 9px; }
+.plan-chip .sw { width: 26px; height: 14px; border-radius: 999px; background: rgba(170, 190, 200, .2); position: relative; transition: background .2s ease; flex: none; }
+.plan-chip .sw::after { content: ""; position: absolute; left: 2px; top: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); transition: transform .2s cubic-bezier(.3, .7, .3, 1.3), background .2s ease; }
+.plan-chip[aria-pressed="true"] { color: var(--gold-2); border-color: rgba(240, 199, 102, .55); }
+.plan-chip[aria-pressed="true"] .sw { background: rgba(240, 199, 102, .32); }
+.plan-chip[aria-pressed="true"] .sw::after { transform: translateX(12px); background: var(--gold-2); box-shadow: 0 0 8px rgba(240, 199, 102, .7); }
+/* Plan B on a result: the picks as tiles in two pairs (champion › reserve), the chosen one is shown below */
+.plan { min-width: 0; }
+.r-layout.with-plan { grid-template-rows: auto minmax(0, 1fr); row-gap: 14px; }
+.r-layout.with-plan > :first-child { grid-row: 1 / span 2; }
+.r-layout.with-plan > .plan, .r-layout.with-plan > .r-load { grid-column: 2; }
+.plan-pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.plan-pair { display: flex; align-items: stretch; gap: 6px; min-width: 0; padding: 6px; border-radius: 16px; background: rgba(9, 21, 26, .7); border: 1px solid rgba(200, 155, 60, .18); }
+.plan-or { align-self: center; color: var(--dim); font: 700 18px/1 var(--body); flex: none; }
+.plan-tile { flex: 1.15 1 0; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 7px 10px 7px 7px; border-radius: 11px; border: 1px solid transparent; background: transparent; color: var(--fg-2); text-align: left; cursor: pointer;
+  transition: background .18s ease, border-color .18s ease, box-shadow .18s ease, color .18s ease; }
+.plan-tile.reserve { flex: 1 1 0; }
+.plan-tile:hover { background: rgba(240, 230, 210, .05); color: var(--fg); }
+.plan-tile[aria-pressed="true"] { background: linear-gradient(180deg, rgba(92, 207, 224, .16), rgba(92, 207, 224, .05)); border-color: rgba(92, 207, 224, .6); box-shadow: 0 0 16px rgba(92, 207, 224, .16); color: var(--fg); }
+.plan-tile.gold[aria-pressed="true"] { background: linear-gradient(180deg, rgba(240, 199, 102, .2), rgba(240, 199, 102, .06)); border-color: rgba(240, 199, 102, .7); box-shadow: 0 0 16px rgba(240, 199, 102, .2); }
+.pt-pic { position: relative; flex: none; width: 44px; height: 44px; }
+.pt-pic > img:first-child { width: 100%; height: 100%; border-radius: 10px; object-fit: cover; border: 1px solid rgba(240, 230, 210, .22); display: block; }
+.plan-tile.reserve .pt-pic { width: 36px; height: 36px; }
+.plan-tile.reserve .pt-pic > img:first-child { filter: saturate(.75) brightness(.9); }
+.plan-tile.reserve[aria-pressed="true"] .pt-pic > img:first-child, .plan-tile.reserve:hover .pt-pic > img:first-child { filter: none; }
+.pt-pos { position: absolute; right: -5px; bottom: -5px; width: 20px; height: 20px; padding: 3px; border-radius: 50%; background: #06141a; border: 1px solid rgba(240, 199, 102, .55); }
+.plan-tile.reserve .pt-pos { display: none; }
+.pt-text { min-width: 0; display: grid; gap: 3px; }
+.pt-text small { color: var(--muted); font: 700 11px/1.1 var(--body); letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plan-tile[aria-pressed="true"] .pt-text small { color: var(--cyan); }
+.plan-tile.gold[aria-pressed="true"] .pt-text small { color: var(--gold-2); }
+.pt-text b { font: 700 17px/1.1 var(--disp); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plan-tile.reserve .pt-text b { font-size: 15px; }
+.plan-rule { margin: 8px 4px 0; color: var(--dim); font-size: 14px; line-height: 1.35; }
+/* right after the roll the alternatives are dealt one after the other, once the champion card has turned */
+.plan.fresh .plan-tile:not([data-plan="a"]), .plan.fresh .plan-or, .plan.fresh .plan-rule { animation: plandeal .42s cubic-bezier(.2, .7, .2, 1) backwards; }
+.plan.fresh .plan-tile[data-plan="b"] { animation-delay: 1.05s; }
+.plan.fresh .plan-tile[data-plan="a2"], .plan.fresh .plan-pair:first-child .plan-or { animation-delay: 1.3s; }
+.plan.fresh .plan-tile[data-plan="b2"], .plan.fresh .plan-pair:last-child .plan-or { animation-delay: 1.45s; }
+.plan.fresh .plan-rule { animation-delay: 1.7s; }
+@keyframes plandeal { from { opacity: 0; transform: translateY(8px) scale(.96); } }
+.arena.arrive-wait .plan.fresh * { animation-play-state: paused; }
+/* another pick of the roll is shown: card and build fade over */
+.r-layout.repick > .ccard, .r-layout.repick > .r-load > * { animation: pickswitch .3s ease backwards; }
+.r-layout.repick > .r-load > :nth-child(2) { animation-delay: .04s; }
+.r-layout.repick > .r-load > :nth-child(n+3) { animation-delay: .08s; }
+@keyframes pickswitch { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .plan.fresh .plan-tile, .plan.fresh .plan-or, .plan.fresh .plan-rule { animation: none !important; }
+  .r-layout.repick > .ccard, .r-layout.repick > .r-load > * { animation-name: arrivesoft; }
+}
+@media (max-width: 860px) {
+  /* one column: the tiles first, above the card they switch */
+  .r-layout.with-plan { grid-template-rows: none; }
+  .r-layout.with-plan > :first-child { grid-row: auto; }
+  .r-layout.with-plan > .plan, .r-layout.with-plan > .r-load { grid-column: auto; }
+  .r-layout.with-plan > .plan { order: -1; }
+  .plan-pairs { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .plan-pair { padding: 5px; }
+  .pt-pic { width: 40px; height: 40px; }
+  .pt-text b { font-size: 16px; }
+  .plan-rule { font-size: 13px; }
+}
+/* the alternatives of a roll in the roll history */
+.rh-plan { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0 0 10px; color: var(--fg-2); font-size: 14px; }
+.rh-plan span { display: inline-flex; align-items: center; gap: 6px; }
+.rh-plan img { width: 22px; height: 22px; border-radius: 6px; }
+.rh-plan i { font-style: normal; color: var(--muted); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
 .r-eyebrow { color: var(--gold); font: 700 13px/1.2 var(--body); letter-spacing: .24em; text-transform: uppercase; margin-bottom: 6px; }
 .r-eyebrow.gold { color: var(--gold-2); }
 .r-eyebrow span { color: var(--muted); }
@@ -904,16 +973,17 @@ body.drawer-open { overflow: hidden; }
 /* What rises in when the page changes what it shows: the headline, the result (card and panels), the start screen's
    steps, the rows of a team roll. While the page is being built it waits out of sight, so that nothing starts
    before it can be seen. */
-.arena.arrive-wait #phead > *, .arena.arrive-wait .head-roll, .arena.arrive-wait .r-load > *, .arena.arrive-wait .r-layout > .ccard,
+.arena.arrive-wait #phead > *, .arena.arrive-wait .head-roll, .arena.arrive-wait .r-load > *, .arena.arrive-wait .r-layout > .ccard, .arena.arrive-wait .r-layout > .plan,
 .arena.arrive-wait #pbody > :not(.r-layout), .arena.arrive-wait #tbody > .status-line, .arena.arrive-wait #tbody > .t-head, .arena.arrive-wait .team-list > * { opacity: 0; }
 .arena.arrive-wait .cflip, .arena.arrive-wait .cflip-in { animation-play-state: paused; }
 @keyframes arrive { from { opacity: 0; transform: translateY(16px); } }
-.arena.arriving #phead > *, .arena.arriving .head-roll, .arena.arriving .r-load > *, .arena.arriving .r-layout > .ccard,
+.arena.arriving #phead > *, .arena.arriving .head-roll, .arena.arriving .r-load > *, .arena.arriving .r-layout > .ccard, .arena.arriving .r-layout > .plan,
 .arena.arriving #pbody > :not(.r-layout), .arena.arriving #tbody > .status-line, .arena.arriving #tbody > .t-head, .arena.arriving .team-list > * { animation: arrive .5s cubic-bezier(.2, .7, .2, 1) both; }
 .arena.arriving #phead > :nth-child(2) { animation-delay: .05s; }
 .arena.arriving #phead > :nth-child(n+3) { animation-delay: .1s; }
 .arena.arriving .head-roll { animation-delay: .32s; }
 .arena.arriving .r-layout > .ccard { animation-delay: .08s; }
+.arena.arriving .r-layout > .plan { animation-delay: .12s; }
 .arena.arriving .r-load > :nth-child(1), .arena.arriving #pbody > :not(.r-layout), .arena.arriving .team-list > :nth-child(2) { animation-delay: .16s; }
 .arena.arriving .r-load > :nth-child(2), .arena.arriving .team-list > :nth-child(3) { animation-delay: .23s; }
 .arena.arriving .r-load > :nth-child(3), .arena.arriving .team-list > :nth-child(4) { animation-delay: .30s; }
@@ -933,7 +1003,7 @@ body.drawer-open { overflow: hidden; }
 .stage-ghost.out { opacity: 0; transform: scale(1.02); }
 /* "reduce motion": nothing moves, but nothing pops in either: the new content fades in softly, all at once */
 @keyframes arrivesoft { from { opacity: 0; } }
-.arena.arriving.soft #phead > *, .arena.arriving.soft .head-roll, .arena.arriving.soft .r-load > *, .arena.arriving.soft .r-layout > .ccard,
+.arena.arriving.soft #phead > *, .arena.arriving.soft .head-roll, .arena.arriving.soft .r-load > *, .arena.arriving.soft .r-layout > .ccard, .arena.arriving.soft .r-layout > .plan,
 .arena.arriving.soft #pbody > :not(.r-layout), .arena.arriving.soft #tbody > .status-line, .arena.arriving.soft #tbody > .t-head, .arena.arriving.soft .team-list > *,
 .arena.arriving.soft.stage-in #slot-main { animation: arrivesoft .35s ease both; animation-delay: 0s; }
 /* the headline changes while a roll runs ("Which role?" → "Mid. Who will it be?"): a short fade instead of a cut */

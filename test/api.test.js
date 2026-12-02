@@ -221,7 +221,10 @@ test('Plan B: rolled on request, kept with the challenge, and the game counts fo
   assert.equal(recent.points, 50);
   assert.equal(recent.champion.id, b2.champion.id, 'the challenge now names the champion the game was won with');
   assert.equal(recent.position, b2.position);
-  assert.deepEqual(recent.via, { slot: 'b2', why: 'banned', first: { id: ch.champion.id, name: ch.champion.name, position: ch.position } });
+  assert.deepEqual(recent.via, {
+    slot: 'b2', why: 'banned', first: { id: ch.champion.id, name: ch.champion.name, position: ch.position },
+    stoodFor: { id: b.champion.id, name: b.champion.name },
+  });
   assert.ok(recent.plan.some((a) => a.slot === 'a' && a.champion.id === ch.champion.id), 'the first pick is kept among the alternatives');
   assert.equal(recent.unlock, 'normal');
   const col = await call('GET', 'collection', { cookie });

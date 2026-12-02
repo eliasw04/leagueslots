@@ -27,7 +27,10 @@ function remember(entry) {
 }
 const pickOf = (s, i, extra = {}) => ({
   champion: { id: s.champion.id, name: s.champion.name, img: s.champion.img },
-  position: s.position, spinType: s.spinType, build: s.build || null, guide: s.guide || null, share: s.share || null, seat: s.seat ?? i, ...extra,
+  position: s.position, spinType: s.spinType, build: s.build || null, guide: s.guide || null, share: s.share || null, seat: s.seat ?? i,
+  // Plan B: the alternatives, by name only
+  ...(s.plan?.length ? { plan: s.plan.map((a) => ({ slot: a.slot, position: a.position, champion: { id: a.champion.id, name: a.champion.name, img: a.champion.img } })) } : {}),
+  ...extra,
 });
 
 export async function mount(root, { params }) {
@@ -48,6 +51,10 @@ export async function mount(root, { params }) {
   let tab = store.get('ls_side_tab', 'hist') === 'pool' ? 'pool' : 'hist';
   let drawerOpen = false;
   let openHistory = null;   // history entry opened in the drawer
+  // Plan B (solo): the roll comes with a second role and reserve champions. The player's choice, kept in this browser.
+  let planOn = store.get('ls_plan', true) !== false;
+  let planSel = 'a';        // which pick of such a roll the result shows: 'a' (the roll itself), 'a2', 'b', 'b2'
+  let planToastAt = 0;
   let reveal = false;       // the champion card flips in once, right after a roll
   let pendingIntro = null;  // the champion intro that is still up when a roll ends: it leaves as the result arrives
   const arrival = { late: null, ghost: null, all: null }; // timers of the movement from the stage to the result
@@ -74,6 +81,7 @@ export async function mount(root, { params }) {
           <span class="room-chip" id="roomchip" hidden></span>
           <button class="chip-btn" data-drawer="pool">${esc(t('side.pool'))} <b id="pool-count"></b></button>
           <button class="chip-btn" data-drawer="hist">${esc(t('hist.open'))} <b id="hist-count"></b></button>
+          <button class="chip-btn plan-chip" id="planb" aria-pressed="false" title="${esc(t('plan.hint'))}">${esc(t('plan.toggle'))}<i class="sw" aria-hidden="true"></i></button>
           <div class="stage-slot mini" id="slot-mini" hidden></div>
           <button class="btn-roll js-roll head-roll" hidden>${esc(t('roll'))}</button>
         </div>
@@ -136,6 +144,10 @@ export async function mount(root, { params }) {
   const activeRoles = () => (canPick() ? POSITIONS.filter((p) => pools.has(p)) : POSITIONS);
   const poolSize = () => new Set(activeRoles().flatMap((p) => state.static.pools[p] || [])).size;
 
+  // A roll with Plan B is several picks: the roll itself and its alternatives. The one the result shows:
+  const planOf = (view) => (view && view.kind !== 'recent' && view.spin.plan?.length ? view.spin.plan : null); // (a decided challenge shows what was played)
+  const shownPick = (view) => planOf(view)?.find((a) => a.slot === planSel) || view.spin;
+
   // The solo result there is to show, if any.
   function soloResult() {
     const me = state.me;
@@ -177,6 +189,10 @@ export async function mount(root, { params }) {
     root.querySelectorAll('#mode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
     $('#sizes', root).hidden = mode !== 'team';
     root.querySelectorAll('#sizes button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.size) === teamSize)));
+    // Plan B is a choice for solo rolls, made on the start screen
+    const planChip = $('#planb', root);
+    planChip.hidden = mode !== 'solo' || Boolean(soloView());
+    planChip.setAttribute('aria-pressed', String(planOn));
     $('#sound', root).textContent = `${t('sound')}: ${sfx.soundOn() ? t('on') : t('off')}`;
     $('#sound', root).setAttribute('aria-pressed', String(sfx.soundOn()));
     // Winter map: offered during the winter season only.
@@ -235,6 +251,8 @@ export async function mount(root, { params }) {
       <div class="ch-actions">
         <button class="btn btn-cyan btn-sm" data-sim="win-follow">${esc(t('dev.win'))}${gold ? ` · ${esc(t('dev.follow'))}` : ''}</button>
         ${gold ? `<button class="btn btn-ghost btn-sm" data-sim="win-standard">${esc(t('dev.win'))} · ${esc(t('dev.standard'))}</button>` : ''}
+        ${ch.plan?.some((a) => a.slot === 'b') ? `<button class="btn btn-ghost btn-sm" data-sim="win-follow-b">${esc(t('dev.win'))} · ${esc(t('dev.planB'))}</button>` : ''}
+        ${ch.plan?.some((a) => a.slot === 'a2') ? `<button class="btn btn-ghost btn-sm" data-sim="win-follow-a2-banned">${esc(t('dev.win'))} · ${esc(t('dev.reserve'))}</button>` : ''}
         <button class="btn btn-ghost btn-sm" data-sim="loss">${esc(t('dev.loss'))}</button>
       </div><p class="item-legend">${esc(t('dev.note'))}</p>`;
   }
@@ -249,6 +267,7 @@ export async function mount(root, { params }) {
       return `<div class="card r-status">
           <span class="r-live">${statusPill(ch.status)}</span>
           <span class="r-status-text">${esc(t('result.track', { champion: ch.champion.name, position: t(`pos.${ch.position}`) }))}
+            ${ch.plan?.length ? `<small>${esc(t('plan.track'))}</small>` : ''}
             <small>${esc(t('ch.expires', { time: timeText(ch.expiresAt) }))}${ch.lastCheckedAt ? ` · ${esc(t('ch.checked', { time: timeText(ch.lastCheckedAt) }))}` : ''}</small></span>
           <span class="r-status-btns">
             <button class="btn btn-cyan btn-sm" data-act="ch-refresh">${esc(t('ch.checkNow'))}</button>
@@ -258,9 +277,33 @@ export async function mount(root, { params }) {
     }
     const ok = ch.status === 'completed';
     const line = ok ? `${t('toast.completed')} ${t('ch.points', { n: ch.points })}` : ch.status === 'failed' ? t('toast.failedSub') : t(`status.${ch.status}`);
+    // decided through Plan B: say which pick counted, and why
+    const via = !ch.via ? '' : ch.via.slot === 'b' ? t('via.b')
+      : t(ch.via.why === 'banned' ? 'via.banned' : 'via.taken', { champion: ch.via.stoodFor?.name || ch.via.first?.name || '' });
     return `<div class="card r-status ${ok ? 'done' : 'over'}">
-        <span class="r-live">${statusPill(ch.status)}</span><span class="r-status-text">${esc(line)}</span>
+        <span class="r-live">${statusPill(ch.status)}</span><span class="r-status-text">${esc(line)}${via ? `<small>${esc(via)}</small>` : ''}</span>
       </div>${ch.result ? checksHtml(ch.result) : ''}`;
+  }
+
+  // Plan B on a result: the picks as tiles, in two pairs (first role, second role), each a champion and its reserve.
+  // A tile shows its pick in the card and the build below. `fresh`: right after the roll, the alternatives are
+  // dealt one after the other.
+  function planHtml(spin, plan, fresh) {
+    const by = (slot) => plan.find((a) => a.slot === slot);
+    const tile = (x, slot, first) => {
+      const reserve = slot.endsWith('2');
+      const label = reserve ? t('plan.reserve') : `${t(slot === 'a' ? 'plan.a' : 'plan.b')} · ${t(`pos.${x.position}`)}`; // (a reserve is for the role next to it)
+      const tip = reserve ? t('plan.for', { champion: first.champion.name }) : slot === 'b' ? t('plan.second') : '';
+      return `<button class="plan-tile ${reserve ? 'reserve' : ''} ${x.spinType === 'gold' ? 'gold' : ''}" data-plan="${slot}" aria-pressed="${planSel === slot}"${tip ? ` title="${esc(tip)}"` : ''}>
+          <span class="pt-pic"><img src="${esc(x.champion.img)}" alt=""><img class="pt-pos" src="${ICON[x.position]}" alt=""></span>
+          <span class="pt-text"><small>${esc(label)}</small><b>${esc(x.champion.name)}</b></span>
+        </button>`;
+    };
+    const pair = (first, slot, reserve) => (first ? `<div class="plan-pair">${tile(first, slot)}${reserve ? `<span class="plan-or" aria-hidden="true">›</span>${tile(reserve, reserve.slot, first)}` : ''}</div>` : '');
+    return `<div class="plan ${fresh ? 'fresh' : ''}" role="group" aria-label="${esc(t('plan.toggle'))}">
+        <div class="plan-pairs">${pair(spin, 'a', by('a2'))}${pair(by('b'), 'b', by('b2'))}</div>
+        <p class="plan-rule">${esc(t('plan.rule'))}</p>
+      </div>`;
   }
 
   function practiceStatusHtml(res) {
@@ -350,19 +393,27 @@ export async function mount(root, { params }) {
     }
     const { kind, spin } = view;
     const gold = spin.spinType === 'gold';
-    const eyebrow = kind === 'practice' ? `${t('spin.practice')}${gold ? ` · ★ ${t('spin.gold')}` : ''}`
-      : kind === 'recent' ? t(`status.${spin.status}`)
-        : gold ? t('res.goldDrawn') : t('ch.title');
-    head.innerHTML = headlineHtml(spin, { eyebrow, crumb: crumbHtml(spin) });
-    body.innerHTML = layoutHtml(spin, {
+    // With Plan B the result shows one pick at a time: the roll itself, or the alternative whose tile was chosen.
+    const plan = planOf(view);
+    if (!plan?.some((a) => a.slot === planSel)) planSel = 'a';
+    const pick = shownPick(view);
+    const first = planSel === 'a2' ? spin : plan?.find((a) => a.slot === 'b'); // the champion a reserve stands in for
+    const eyebrow = planSel === 'b' ? `${t('plan.b')} · ${t('plan.second')}`
+      : planSel !== 'a' ? t('plan.for', { champion: first?.champion.name || '' })
+        : kind === 'practice' ? `${t('spin.practice')}${gold ? ` · ★ ${t('spin.gold')}` : ''}`
+          : kind === 'recent' ? t(`status.${spin.status}`)
+            : gold ? t('res.goldDrawn') : t('ch.title');
+    head.innerHTML = headlineHtml(pick, { eyebrow, crumb: crumbHtml(pick) });
+    body.innerHTML = layoutHtml(pick, {
       reveal,
+      plan: plan ? planHtml(spin, plan, reveal) : '',
       after: `${kind === 'practice' ? practiceStatusHtml(lastSolo) : challengeStatusHtml(spin)}
-        ${actionsHtml(spin)}
+        ${actionsHtml(pick)}
         ${kind === 'recent' ? `<p class="r-next">${esc(t('ch.newSpin'))} →</p>` : ''}`,
     });
     if (reveal) setTimeout(() => sfx.flip(), 650); // the card turns over
     reveal = false;
-    ambience(spin.champion.id);
+    ambience(pick.champion.id);
   }
 
   /* ---------- side bar ---------- */
@@ -403,6 +454,7 @@ export async function mount(root, { params }) {
           <div class="rh-pick-head"><img src="${esc(p.champion.img)}" alt=""><b>${esc(p.champion.name)}</b>
             ${entryWho(e, p) ? `<span class="pill ${p.mine ? 'cyan' : ''}">${esc(entryWho(e, p))}</span>` : ''}
             <span class="pill">${esc(p.scored ? t('team.tracked') : t('spin.practice'))}</span></div>
+          ${p.plan?.length ? `<p class="rh-plan">${p.plan.map((a) => `<span title="${esc(`${t(a.slot.endsWith('2') ? 'plan.reserve' : 'plan.b')} · ${t(`pos.${a.position}`)}`)}"><img src="${esc(a.champion.img)}" alt=""><i>${esc(t(a.slot.endsWith('2') ? 'plan.reserve' : 'plan.b'))}</i> ${esc(a.champion.name)} · ${esc(t(`pos.${a.position}`))}</span>`).join('')}</p>` : ''}
           ${loadoutHtml(p)}${actionsHtml(p)}</div>`).join('')}</div>` : ''}
     </li>`;
   }
@@ -451,7 +503,8 @@ export async function mount(root, { params }) {
 
   /* ---------- board state ---------- */
   function showChallengeOnBoard() {
-    const ch = soloView()?.spin;
+    const view = soloView();
+    const ch = view && shownPick(view);
     if (mode !== 'solo' || !ch || animating) return;
     stage.reset();
     stage.ring(ch.position, { kind: ch.spinType, portrait: ch.champion.img, name: ch.champion.name });
@@ -462,9 +515,10 @@ export async function mount(root, { params }) {
   async function rollSolo() {
     let res;
     try {
-      res = await api('spin', { method: 'POST', body: { mode: 'solo', positions: [...pools] } });
+      res = await api('spin', { method: 'POST', body: { mode: 'solo', positions: [...pools], planB: planOn } });
     } catch (err) { errorToast(err); return; }
     const s = res.spin;
+    planSel = 'a';
     const gold = s.spinType === 'gold';
     const splash = art.splash(s.champion.id);
     const splashReady = preload(splash).catch(() => {}); // for the champion intro, ready long before it is needed
@@ -954,6 +1008,17 @@ export async function mount(root, { params }) {
     if (room?.data?.you?.isHost) { try { await api(`rooms/${room.code}/size`, { method: 'POST', body: { size: teamSize }, roomToken: room.token }); } catch (err) { errorToast(err); } }
     renderAll();
   }));
+  $('#planb', root).addEventListener('click', () => {
+    if (animating) return;
+    planOn = !planOn;
+    store.set('ls_plan', planOn);
+    syncControls();
+    // says what the switch does (not again while that toast is still up, should somebody flick the switch)
+    if (Date.now() - planToastAt > 4500) {
+      planToastAt = Date.now();
+      toast({ title: t(planOn ? 'plan.line' : 'plan.off'), sub: planOn ? t('plan.rule') : '', icon: 'B' });
+    }
+  });
   $('#sound', root).addEventListener('click', () => { sfx.setSound(!sfx.soundOn()); syncControls(); });
   $('#winter', root).addEventListener('click', () => {
     setMapTheme(mapTheme(serverTheme) === 'winter' ? 'classic' : 'winter', serverTheme);
@@ -1011,10 +1076,21 @@ export async function mount(root, { params }) {
     }
     const rh = e.target.closest('[data-rh]');
     if (rh) { openHistory = openHistory === Number(rh.dataset.rh) ? null : Number(rh.dataset.rh); renderSide(); return; }
+    const tile = e.target.closest('[data-plan]');
+    if (tile) {
+      // another pick of the roll: the headline, the card and the build change softly, the tiles stay where they are
+      if (animating || planSel === tile.dataset.plan) return;
+      planSel = tile.dataset.plan;
+      renderMain();
+      body.querySelector('.r-layout')?.classList.add('repick');
+      body.querySelector(`[data-plan="${planSel}"]`)?.focus({ preventScroll: true });
+      showChallengeOnBoard();
+      return;
+    }
     const sim = e.target.closest('[data-sim]');
     if (sim) {
-      const [result, build] = sim.dataset.sim.split('-');
-      try { setMe(await api('dev/simulate', { method: 'POST', body: { result, build: build || 'follow', minutes: 27 } })); } catch (err) { errorToast(err); }
+      const [result, build, play, blocked] = sim.dataset.sim.split('-');
+      try { setMe(await api('dev/simulate', { method: 'POST', body: { result, build: build || 'follow', minutes: 27, play, blocked } })); } catch (err) { errorToast(err); }
       return;
     }
     const act = e.target.closest('[data-act]')?.dataset.act;

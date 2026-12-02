@@ -130,9 +130,10 @@ function guideHtml(b, { keys, slots }) {
       ${minor ? `<div class="r-minor">${minor}</div>` : ''}${alts}${source}</div>`;
 }
 
-// Card + loadout; `after` goes under the loadout (challenge status, links).
-export function layoutHtml(spin, { reveal = false, after = '' } = {}) {
-  return `<div class="r-layout">${cardHtml(spin, { reveal })}<div class="r-load">${loadoutHtml(spin)}${after}</div></div>`;
+// Card + loadout; `after` goes under the loadout (challenge status, links). `plan` (the tiles of a roll with
+// Plan B) stands above the loadout next to the card; on a phone it comes first, above the card it switches.
+export function layoutHtml(spin, { reveal = false, after = '', plan = '' } = {}) {
+  return `<div class="r-layout${plan ? ' with-plan' : ''}">${cardHtml(spin, { reveal })}${plan}<div class="r-load">${loadoutHtml(spin)}${after}</div></div>`;
 }
 
 // Links under a result: build sites (Gold builds; normal spins show them in their panel) and the build link.
