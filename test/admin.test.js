@@ -84,6 +84,10 @@ test('fun builds: unknown items are rejected with the exact problem', async () =
   assert.equal(shape.status, 400);
   assert.ok(shape.body.problems.some((p) => p.message.startsWith('Ahri:')));
   assert.ok(shape.body.problems.some((p) => p.message.includes('Bad Key!')));
+  // without the rules for generated builds most champions would have no build: refused, and nothing breaks
+  const noPolicy = await call('PUT', 'admin/funbuilds', { cookie: admin, body: { funbuilds: { ...structuredClone(fb), policy: {} } } });
+  assert.equal(noPolicy.status, 400);
+  assert.ok(noPolicy.body.problems.some((p) => p.message.startsWith('Policy AD')));
   const huge = structuredClone(fb);
   huge.curated.Ahri.name = 'x'.repeat(300_000);
   assert.equal((await call('PUT', 'admin/funbuilds', { cookie: admin, body: { funbuilds: huge } })).status, 413, 'request body limit');

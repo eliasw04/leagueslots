@@ -74,17 +74,23 @@ const pic = (c) => (c.art && !missing.has(c.art) ? c.art : c.img);
 const cardHtml = (c) => `<div class="reel-cell${c.gold ? ' gold' : ''}"><img src="${pic(c)}" data-alt="${c.img}" alt="" draggable="false">${star(c)}${c.name ? `<span class="rc-name">${esc(c.name)}</span>` : ''}</div>`;
 
 // Loads and decodes the pictures of the cards, so none of that happens while the reel is spinning.
-const loaded = new Map(); // url → Image (kept, so the decoded pictures stay around)
+// The pictures are kept (url → Image), so they stay decoded until the reel runs: the small ones of many rolls,
+// the large ones of about one roll only – a decoded large picture takes ten times the memory of a small one, and
+// a phone should not hold all 170 of them.
+const loaded = new Map();
+const loadedLarge = new Map();
 function preload(items) {
   for (const c of items) {
     const src = pic(c);
-    if (loaded.has(src)) continue;
+    const large = src !== c.img;
+    const kept = large ? loadedLarge : loaded;
+    if (kept.has(src)) { if (large) { const el = kept.get(src); kept.delete(src); kept.set(src, el); } continue; } // (used again: it is the newest)
     const el = new Image();
-    if (src !== c.img) el.addEventListener('error', () => { missing.add(src); loaded.delete(src); preload([{ img: c.img }]); }, { once: true });
+    if (large) el.addEventListener('error', () => { missing.add(src); kept.delete(src); preload([{ img: c.img }]); }, { once: true });
     el.src = src;
     el.decode?.().catch(() => { /* shows up when it arrives */ });
-    loaded.set(src, el);
-    if (loaded.size > 400) loaded.delete(loaded.keys().next().value);
+    kept.set(src, el);
+    if (kept.size > (large ? 64 : 400)) kept.delete(kept.keys().next().value);
   }
 }
 
