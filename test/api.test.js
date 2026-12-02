@@ -252,6 +252,59 @@ test('Plan B in the development simulator: second role, reserve after a ban', as
   assert.deepEqual([banned.body.recent.via.slot, banned.body.recent.via.why], ['a2', 'banned']);
 });
 
+test('a role only: no champion, never a challenge', async () => {
+  const guest = await call('POST', 'spin', { body: { mode: 'solo', roleOnly: true, positions: ['TOP', 'MIDDLE'], planB: true } });
+  assert.equal(guest.status, 200);
+  assert.equal(guest.body.roleOnly, true);
+  assert.deepEqual([guest.body.spin.position, guest.body.spin.second].sort(), ['MIDDLE', 'TOP']);
+  assert.equal(guest.body.spin.champion, undefined);
+  const one = await call('POST', 'spin', { body: { mode: 'solo', roleOnly: true, positions: ['JUNGLE'] } });
+  assert.deepEqual(one.body.spin, { position: 'JUNGLE', second: null });
+
+  const cookie = await link('Roler#EUW', 'PUUID-ROLE');
+  const linked = await call('POST', 'spin', { cookie, body: { mode: 'solo', roleOnly: true } });
+  assert.equal(linked.body.scored, false);
+  assert.equal((await call('GET', 'me', { cookie })).body.challenge, null, 'a role alone is nothing to play for');
+});
+
+test('2nd Role for a duo: on this device and in a room', async () => {
+  const local = await call('POST', 'spin', { body: { mode: 'team', size: 2, planB: true } });
+  assert.equal(local.status, 200);
+  const roles = [];
+  for (const s of local.body.slots) {
+    assert.deepEqual(s.plan.map((a) => a.slot), ['a2', 'b', 'b2']);
+    roles.push(s.position, s.plan[1].position);
+    for (const a of s.plan) assert.ok(a.champion.img && a.share && 'guide' in a);
+  }
+  assert.equal(new Set(roles).size, 4);
+  // only a duo gets it: three players have no four spare roles
+  const trio = await call('POST', 'spin', { body: { mode: 'team', size: 3, planB: true } });
+  assert.ok(trio.body.slots.every((s) => s.plan.length === 0));
+  const plain = await call('POST', 'spin', { body: { mode: 'team', size: 2 } });
+  assert.ok(plain.body.slots.every((s) => s.plan.length === 0));
+
+  // in a room a linked member's challenge carries the plan
+  const cookie = await link('Duoer#EUW', 'PUUID-DUO');
+  const room = await call('POST', 'rooms', { cookie, body: { size: 2 } });
+  const { code, token } = room.body;
+  const mate = await call('POST', `rooms/${code}/join`, { body: { displayName: 'Mate' } });
+  assert.equal((await call('POST', `rooms/${code}/spin`, { roomToken: token, body: { planB: true } })).status, 200);
+  const view = await call('GET', `rooms/${code}`, { roomToken: mate.body.token });
+  const slots = view.body.lastSpin.slots;
+  assert.ok(slots.every((s) => s.plan.length === 3 && s.plan.every((a) => a.champion.name && a.share)));
+  assert.equal(new Set(slots.flatMap((s) => [s.position, s.plan[1].position])).size, 4);
+  const me = await call('GET', 'me', { cookie });
+  assert.equal(me.body.challenge.roomId, code);
+  assert.deepEqual(me.body.challenge.plan.map((a) => a.slot), ['a2', 'b', 'b2']);
+  const mine = slots.find((s) => s.mine === false && s.memberName === 'Duoer#EUW') || slots.find((s) => s.memberName === 'Duoer#EUW');
+  assert.deepEqual(me.body.challenge.plan.map((a) => a.champion.id), mine.plan.map((a) => a.champion.id), 'the challenge and the room show the same plan');
+  // without the option the room rolls as before
+  await db.query(`UPDATE users SET next_scored_spin_at = NULL`);
+  assert.equal((await call('POST', `rooms/${code}/spin`, { roomToken: token, body: {} })).status, 200);
+  const again = await call('GET', `rooms/${code}`, { roomToken: mate.body.token });
+  assert.ok(again.body.lastSpin.slots.every((s) => s.plan.length === 0));
+});
+
 test('team rolls respect the chosen roles', async () => {
   const duo = await call('POST', 'spin', { body: { mode: 'team', size: 2, positions: ['BOTTOM', 'UTILITY'] } });
   assert.equal(duo.status, 200);

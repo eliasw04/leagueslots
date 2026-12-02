@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { getCore, patchName } from '../lib/ddragon.js';
 import { patchName as patchNameInBrowser } from '../public/js/util.js';
 import { getPools, rawBuildFor, resolveBuild, funbuildData } from '../lib/gamedata.js';
-import { rollSolo, rollTeam, rollPlan, rollSpinType } from '../lib/spin.js';
+import { rollSolo, rollTeam, rollPlan, rollRoles, rollTeamPlans, rollSpinType } from '../lib/spin.js';
 import { secureRandom } from '../lib/security.js';
 import { POSITIONS } from '../lib/config.js';
 
@@ -85,6 +85,51 @@ describe('spins', () => {
     assert.deepEqual(rollPlan({ pools: tiny, positions: ['TOP', 'JUNGLE'], main, rng: secureRandom }), []);
     const two = { ...tiny, JUNGLE: [core.championById.get('Garen'), core.championById.get('Amumu')] };
     assert.deepEqual(rollPlan({ pools: two, positions: ['TOP', 'JUNGLE'], main, rng: secureRandom }).map((a) => `${a.slot}:${a.champion.id}`), ['b:Amumu']);
+  });
+
+  test('a role only: one of the chosen roles, and with a second one, two different ones', () => {
+    const seen = new Set();
+    for (let i = 0; i < 300; i++) {
+      const one = rollRoles({ pools, positions: ['TOP', 'BOTTOM'], rng: secureRandom });
+      assert.ok(['TOP', 'BOTTOM'].includes(one.position));
+      assert.equal(one.second, null);
+      const two = rollRoles({ pools, positions: ['TOP', 'BOTTOM'], second: true, rng: secureRandom });
+      assert.deepEqual([two.position, two.second].sort(), ['BOTTOM', 'TOP']);
+      const single = rollRoles({ pools, positions: ['MIDDLE'], second: true, rng: secureRandom });
+      assert.equal(single.position, 'MIDDLE');
+      assert.notEqual(single.second, 'MIDDLE');
+      seen.add(single.second);
+    }
+    assert.equal(seen.size, 4, 'with one role chosen the second is any other one');
+    assert.throws(() => rollRoles({ pools, positions: ['SHOP'], rng: secureRandom }), /Select at least one position/);
+  });
+
+  test('2nd Role for a duo: four different roles and eight different champions', () => {
+    for (let i = 0; i < 300; i++) {
+      const slots = rollTeam({ pools, size: 2, rng: secureRandom });
+      const plans = rollTeamPlans({ pools, slots, rng: secureRandom });
+      assert.equal(plans.length, 2);
+      const roles = [];
+      const champions = [];
+      slots.forEach((main, k) => {
+        assert.deepEqual(plans[k].map((a) => a.slot), ['a2', 'b', 'b2']);
+        const [a2, b, b2] = plans[k];
+        assert.equal(a2.position, main.position);
+        assert.equal(b2.position, b.position);
+        roles.push(main.position, b.position);
+        champions.push(main.champion.id, ...plans[k].map((a) => a.champion.id));
+        for (const x of plans[k]) assert.ok(pools[x.position].some((c) => c.id === x.champion.id));
+      });
+      assert.equal(new Set(roles).size, 4, 'whichever of their roles the two get, they never collide');
+      assert.equal(new Set(champions).size, 8);
+    }
+    // the second roles come from the chosen roles as long as there are any left
+    for (let i = 0; i < 100; i++) {
+      const chosen = ['TOP', 'JUNGLE', 'MIDDLE', 'UTILITY'];
+      const slots = rollTeam({ pools, size: 2, rng: secureRandom, positions: chosen });
+      const plans = rollTeamPlans({ pools, positions: chosen, slots, rng: secureRandom });
+      for (const plan of plans) assert.ok(chosen.includes(plan.find((a) => a.slot === 'b').position));
+    }
   });
 
   test('Gold Spins are rare (10 %)', () => {
