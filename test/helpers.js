@@ -19,15 +19,20 @@ export function participant({
   return p;
 }
 
-export function match({ id = 'EUW1_1', start = Date.now() + 1000, minutes = 28, queueId = 420, me }) {
+// bans: champion keys banned in the game. mate / opponent: a champion key played by a team mate / an opponent.
+export function match({ id = 'EUW1_1', start = Date.now() + 1000, minutes = 28, queueId = 420, me, bans = [], mate = null, opponent = null }) {
+  me.teamId ??= 100;
   const others = Array.from({ length: 9 }, (_, i) => ({
-    puuid: `OTHER-${i}`, participantId: i + 2, championId: 1, teamPosition: 'TOP', win: i < 4 ? me.win : !me.win, perks: { styles: [] },
+    puuid: `OTHER-${i}`, participantId: i + 2, teamId: i < 4 ? 100 : 200, championId: 1, teamPosition: 'TOP', win: i < 4 ? me.win : !me.win, perks: { styles: [] },
   }));
+  if (mate) others[0].championId = mate;
+  if (opponent) others[8].championId = opponent;
+  const teams = [{ teamId: 100, win: me.win, bans: [] }, { teamId: 200, win: !me.win, bans: bans.map((championId, i) => ({ championId, pickTurn: i + 1 })) }];
   return {
     metadata: { matchId: id, participants: [me.puuid, ...others.map((o) => o.puuid)] },
     info: {
       gameCreation: start - 20_000, gameStartTimestamp: start, gameEndTimestamp: start + minutes * 60_000,
-      gameDuration: minutes * 60, queueId, gameMode: 'CLASSIC', participants: [me, ...others],
+      gameDuration: minutes * 60, queueId, gameMode: 'CLASSIC', participants: [me, ...others], teams,
     },
   };
 }

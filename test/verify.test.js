@@ -3,7 +3,7 @@ import { test, describe, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { getCore } from '../lib/ddragon.js';
 import { rawBuildFor, resolveBuild } from '../lib/gamedata.js';
-import { evaluate, pointsFor, purchaseHistory } from '../lib/verify.js';
+import { evaluate, pointsFor, purchaseHistory, picksOf } from '../lib/verify.js';
 import { participant, match, timeline } from './helpers.js';
 
 const PUUID = 'PUUID-VERIFY';
@@ -95,6 +95,77 @@ describe('normal spin', () => {
     const ev = evaluate({ challenge: normalChallenge(garen(), 'TOP'), match: match({ me }), puuid: PUUID });
     assert.equal(ev.outcome, 'failed');
     assert.deepEqual(check(ev, 'position').data, { expected: 'TOP', actual: 'MIDDLE' });
+  });
+});
+
+describe('Plan B', () => {
+  const champ = (id) => core.championById.get(id);
+  const alt = (slot, id, position, altBuild = null) => ({ slot, position, champion: { id: champ(id).id, key: champ(id).key, name: champ(id).name }, build: altBuild });
+  // Garen top; reserve Darius. Second role: Lulu support; reserve Nami.
+  const planned = () => ({ ...normalChallenge(champ('Garen'), 'TOP'), alts: [alt('a2', 'Darius', 'TOP'), alt('b', 'Lulu', 'UTILITY'), alt('b2', 'Nami', 'UTILITY')] });
+  const play = (id, position, extra = {}) => participant({ puuid: PUUID, championKey: champ(id).key, position, ...extra });
+
+  test('the champion of the second role counts on that role, and only there', () => {
+    const ev = evaluate({ challenge: planned(), match: match({ me: play('Lulu', 'UTILITY') }), puuid: PUUID });
+    assert.equal(ev.outcome, 'completed');
+    assert.deepEqual(ev.pick, { slot: 'b', why: null });
+    const off = evaluate({ challenge: planned(), match: match({ me: play('Lulu', 'TOP') }), puuid: PUUID });
+    assert.equal(off.outcome, 'failed');
+    assert.deepEqual(check(off, 'position').data, { expected: 'UTILITY', actual: 'TOP' });
+  });
+
+  test('the first champion still counts as before', () => {
+    const ev = evaluate({ challenge: planned(), match: match({ me: play('Garen', 'TOP') }), puuid: PUUID });
+    assert.equal(ev.outcome, 'completed');
+    assert.deepEqual(ev.pick, { slot: 'a', why: null });
+  });
+
+  test('a reserve played although the first champion was free is ignored, like any other champion', () => {
+    const ev = evaluate({ challenge: planned(), match: match({ me: play('Darius', 'TOP') }), puuid: PUUID });
+    assert.deepEqual([ev.outcome, ev.reason], ['irrelevant', 'reserve_not_needed']);
+  });
+
+  test('a reserve counts when the first champion was banned', () => {
+    const ev = evaluate({ challenge: planned(), match: match({ me: play('Darius', 'TOP'), bans: [champ('Garen').key] }), puuid: PUUID });
+    assert.equal(ev.outcome, 'completed');
+    assert.deepEqual(ev.pick, { slot: 'a2', why: 'banned' });
+    const lost = evaluate({ challenge: planned(), match: match({ me: play('Darius', 'TOP', { win: false }), bans: [champ('Garen').key] }), puuid: PUUID });
+    assert.equal(lost.outcome, 'failed');
+  });
+
+  test('a reserve counts when somebody else played the first champion', () => {
+    const mate = evaluate({ challenge: planned(), match: match({ me: play('Nami', 'UTILITY'), mate: champ('Lulu').key, queueId: 480 }), puuid: PUUID });
+    assert.deepEqual([mate.outcome, mate.pick], ['completed', { slot: 'b2', why: 'taken' }]);
+    const draft = evaluate({ challenge: planned(), match: match({ me: play('Nami', 'UTILITY'), opponent: champ('Lulu').key, queueId: 420 }), puuid: PUUID });
+    assert.deepEqual([draft.outcome, draft.pick], ['completed', { slot: 'b2', why: 'taken' }]);
+  });
+
+  test('without a draft an opponent on the first champion does not stop the player from picking it', () => {
+    const ev = evaluate({ challenge: planned(), match: match({ me: play('Nami', 'UTILITY'), opponent: champ('Lulu').key, queueId: 480 }), puuid: PUUID });
+    assert.deepEqual([ev.outcome, ev.reason], ['irrelevant', 'reserve_not_needed']);
+  });
+
+  test('a ban of the other role\'s champion does not open this role\'s reserve', () => {
+    const ev = evaluate({ challenge: planned(), match: match({ me: play('Darius', 'TOP'), bans: [champ('Lulu').key] }), puuid: PUUID });
+    assert.equal(ev.outcome, 'irrelevant');
+  });
+
+  test('Gold Spin: the pick that is played is checked against its own Fun Build', () => {
+    const lulu = resolveBuild(rawBuildFor(champ('Lulu'), undefined, 'UTILITY'), 'UTILITY', core);
+    const challenge = { ...goldChallenge(), alts: [alt('b', 'Lulu', 'UTILITY', lulu)] };
+    const follow = play('Lulu', 'UTILITY', { spells: lulu.spells.map((s) => s.key), keystone: lulu.keystone.id, primaryStyle: lulu.keystone.styleId, subStyle: lulu.secondaryStyle.id });
+    const ev = evaluate({ challenge, match: match({ me: follow }), puuid: PUUID });
+    assert.equal(ev.outcome, 'needs_timeline');
+    assert.deepEqual(ev.pick, { slot: 'b', why: null });
+    const own = play('Lulu', 'UTILITY', { spells: [1, 3], keystone: 1, primaryStyle: 1, subStyle: 1 });
+    const failed = evaluate({ challenge, match: match({ me: own }), puuid: PUUID });
+    assert.equal(failed.outcome, 'failed');
+    assert.equal(check(failed, 'keystone').ok, false);
+  });
+
+  test('picksOf lists the champion first and leaves out what is not an alternative', () => {
+    assert.deepEqual(picksOf(planned()).map((x) => `${x.slot}:${x.champion.id}`), ['a:Garen', 'a2:Darius', 'b:Lulu', 'b2:Nami']);
+    assert.deepEqual(picksOf(normalChallenge(champ('Garen'), 'TOP')).map((x) => x.slot), ['a']);
   });
 });
 

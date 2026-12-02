@@ -290,6 +290,31 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     img.remove();
   }
 
+  // The role's emblem rises from its ring on the map to `toEl` (the head of the champion reel), which shows it from
+  // then on. Only its place and size change on the way, so the browser can move it without redrawing anything.
+  async function lift(position, toEl) {
+    const disc = rings.querySelector(`.ring[data-pos="${position}"] .disc`);
+    if (!disc || !toEl) return;
+    const a = disc.getBoundingClientRect();
+    const b = toEl.getBoundingClientRect();
+    if (reduceMotion() || !a.width || !b.width) return;
+    const ghost = document.createElement('span');
+    ghost.className = 'rl-emblem';
+    ghost.innerHTML = `<img src="${ICON[position]}" alt="">`;
+    Object.assign(ghost.style, {
+      position: 'fixed', left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px`, zIndex: 70, pointerEvents: 'none',
+      transformOrigin: '0 0', transform: `translate(${(a.left - b.left).toFixed(1)}px, ${(a.top - b.top).toFixed(1)}px) scale(${(a.width / b.width).toFixed(4)})`,
+    });
+    toEl.classList.add('away');
+    document.body.appendChild(ghost);
+    ghost.getBoundingClientRect();
+    ghost.style.transition = 'transform .5s cubic-bezier(.35, .05, .2, 1)';
+    ghost.style.transform = 'none';
+    await sleep(520);
+    toEl.classList.remove('away');
+    ghost.remove();
+  }
+
   // Particle bursts for Gold Spins. Several bursts (team reveal) share one canvas loop.
   let particles = [];
   let fxRunning = false;
@@ -474,7 +499,7 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
   }
 
   return {
-    board, setPools, reset, drawLane, addLane, setLanes, rollRole, ring, setPortrait, fly, burst, shockwave, shake, intro, setTheme,
+    board, setPools, reset, drawLane, addLane, setLanes, rollRole, ring, setPortrait, fly, lift, burst, shockwave, shake, intro, setTheme,
     reelLayer: board.querySelector('.reel-layer'),
     slotsLayer: board.querySelector('.slots-layer'),
   };

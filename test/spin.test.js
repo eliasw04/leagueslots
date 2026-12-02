@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { getCore, patchName } from '../lib/ddragon.js';
 import { patchName as patchNameInBrowser } from '../public/js/util.js';
 import { getPools, rawBuildFor, resolveBuild, funbuildData } from '../lib/gamedata.js';
-import { rollSolo, rollTeam, rollSpinType } from '../lib/spin.js';
+import { rollSolo, rollTeam, rollPlan, rollSpinType } from '../lib/spin.js';
 import { secureRandom } from '../lib/security.js';
 import { POSITIONS } from '../lib/config.js';
 
@@ -50,6 +50,41 @@ describe('spins', () => {
     }
     assert.throws(() => rollTeam({ pools, size: 3, rng: secureRandom, positions: ['TOP', 'MIDDLE'] }), /at least 3 roles/);
     assert.throws(() => rollTeam({ pools, size: 1, rng: secureRandom }));
+  });
+
+  test('Plan B: a second role from the chosen ones, a reserve per role, four different champions', () => {
+    for (let i = 0; i < 400; i++) {
+      const main = rollSolo({ pools, positions: ['JUNGLE', 'UTILITY'], rng: secureRandom });
+      const plan = rollPlan({ pools, positions: ['JUNGLE', 'UTILITY'], main, rng: secureRandom });
+      assert.deepEqual(plan.map((a) => a.slot), ['a2', 'b', 'b2']);
+      const [a2, b, b2] = plan;
+      const second = main.position === 'JUNGLE' ? 'UTILITY' : 'JUNGLE';
+      assert.equal(a2.position, main.position);
+      assert.equal(b.position, second);
+      assert.equal(b2.position, second);
+      assert.equal(new Set([main, ...plan].map((x) => x.champion.id)).size, 4);
+      for (const x of plan) assert.ok(pools[x.position].some((c) => c.id === x.champion.id), `${x.champion.id} is in the ${x.position} pool`);
+    }
+  });
+
+  test('Plan B: with one role chosen the second role is any other one', () => {
+    const seen = new Set();
+    for (let i = 0; i < 300; i++) {
+      const main = rollSolo({ pools, positions: ['MIDDLE'], rng: secureRandom });
+      const b = rollPlan({ pools, positions: ['MIDDLE'], main, rng: secureRandom }).find((a) => a.slot === 'b');
+      assert.notEqual(b.position, 'MIDDLE');
+      seen.add(b.position);
+    }
+    assert.equal(seen.size, 4, 'every other role turns up');
+  });
+
+  test('Plan B: a pool with nobody left gives no reserve, and never the same champion twice', () => {
+    const one = (id) => [core.championById.get(id)];
+    const tiny = { TOP: one('Garen'), JUNGLE: one('Garen'), MIDDLE: [], BOTTOM: [], UTILITY: [] };
+    const main = { position: 'TOP', champion: core.championById.get('Garen') };
+    assert.deepEqual(rollPlan({ pools: tiny, positions: ['TOP', 'JUNGLE'], main, rng: secureRandom }), []);
+    const two = { ...tiny, JUNGLE: [core.championById.get('Garen'), core.championById.get('Amumu')] };
+    assert.deepEqual(rollPlan({ pools: two, positions: ['TOP', 'JUNGLE'], main, rng: secureRandom }).map((a) => `${a.slot}:${a.champion.id}`), ['b:Amumu']);
   });
 
   test('Gold Spins are rare (10 %)', () => {

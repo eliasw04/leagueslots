@@ -179,6 +179,76 @@ test('Gold Spin: fun build checked from the timeline, +200, gold collection', as
   assert.equal(lb.body.entries[0].goldWins, 1);
 });
 
+test('Plan B: rolled on request, kept with the challenge, and the game counts for what was played', async () => {
+  // guests get a Plan B too (a practice roll); without the request there is none
+  const plain = await call('POST', 'spin', { body: { mode: 'solo', positions: ['TOP', 'UTILITY'] } });
+  assert.deepEqual(plain.body.spin.plan, []);
+  const guest = await call('POST', 'spin', { body: { mode: 'solo', positions: ['TOP', 'UTILITY'], planB: true } });
+  assert.deepEqual(guest.body.spin.plan.map((a) => a.slot), ['a2', 'b', 'b2']);
+  assert.equal(guest.body.scored, false);
+  for (const a of guest.body.spin.plan) {
+    assert.ok(a.champion.name && a.champion.img && a.share, 'an alternative is a pick of its own, with picture and build link');
+    assert.equal(a.spinType, guest.body.spin.spinType);
+  }
+
+  const cookie = await link('Planner#EUW', 'PUUID-PLAN');
+  const spin = await call('POST', 'spin', { cookie, body: { mode: 'solo', positions: ['TOP', 'UTILITY'], planB: true } });
+  assert.equal(spin.body.scored, true);
+  const ch = spin.body.challenge;
+  const slot = (name) => ch.plan.find((a) => a.slot === name);
+  assert.deepEqual(ch.plan.map((a) => a.slot), ['a2', 'b', 'b2']);
+  assert.equal(slot('a2').position, ch.position);
+  assert.notEqual(slot('b').position, ch.position);
+  assert.deepEqual(spin.body.spin.plan.map((a) => a.champion.id), ch.plan.map((a) => a.champion.id), 'the roll and its challenge show the same plan');
+  const me = await call('GET', 'me', { cookie });
+  assert.deepEqual(me.body.challenge.plan.map((a) => a.champion.id), ch.plan.map((a) => a.champion.id), 'the plan is still there on the next visit');
+
+  // game 1: the reserve of the second role although its first champion was free → ignored, the challenge stays open
+  const b = slot('b'); const b2 = slot('b2');
+  riotState.matchIds['PUUID-PLAN'] = ['EUW1_P1'];
+  riotState.matches.EUW1_P1 = match({ id: 'EUW1_P1', me: participant({ puuid: 'PUUID-PLAN', championKey: b2.champion.key, position: b2.position }) });
+  await unthrottle();
+  const open = await call('POST', 'challenges/refresh', { cookie });
+  assert.equal(open.body.challenge.status, 'waiting');
+  // game 2: the same reserve, the first champion of that role banned → it counts
+  riotState.matchIds['PUUID-PLAN'] = ['EUW1_P2', 'EUW1_P1'];
+  riotState.matches.EUW1_P2 = match({ id: 'EUW1_P2', start: Date.now() + 5000, me: participant({ puuid: 'PUUID-PLAN', championKey: b2.champion.key, position: b2.position }), bans: [b.champion.key] });
+  await unthrottle();
+  const done = await call('POST', 'challenges/refresh', { cookie });
+  assert.equal(done.body.challenge, null);
+  const recent = done.body.recent;
+  assert.equal(recent.status, 'completed');
+  assert.equal(recent.points, 50);
+  assert.equal(recent.champion.id, b2.champion.id, 'the challenge now names the champion the game was won with');
+  assert.equal(recent.position, b2.position);
+  assert.deepEqual(recent.via, { slot: 'b2', why: 'banned', first: { id: ch.champion.id, name: ch.champion.name, position: ch.position } });
+  assert.ok(recent.plan.some((a) => a.slot === 'a' && a.champion.id === ch.champion.id), 'the first pick is kept among the alternatives');
+  assert.equal(recent.unlock, 'normal');
+  const col = await call('GET', 'collection', { cookie });
+  assert.equal(col.body.champions.find((c) => c.id === b2.champion.id).state, 'normal', 'the collection gets the champion that was played');
+  assert.equal(col.body.champions.find((c) => c.id === ch.champion.id).state, 'none');
+  const ledger = (await db.query(`SELECT points, match_id FROM point_events WHERE match_id LIKE 'EUW1_P%'`)).rows;
+  assert.deepEqual(ledger, [{ points: 50, match_id: 'EUW1_P2' }]);
+});
+
+test('Plan B in the development simulator: second role, reserve after a ban', async () => {
+  const cookie = await link('Simmer#EUW', 'TEST-SIM');
+  const spin = await call('POST', 'spin', { cookie, body: { mode: 'solo', planB: true } });
+  const b = spin.body.challenge.plan.find((a) => a.slot === 'b');
+  const viaB = await call('POST', 'dev/simulate', { cookie, body: { result: 'win', play: 'b' } });
+  assert.equal(viaB.body.recent.status, 'completed');
+  assert.equal(viaB.body.recent.champion.id, b.champion.id);
+  assert.equal(viaB.body.recent.via.slot, 'b');
+
+  const next = await call('POST', 'spin', { cookie, body: { mode: 'solo', planB: true } });
+  const a2 = next.body.challenge.plan.find((a) => a.slot === 'a2');
+  const free = await call('POST', 'dev/simulate', { cookie, body: { result: 'win', play: 'a2' } });
+  assert.ok(free.body.challenge, 'the reserve without a ban decides nothing');
+  const banned = await call('POST', 'dev/simulate', { cookie, body: { result: 'win', play: 'a2', blocked: 'banned' } });
+  assert.equal(banned.body.recent.champion.id, a2.champion.id);
+  assert.deepEqual([banned.body.recent.via.slot, banned.body.recent.via.why], ['a2', 'banned']);
+});
+
 test('team rolls respect the chosen roles', async () => {
   const duo = await call('POST', 'spin', { body: { mode: 'team', size: 2, positions: ['BOTTOM', 'UTILITY'] } });
   assert.equal(duo.status, 200);
@@ -236,10 +306,13 @@ test('privacy: data export and full account deletion', async () => {
   const exp = await call('GET', 'me/export', { cookie: tester });
   assert.equal(exp.body.account.puuid, 'PUUID-A');
   assert.ok(exp.body.points.length >= 2);
+  const { id } = await userRow('PUUID-A');
   const del = await call('DELETE', 'me', { cookie: tester });
   assert.equal(del.status, 200);
   assert.equal((await call('GET', 'me', { cookie: tester })).body.user, null);
-  assert.equal((await db.query(`SELECT COUNT(*)::int AS n FROM point_events`)).rows[0].n, 0);
+  // (other players of this test run keep theirs)
+  assert.equal((await db.query(`SELECT COUNT(*)::int AS n FROM point_events WHERE user_id = $1`, [id])).rows[0].n, 0);
+  assert.equal((await db.query(`SELECT COUNT(*)::int AS n FROM challenges WHERE user_id = $1`, [id])).rows[0].n, 0);
   assert.equal((await call('GET', 'leaderboard')).body.entries.length, 0);
 });
 

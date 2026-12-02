@@ -8,9 +8,11 @@ import { buildLinks, toast } from './ui.js';
 import { state } from './app.js';
 
 const DD = 'https://ddragon.leagueoflegends.com/cdn';
+const TILE_FILE = { Fiddlesticks: 'FiddleSticks' }; // (Riot still keeps this one picture under the old spelling)
 export const art = {
   loading: (id) => `${DD}/img/champion/loading/${id}_0.jpg`,
   splash: (id) => `${DD}/img/champion/splash/${id}_0.jpg`,
+  tile: (id) => `${DD}/img/champion/tiles/${TILE_FILE[id] || id}_0.jpg`, // square, 380 px: the cards of the solo reel
 };
 const meta = (id) => state.champs.get(id) || {};
 const keysOf = (skill) => String(skill || '').match(/[QWER]/g) || [];

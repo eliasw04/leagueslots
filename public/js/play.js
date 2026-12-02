@@ -5,7 +5,7 @@ import { t, getLang } from './i18n.js';
 import { $, esc, store, sleep, preload, on, emit } from './util.js';
 import { POSITIONS, ICON } from './positions.js';
 import { createStage } from './stage.js';
-import { prepareReel, prepareSlots, runReel, runSlots, hideLayer } from './reel.js';
+import { prepareReel, prepareSlots, mountReel, runSlots, hideLayer } from './reel.js';
 import * as sfx from './sound.js';
 import { toast, errorToast, modal, closeModal, statusPill, checksHtml, timeText } from './ui.js';
 import { headlineHtml, crumbHtml, layoutHtml, loadoutHtml, actionsHtml, copyShare, ambience, art } from './result.js';
@@ -126,8 +126,11 @@ export async function mount(root, { params }) {
 
   /* ---------- helpers ---------- */
   const poolFor = (position) => (state.static.pools[position] || []).map((id) => ({ id, img: champImg(id) }));
+  // A card of the solo reel is bigger: it shows the champion's large picture and the name.
+  const cardOf = (id, name) => ({ id, img: champImg(id), art: art.tile(id), name: name ?? state.champs.get(id)?.name ?? '' });
   // Share of Gold Spins; the reels show gold champions passing by at this real rate.
   const goldRate = state.config?.rules?.goldChance ?? 0.1;
+  const goldPct = () => new Intl.NumberFormat(getLang(), { style: 'percent', maximumFractionDigits: 1 }).format(goldRate);
   const label = (slot, i) => (slot.memberName ? slot.memberName.split('#')[0].slice(0, 12) : `P${i + 1}`);
   const canPick = () => !(mode === 'team' && room && !room.data?.you?.isHost);
   const activeRoles = () => (canPick() ? POSITIONS.filter((p) => pools.has(p)) : POSITIONS);
@@ -214,7 +217,7 @@ export async function mount(root, { params }) {
       b.textContent = animating ? t('skip') : waiting ? t('waitingHost') : visitor ? t('team.join') : hasResult ? t('side.again') : t('roll');
     }
     const n = poolSize();
-    $('#pool-line', root).innerHTML = `<span class="dot"></span>${esc(t('side.poolLine', { n, pct: new Intl.NumberFormat(getLang(), { style: 'percent', maximumFractionDigits: 1 }).format(goldRate) }))}`;
+    $('#pool-line', root).innerHTML = `<span class="dot"></span>${esc(t('side.poolLine', { n, pct: goldPct() }))}`;
     $('#pool-count', root).textContent = n;
     $('#hist-count', root).textContent = readHistory().length || '';
     root.querySelectorAll('#dtabs [data-tab]').forEach((b) => {
@@ -466,7 +469,8 @@ export async function mount(root, { params }) {
     const splash = art.splash(s.champion.id);
     const splashReady = preload(splash).catch(() => {}); // for the champion intro, ready long before it is needed
     // The reel's cards are picked now and their pictures load during the role roulette.
-    const cards = prepareReel({ pool: poolFor(s.position), winner: { id: s.champion.id, img: s.champion.img, gold }, goldRate });
+    const rolePool = state.static.pools[s.position] || [];
+    const cards = prepareReel({ pool: rolePool.map((id) => cardOf(id)), winner: { ...cardOf(s.champion.id, s.champion.name), img: s.champion.img, gold }, goldRate });
     const note = () => remember({ id: `s-${res.spin.id || Date.now()}`, at: new Date().toISOString(), kind: 'solo', picks: [pickOf(s, 0, { scored: Boolean(res.scored) })] });
     if (disposed) { note(); return; } // the page was left while the server answered
     stage.reset();
@@ -479,14 +483,22 @@ export async function mount(root, { params }) {
     renderMain();
     stage.ring(s.position);
     stage.drawLane(s.position);
-    if (!skip.skipped) await sleep(380);
+    if (!skip.skipped) await sleep(320);
     await preload(s.champion.img);
-    // The reel runs by the roll sound: rattle, five clunks (one card each), a pause, the reveal.
-    let sample = skip.skipped ? null : sfx.playRoll();
-    const winCell = await runReel(stage.reelLayer, {
-      cards, skip, gold,
-      clock: sfx.rollClock(sample), onTick: sample ? null : sfx.tick,
+    // The stage turns into the reel: the map dims, the role stands at the top, the cards come on in a band across
+    // the middle and stand still for a moment. Then the roll sound starts and the reel runs by it: rattle, five
+    // clunks (one card each), a pause, the reveal.
+    const reel = mountReel(stage.reelLayer, {
+      cards, head: { icon: ICON[s.position], title: t(`pos.${s.position}`) },
+      foot: t('side.poolLine', { n: rolePool.length, pct: goldPct() }),
     });
+    if (!skip.skipped) {
+      stage.lift(s.position, stage.reelLayer.querySelector('.rl-emblem')); // the role's emblem rises from the map to the head of the reel
+      await sleep(560);
+    }
+    if (disposed) { note(); return; }
+    let sample = skip.skipped ? null : sfx.playRoll();
+    const winCell = await reel.run({ skip, gold, clock: sfx.rollClock(sample), onTick: sample ? null : sfx.tick });
     if (disposed) { sfx.stopRoll(); note(); return; }
     if (skip.skipped) sample = sfx.playRoll({ from: sfx.REVEAL_AT - 0.02 }); // skipped: cut to the reveal
     if (gold) {
@@ -520,8 +532,9 @@ export async function mount(root, { params }) {
     else {
       // no intro (reduced motion): the portrait flies from the reel into its ring
       const ringEl = stage.ring(s.position, { kind: s.spinType, name: s.champion.name });
-      await stage.fly(winCell, ringEl, s.champion.img);
-      hideLayer(stage.reelLayer);
+      const flight = stage.fly(winCell, ringEl, s.champion.img);
+      hideLayer(stage.reelLayer); // (the rings are out of sight while the reel is up)
+      await flight;
       if (gold) stage.drawLane(s.position, 'gold');
     }
     if (gold) {
