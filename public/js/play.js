@@ -189,10 +189,13 @@ export async function mount(root, { params }) {
     root.querySelectorAll('#mode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
     $('#sizes', root).hidden = mode !== 'team';
     root.querySelectorAll('#sizes button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.size) === teamSize)));
-    // Plan B is a choice for solo rolls, made on the start screen
+    // Plan B is a choice for solo rolls, made on the start screen. In team mode the switch stays in its place,
+    // greyed out: the row above the stage keeps its height (on a narrow phone the chips fill two lines), so the
+    // stage does not jump when the mode changes.
     const planChip = $('#planb', root);
-    planChip.hidden = mode !== 'solo' || Boolean(soloView());
-    planChip.setAttribute('aria-pressed', String(planOn));
+    planChip.hidden = mode === 'solo' && Boolean(soloView());
+    planChip.disabled = mode !== 'solo';
+    planChip.setAttribute('aria-pressed', String(planOn && mode === 'solo'));
     $('#sound', root).textContent = `${t('sound')}: ${sfx.soundOn() ? t('on') : t('off')}`;
     $('#sound', root).setAttribute('aria-pressed', String(sfx.soundOn()));
     // Winter map: offered during the winter season only.
@@ -294,7 +297,8 @@ export async function mount(root, { params }) {
       const reserve = slot.endsWith('2');
       const label = reserve ? t('plan.reserve') : `${t(slot === 'a' ? 'plan.a' : 'plan.b')} · ${t(`pos.${x.position}`)}`; // (a reserve is for the role next to it)
       const tip = reserve ? t('plan.for', { champion: first.champion.name }) : slot === 'b' ? t('plan.second') : '';
-      return `<button class="plan-tile ${reserve ? 'reserve' : ''} ${x.spinType === 'gold' ? 'gold' : ''}" data-plan="${slot}" aria-pressed="${planSel === slot}"${tip ? ` title="${esc(tip)}"` : ''}>
+      // (the name in full for a narrow tile that cuts it short, and what the pick is for)
+      return `<button class="plan-tile ${reserve ? 'reserve' : ''} ${x.spinType === 'gold' ? 'gold' : ''}" data-plan="${slot}" aria-pressed="${planSel === slot}" title="${esc(`${x.champion.name}${tip ? ` – ${tip}` : ''}`)}">
           <span class="pt-pic"><img src="${esc(x.champion.img)}" alt=""><img class="pt-pos" src="${ICON[x.position]}" alt=""></span>
           <span class="pt-text"><small>${esc(label)}</small><b>${esc(x.champion.name)}</b></span>
         </button>`;
@@ -577,7 +581,7 @@ export async function mount(root, { params }) {
     if (!skip.skipped) {
       await Promise.race([splashReady, sleep(900)]);
       intro = await stage.intro({
-        splash, name: s.champion.name, title: state.champs.get(s.champion.id)?.title || '', gold, skip, stay: true, onCovered: settle,
+        splash, name: s.champion.name, title: state.champs.get(s.champion.id)?.title || '', gold, skip, stay: true, onCovered: settle, from: winCell,
         eyebrow: `${gold ? `★ ${t('spin.goldShort')} · ` : ''}${t(`pos.${s.position}`)}`,
       });
     }
@@ -1122,6 +1126,10 @@ export async function mount(root, { params }) {
   });
 
   const offMe = on('me', () => {
+    // The roll's own challenge stands in until the account data knows it. Once the account says that another
+    // challenge is open, or none (it was decided, given up, or the player signed out), the roll's copy is out of
+    // date: what the account says is shown (the decided challenge with its report).
+    if (lastSolo?.scored && state.me?.challenge?.id !== lastSolo.challenge?.id) lastSolo = null;
     if (animating) return;
     renderAll();
     if (mode === 'solo') showChallengeOnBoard();

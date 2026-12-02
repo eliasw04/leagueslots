@@ -456,10 +456,18 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
   // holds still where it is, because moving the stage in the page would make its slow zoom jump to the end);
   // otherwise it fades by itself and resolves with true. Resolves with false when there is no intro (reduced
   // motion, skipped).
-  function intro({ splash, name, title = '', eyebrow = '', gold = false, skip, stay = false, onCovered = null }) {
+  // from (optional): the element the intro grows out of – the winning card of the reel. The picture then opens up
+  // from that card until it fills the stage (only its size and opacity change, so the browser moves it cheaply).
+  function intro({ splash, name, title = '', eyebrow = '', gold = false, skip, stay = false, onCovered = null, from = null }) {
     if (reduceMotion() || skip?.skipped) return Promise.resolve(false);
     const el = document.createElement('div');
     el.className = `intro ${gold ? 'gold' : ''}`;
+    const a = from?.getBoundingClientRect();
+    const b = show.getBoundingClientRect();
+    if (a?.width && b.width) {
+      el.classList.add('grow');
+      el.style.transformOrigin = `${(((a.left + a.width / 2 - b.left) / b.width) * 100).toFixed(1)}% ${(((a.top + a.height / 2 - b.top) / b.height) * 100).toFixed(1)}%`;
+    }
     el.innerHTML = `<div class="intro-art" style="background-image:url('${splash}')"></div><div class="intro-shade"></div>
       ${gold ? '<div class="intro-rays"></div>' : ''}
       <div class="intro-text">${eyebrow ? `<small>${esc(eyebrow)}</small>` : ''}<b>${esc(name)}</b>${title ? `<span>${esc(title)}</span>` : ''}</div>`;
@@ -491,7 +499,7 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
       const watch = () => {
         if (done) return;
         const dt = performance.now() - start;
-        if (dt > 430) cover(); // the fade-in is over
+        if (dt > 520) cover(); // the intro has come in and hides the stage
         if (skip?.skipped || dt > hold) finish(); else requestAnimationFrame(watch);
       };
       requestAnimationFrame(watch);

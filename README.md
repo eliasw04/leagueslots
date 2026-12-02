@@ -104,6 +104,8 @@ Eine kostenlose PostgreSQL-Datenbank reicht, z. B. **Neon** (<https://neon.tech>
 (Marketplace). Den Connection-String als `DATABASE_URL` setzen (mit `?sslmode=require`). Bei Neon kannst du die
 angezeigte `.env` (mit `DATABASE_URL` und `DATABASE_URL_POOLED`) direkt in Vercel einfügen; die Pooled-Verbindung wird
 dann automatisch bevorzugt. Das Schema wird beim ersten Aufruf automatisch angelegt; alternativ `npm run migrate`.
+Spätere Erweiterungen (`lib/schema-2.sql`, `lib/schema-3.sql` …) werden genauso beim ersten Aufruf nach einem Update
+eingespielt; sie fügen nur hinzu und lassen vorhandene Daten unberührt.
 
 Die Serverfunktion läuft in Frankfurt (`"regions": ["fra1"]` in `vercel.json`), passend zur Neon-Region
 `eu-central-1`. Liegt die Datenbank woanders, die Region in `vercel.json` anpassen.
@@ -158,6 +160,27 @@ Niederlage oder nicht erfüllte Challenge: 0. Jede Vergabe ist als Buchung in `p
   Quickplay; anpassbar über `ALLOWED_QUEUES`). Remakes (unter 5 Minuten oder frühe Aufgabe) werden ignoriert, die
   Challenge bleibt dann offen.
 - Im Team bekommt jedes verbundene Mitglied seine eigene Challenge und wird einzeln geprüft.
+
+**Plan B (Solo, abschaltbar über den Schalter „Plan B" über der Bühne).** In der Championauswahl bekommt man nicht
+immer die erste Rolle, und ein Champion kann gebannt oder vergeben sein. Ein Solo-Roll bringt deshalb zusätzlich mit:
+- **Plan B:** eine Zweitrolle mit eigenem Champion. Sie stammt aus den gewählten Rollen; ist nur eine Rolle gewählt,
+  aus allen übrigen.
+- **Ersatz:** je ein weiterer Champion für die erste und für die zweite Rolle.
+
+Alle vier Champions sind verschieden und werden wie der Roll selbst auf dem Server gezogen (`rollPlan` in
+`lib/spin.js`). Die Challenge speichert sie (`challenges.alts`). Gewertet wird das erste Spiel mit einem der Champions:
+- Champion der ersten Rolle auf der ersten Rolle, oder Plan-B-Champion auf der Zweitrolle: zählt wie bisher.
+- Ein Ersatz zählt nur, wenn der Champion davor in diesem Spiel **gebannt** war (von einem der Teams) oder **vergeben**
+  (ein Mitspieler spielt ihn; ein Gegner nur in Warteschlangen mit Draft: 400, 420, 440). Geprüft wird das an den
+  Match-Daten (`unavailable` in `lib/verify.js`). Ein Ersatz, der gespielt wird, obwohl der Champion frei war, wird wie
+  ein Spiel mit irgendeinem anderen Champion ignoriert; die Challenge bleibt offen.
+- Die Punkte hängen nur von der Art des Spins ab (+50 / +200). Ein Gold Spin ist für alle vier Champions gold: jeder
+  hat seinen eigenen Fun Build, und geprüft wird der Build des Champions, der gespielt wurde.
+- Wurde über Plan B oder einen Ersatz gewertet, trägt die Challenge danach den gespielten Champion (Sammlung, Verlauf
+  und Rangliste nennen also den Champion, mit dem gewonnen wurde); der Prüfbericht sagt, warum er zählte.
+
+Was das System nicht sehen kann: für welche Rolle man sich in der Warteschlange angemeldet hat. Es sieht nur die
+gespielte Rolle. Wer möchte, kann also die Zweitrolle zuerst anmelden und Plan B spielen.
 
 **Fun-Build-Prüfung (Gold Spin).** Vorgaben werden beim Spin eingefroren und gelten auch nach einem Patch weiter.
 Geprüft wird:
