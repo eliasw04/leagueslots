@@ -56,6 +56,10 @@ export async function mount(root, { params }) {
   let planOn = store.get('ls_plan', true) !== false;
   let planSel = 'a';        // which pick of such a roll the result shows: 'a' (the roll itself), 'a2', 'b', 'b2'
   let planToastAt = 0;
+  const rowSel = new Map(); // the same choice per row of a duo's lineup (row → 'a' | 'a2' | 'b' | 'b2')
+  // "Role only" (solo): the roll draws a role and nothing else. The player's choice, kept in this browser.
+  let roleOnly = store.get('ls_role_only', false) === true;
+  let lastRole = null;      // what such a roll drew: { position, second }; it stands on the map until the stage is cleared
   let reveal = false;       // the champion card flips in once, right after a roll
   let pendingIntro = null;  // the champion intro that is still up when a roll ends: it leaves as the result arrives
   const arrival = { late: null, ghost: null, all: null, intro: null }; // timers of the movement from the stage to the result; the intro still up
@@ -87,6 +91,7 @@ export async function mount(root, { params }) {
             <button class="info-dot" id="plan-info" aria-expanded="false" aria-controls="plan-pop" aria-label="${esc(t('plan.infoLabel'))}">i</button>
             <span class="info-pop" id="plan-pop" role="note">${esc(t('plan.info'))}</span>
           </span>
+          <button class="chip-btn plan-chip" id="roleonly" aria-pressed="false" title="${esc(t('roleonly.info'))}">${esc(t('roleonly.toggle'))}<i class="sw" aria-hidden="true"></i></button>
           <div class="stage-slot mini" id="slot-mini" hidden></div>
           <button class="btn-roll js-roll head-roll" hidden>${esc(t('roll'))}</button>
         </div>
@@ -149,6 +154,7 @@ export async function mount(root, { params }) {
   const goldPct = () => new Intl.NumberFormat(getLang(), { style: 'percent', maximumFractionDigits: 1 }).format(goldRate);
   const label = (slot, i) => (slot.memberName ? slot.memberName.split('#')[0].slice(0, 12) : `P${i + 1}`);
   const canPick = () => !(mode === 'team' && room && !room.data?.you?.isHost);
+  const planFits = () => mode === 'solo' || (teamSize === 2 && canPick()); // where "2nd Role" can be had
   const activeRoles = () => (canPick() ? POSITIONS.filter((p) => pools.has(p)) : POSITIONS);
   const poolSize = () => new Set(activeRoles().flatMap((p) => state.static.pools[p] || [])).size;
 
@@ -213,11 +219,19 @@ export async function mount(root, { params }) {
     // "2nd Role" (Plan B) is a choice for solo rolls, made on the start screen. In team mode the switch stays in its
     // place, greyed out: the row above the stage keeps its height (on a narrow phone the chips fill two lines), so
     // the stage does not jump when the mode changes.
+    // It is there for a solo roll and for a duo (two players have four different roles between them; more
+    // players have not), and in a room it is the host's choice.
     const planChip = $('#planb', root);
-    $('#plan-group', root).hidden = mode === 'solo' && Boolean(soloView());
-    planChip.disabled = mode !== 'solo';
-    planChip.setAttribute('aria-pressed', String(planOn && mode === 'solo'));
+    const onResult = mode === 'solo' && Boolean(soloView());
+    $('#plan-group', root).hidden = onResult;
+    planChip.disabled = !planFits();
+    planChip.title = planFits() ? '' : t('plan.only');
+    planChip.setAttribute('aria-pressed', String(planOn && planFits()));
     if (animating) planInfo(false);
+    const roleChip = $('#roleonly', root);
+    roleChip.hidden = onResult;
+    roleChip.disabled = mode !== 'solo';
+    roleChip.setAttribute('aria-pressed', String(roleOnly && mode === 'solo'));
     $('#sound', root).textContent = `${t('sound')}: ${sfx.soundOn() ? t('on') : t('off')}`;
     $('#sound', root).setAttribute('aria-pressed', String(sfx.soundOn()));
     // Winter map: offered during the winter season only.
@@ -252,7 +266,7 @@ export async function mount(root, { params }) {
     if (room?.data) chip.innerHTML = `Room <code>${esc(room.code)}</code> · ${esc(t('lb.players', { n: room.data.members.length }))}`;
     const visitor = mode === 'team' && room && !room.data?.you; // not (yet) a member of this room
     const waiting = mode === 'team' && room?.data?.you && !room.data.you.isHost;
-    const hasResult = mode === 'team' ? Boolean(lastTeam) : Boolean(soloView());
+    const hasResult = mode === 'team' ? Boolean(lastTeam) : Boolean(soloView() || lastRole);
     for (const b of rollButtons) {
       b.disabled = !animating && (waiting || (visitor && !room.data) || (tooFew && !visitor));
       b.textContent = animating ? t('skip') : waiting ? t('waitingHost') : visitor ? t('team.join') : hasResult ? t('side.again') : t('roll');
@@ -313,7 +327,8 @@ export async function mount(root, { params }) {
   // Plan B on a result: the picks as tiles, in two pairs (first role, second role), each a champion and its reserve.
   // A tile shows its pick in the card and the build below. `fresh`: right after the roll, the alternatives are
   // dealt one after the other.
-  function planHtml(spin, plan, fresh) {
+  // sel: the pick that is shown. row: the row of a team's lineup the tiles belong to (a solo result has none).
+  function planHtml(spin, plan, fresh, { sel = planSel, row = null } = {}) {
     const by = (slot) => plan.find((a) => a.slot === slot);
     const tile = (x, slot, first) => {
       const reserve = slot.endsWith('2');
@@ -322,7 +337,7 @@ export async function mount(root, { params }) {
       const label = reserve ? esc(t('plan.reserve')) : `${esc(t(slot === 'a' ? 'plan.a' : 'plan.b'))}<span class="pt-role"> · ${esc(t(`pos.${x.position}`))}</span>`;
       const tip = reserve ? t('plan.for', { champion: first.champion.name }) : t(`pos.${x.position}`);
       // (the name in full for a narrow tile that cuts it short, and what the pick is for)
-      return `<button class="plan-tile ${reserve ? 'reserve' : ''} ${x.spinType === 'gold' ? 'gold' : ''}" data-plan="${slot}" aria-pressed="${planSel === slot}" title="${esc(`${x.champion.name}${tip ? ` – ${tip}` : ''}`)}">
+      return `<button class="plan-tile ${reserve ? 'reserve' : ''} ${x.spinType === 'gold' ? 'gold' : ''}" data-plan="${slot}"${row === null ? '' : ` data-prow="${row}"`} aria-pressed="${sel === slot}" title="${esc(`${x.champion.name}${tip ? ` – ${tip}` : ''}`)}">
           <span class="pt-pic"><img src="${esc(x.champion.img)}" alt=""><img class="pt-pos" src="${ICON[x.position]}" alt=""></span>
           <span class="pt-text"><small>${label}</small><b>${esc(x.champion.name)}</b></span>
         </button>`;
@@ -372,9 +387,21 @@ export async function mount(root, { params }) {
           <span class="who"><b>${esc(s.champion.name)}${gold ? ' <span class="pill gold mini">★ Gold</span>' : ''}</b><span>${esc(who.join(' · '))} · ${esc(scored)}</span></span>
           <span class="chev" aria-hidden="true">▾</span>
         </button>
-        <div class="details" id="tr-${i}" ${openRows.has(i) ? '' : 'hidden'}>${loadoutHtml(s)}${actionsHtml(s)}</div>
+        ${planLineHtml(s)}
+        <div class="details" id="tr-${i}" ${openRows.has(i) ? '' : 'hidden'}>${rowDetailsHtml(s, i)}</div>
       </div>`;
     }).join('')}</div>`;
+  }
+  // A duo's "2nd Role": what else the player may play, in one line under the row …
+  const planLineHtml = (p) => (p.plan?.length ? `<p class="rh-plan">${p.plan.map((a) => {
+    const what = t(a.slot.endsWith('2') ? 'plan.reserve' : 'plan.b');
+    return `<span title="${esc(`${what} · ${t(`pos.${a.position}`)}`)}"><img src="${esc(a.champion.img)}" alt=""><i>${esc(what)}</i> ${esc(a.champion.name)} · ${esc(t(`pos.${a.position}`))}</span>`;
+  }).join('')}</p>` : '');
+  // … and in the opened row as tiles: the one chosen shows its build and links.
+  function rowDetailsHtml(s, i) {
+    const sel = s.plan?.some((a) => a.slot === rowSel.get(i)) ? rowSel.get(i) : 'a';
+    const pick = sel === 'a' ? s : s.plan.find((a) => a.slot === sel);
+    return `${s.plan?.length ? planHtml(s, s.plan, false, { sel, row: i }) : ''}${loadoutHtml(pick)}${actionsHtml(pick)}`;
   }
 
   // The main area. When the headline changes without the page changing as a whole (see shift), it fades shortly.
@@ -484,7 +511,7 @@ export async function mount(root, { params }) {
           <div class="rh-pick-head"><img src="${esc(p.champion.img)}" alt=""><b>${esc(p.champion.name)}</b>
             ${entryWho(e, p) ? `<span class="pill ${p.mine ? 'cyan' : ''}">${esc(entryWho(e, p))}</span>` : ''}
             <span class="pill">${esc(p.scored ? t('team.tracked') : t('spin.practice'))}</span></div>
-          ${p.plan?.length ? `<p class="rh-plan">${p.plan.map((a) => `<span title="${esc(`${t(a.slot.endsWith('2') ? 'plan.reserve' : 'plan.b')} · ${t(`pos.${a.position}`)}`)}"><img src="${esc(a.champion.img)}" alt=""><i>${esc(t(a.slot.endsWith('2') ? 'plan.reserve' : 'plan.b'))}</i> ${esc(a.champion.name)} · ${esc(t(`pos.${a.position}`))}</span>`).join('')}</p>` : ''}
+          ${planLineHtml(p)}
           ${loadoutHtml(p)}${actionsHtml(p)}</div>`).join('')}</div>` : ''}
     </li>`;
   }
@@ -532,17 +559,56 @@ export async function mount(root, { params }) {
   }
 
   /* ---------- board state ---------- */
+  // Clears the map: rings, lit lanes, and what a role-only roll left on it.
+  function resetStage() {
+    lastRole = null;
+    stage.reset();
+  }
+
   function showChallengeOnBoard() {
     const view = soloView();
     const ch = view && shownPick(view);
     if (mode !== 'solo' || !ch || animating) return;
-    stage.reset();
+    resetStage();
     stage.ring(ch.position, { kind: ch.spinType, portrait: ch.champion.img, name: ch.champion.name });
     stage.drawLane(ch.position, ch.spinType);
   }
 
   /* ---------- solo roll ---------- */
+  // "Role only": the roulette draws a role (with "2nd Role" on, two of them) and that is the roll. No champion, no
+  // result page: the roles stand on the map, with a few words over it, until the next roll.
+  async function rollRoleOnly() {
+    let res;
+    try {
+      res = await api('spin', { method: 'POST', body: { mode: 'solo', roleOnly: true, positions: [...pools], planB: planOn } });
+    } catch (err) { errorToast(err); return; }
+    const { position, second } = res.spin;
+    if (disposed) return;
+    resetStage();
+    rolling = 'role';
+    renderAll();
+    await stage.rollRole(position, { skip, allowed: [...pools] });
+    if (disposed) return;
+    sfx.buzz(25);
+    stage.ring(position, { label: second ? t('plan.a') : undefined });
+    stage.drawLane(position);
+    if (second) {
+      if (!skip.skipped) await sleep(480);
+      const rest = [...pools].filter((p) => p !== position);
+      await stage.rollRole(second, { duration: skip.skipped ? 0 : 1800, skip, allowed: rest.length ? rest : POSITIONS.filter((p) => p !== position) });
+      if (disposed) return;
+      sfx.buzz(25);
+      stage.ring(second, { label: t('plan.b'), team: true });
+      stage.addLane(second, 'normal');
+    }
+    lastRole = { position, second };
+    stage.banner(`<small>${esc(t('roleonly.yours'))}</small>
+      <b><img src="${ICON[position]}" alt="">${esc(t(`pos.${position}`))}</b>
+      ${second ? `<span><i>${esc(t('plan.b'))}</i><img src="${ICON[second]}" alt="">${esc(t(`pos.${second}`))}</span>` : ''}`);
+  }
+
   async function rollSolo() {
+    if (roleOnly) { await rollRoleOnly(); return; }
     let res;
     try {
       res = await api('spin', { method: 'POST', body: { mode: 'solo', positions: [...pools], planB: planOn } });
@@ -558,7 +624,7 @@ export async function mount(root, { params }) {
     const cards = prepareReel({ pool: rolePool.map((id) => cardOf(id)), winner: { ...cardOf(s.champion.id), img: s.champion.img, gold }, goldRate });
     const note = () => remember({ id: `s-${res.spin.id || Date.now()}`, at: new Date().toISOString(), kind: 'solo', picks: [pickOf(s, 0, { scored: Boolean(res.scored) })] });
     if (disposed) { note(); return; } // the page was left while the server answered
-    stage.reset();
+    resetStage();
     rolling = 'role';
     renderAll();
     await stage.rollRole(s.position, { skip, allowed: [...pools] });
@@ -645,7 +711,7 @@ export async function mount(root, { params }) {
   async function animateTeam(slots) {
     const columns = slots.map((s) => ({ pool: poolFor(s.position), winner: { id: s.champion.id, img: s.champion.img, gold: s.spinType === 'gold' } }));
     const cards = prepareSlots({ columns, goldRate }); // their pictures load during the role roulette
-    stage.reset();
+    resetStage();
     for (let i = 0; i < slots.length; i++) {
       await stage.rollRole(slots[i].position, { duration: skip?.skipped ? 0 : 1500, skip, allowed: slots.slice(i).map((x) => x.position) });
       if (disposed) return;
@@ -682,7 +748,7 @@ export async function mount(root, { params }) {
   }
 
   function showTeamStatic(slots) {
-    stage.reset();
+    resetStage();
     slots.forEach((s, i) => {
       stage.ring(s.position, { label: label(s, i), kind: s.spinType, team: true, portrait: s.champion.img, name: s.champion.name });
       stage.addLane(s.position, s.spinType);
@@ -692,13 +758,14 @@ export async function mount(root, { params }) {
   async function rollTeam() {
     if (room && !room.data?.you?.isHost) return; // (in a room only the host rolls)
     if (room?.data?.you?.isHost) {
-      try { await api(`rooms/${room.code}/spin`, { method: 'POST', body: { positions: [...pools] }, roomToken: room.token }); } catch (err) { errorToast(err); return; }
+      try { await api(`rooms/${room.code}/spin`, { method: 'POST', body: { positions: [...pools], planB: planOn && teamSize === 2 }, roomToken: room.token }); } catch (err) { errorToast(err); return; }
       await pollRoom(true);
       return;
     }
     let res;
-    try { res = await api('spin', { method: 'POST', body: { mode: 'team', size: teamSize, positions: [...pools] } }); } catch (err) { errorToast(err); return; }
+    try { res = await api('spin', { method: 'POST', body: { mode: 'team', size: teamSize, positions: [...pools], planB: planOn && teamSize === 2 } }); } catch (err) { errorToast(err); return; }
     openRows.clear();
+    rowSel.clear();
     renderMain();
     await animateTeam(res.slots);
     if (disposed) return;
@@ -817,6 +884,20 @@ export async function mount(root, { params }) {
       renderAll();
       if (window.scrollY > 0 && arena.getBoundingClientRect().top < 0) window.scrollTo(0, 0); // a result is read from its top
     }, { intro });
+    showLineup();
+  }
+  // The map fills the window, so a team's lineup arrives below it: the page moves down until the list stands in
+  // the lower half, the map with the champions on it still above.
+  let lineupTimer = null;
+  function showLineup() {
+    clearTimeout(lineupTimer);
+    if (mode !== 'team' || !lastTeam) return;
+    // (after a moment: first the champions are seen standing on the map)
+    lineupTimer = setTimeout(() => {
+      if (disposed || animating || mode !== 'team' || !lastTeam) return;
+      const top = teamBody.getBoundingClientRect().top;
+      if (top > window.innerHeight - 160) window.scrollTo({ top: window.scrollY + top - window.innerHeight * 0.45, behavior: calmMotion() ? 'auto' : 'smooth' });
+    }, 1100);
   }
   // The stage goes back from its layer over the page into the page.
   function endGhost() {
@@ -877,6 +958,7 @@ export async function mount(root, { params }) {
         });
       }
       openRows.clear();
+      rowSel.clear();
       let fresh = false; // the account data was brought up to date already
       if (first && !fromHostSpin) {
         lastTeam = { slots: spin.slots, practice: null };
@@ -902,7 +984,7 @@ export async function mount(root, { params }) {
     if (sig !== lastRoomSig) {
       if (lastRoomSig !== null) roomSeen.active = Date.now(); // somebody came or went
       lastRoomSig = sig;
-      if (arrived && !disposed) shift(renderAll); else renderAll();
+      if (arrived && !disposed) { shift(renderAll); showLineup(); } else renderAll();
     } else syncControls();
     if (!d.you && !joinPrompted) { joinPrompted = true; openJoinDialog(); }
   }
@@ -1027,7 +1109,7 @@ export async function mount(root, { params }) {
     shift(() => {
       picking = true;
       if (mode === 'team' && !room) lastTeam = null;
-      stage.reset();
+      resetStage();
       renderAll();
       if (mode === 'team' && lastTeam) showTeamStatic(lastTeam.slots);
     });
@@ -1047,7 +1129,7 @@ export async function mount(root, { params }) {
     store.set('ls_mode', mode);
     if (mode === 'solo' && room) { navigate('/play'); return; }
     shift(() => {
-      stage.reset();
+      resetStage();
       renderAll();
       if (mode === 'solo') showChallengeOnBoard(); else if (lastTeam) showTeamStatic(lastTeam.slots);
     });
@@ -1071,6 +1153,13 @@ export async function mount(root, { params }) {
       planToastAt = Date.now();
       toast({ title: t(planOn ? 'plan.on' : 'plan.off'), icon: '2' });
     }
+  });
+  $('#roleonly', root).addEventListener('click', () => {
+    if (animating) return;
+    roleOnly = !roleOnly;
+    store.set('ls_role_only', roleOnly);
+    syncControls();
+    toast({ title: t(roleOnly ? 'roleonly.on' : 'roleonly.off'), sub: roleOnly ? t('roleonly.info') : '', icon: '◎' });
   });
   // The info point next to the switch: one sentence on what "2nd Role" is. It shows while the pointer is on the
   // point, and stays open after a tap or click until the next one (anywhere).
@@ -1107,7 +1196,7 @@ export async function mount(root, { params }) {
   $('#reset', root).addEventListener('click', () => {
     if (animating) return;
     shift(() => {
-      stage.reset();
+      resetStage();
       lastSolo = null;
       hideRecent = true;
       if (mode === 'team' && !room) lastTeam = null;
@@ -1161,6 +1250,17 @@ export async function mount(root, { params }) {
     const rh = e.target.closest('[data-rh]');
     if (rh) { openHistory = openHistory === Number(rh.dataset.rh) ? null : Number(rh.dataset.rh); renderSide(); return; }
     const tile = e.target.closest('[data-plan]');
+    if (tile && tile.dataset.prow !== undefined) {
+      // a row of a duo's lineup: that row shows the pick chosen
+      const i = Number(tile.dataset.prow);
+      const slot = lastTeam?.slots[i];
+      if (!slot || (rowSel.get(i) || 'a') === tile.dataset.plan) return;
+      rowSel.set(i, tile.dataset.plan);
+      const d = root.querySelector(`#tr-${i}`);
+      d.innerHTML = rowDetailsHtml(slot, i);
+      d.querySelector(`[data-plan="${tile.dataset.plan}"]`)?.focus({ preventScroll: true });
+      return;
+    }
     if (tile) {
       // another pick of the roll: the headline, the card and the build change softly, the tiles stay where they are
       if (animating || planSel === tile.dataset.plan) return;
@@ -1192,7 +1292,7 @@ export async function mount(root, { params }) {
       const dlg = modal(`<h2>${esc(t('ch.giveUp'))}</h2><p style="color:var(--fg-2)">${esc(t('ch.giveUpConfirm'))}</p>
         <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px"><button class="btn btn-ghost" data-close>${esc(t('cancel'))}</button><button class="btn btn-danger" id="gu">${esc(t('ch.giveUp'))}</button></div>`);
       dlg.el.querySelector('#gu').addEventListener('click', async () => {
-        try { const me = await api('challenges/abandon', { method: 'POST' }); closeModal(); stage.reset(); lastSolo = null; setMe(me); } catch (err) { errorToast(err); }
+        try { const me = await api('challenges/abandon', { method: 'POST' }); closeModal(); resetStage(); lastSolo = null; setMe(me); } catch (err) { errorToast(err); }
       });
     } else if (act === 'room-create') createRoom();
     else if (act === 'room-join-open') openJoinDialog();
@@ -1241,6 +1341,7 @@ export async function mount(root, { params }) {
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('click', closePlanInfo);
     window.removeEventListener('resize', fitStage);
+    clearTimeout(lineupTimer);
     dockSizes?.disconnect();
     page.classList.remove('wide');
     document.body.classList.remove('drawer-open');

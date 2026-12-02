@@ -64,7 +64,22 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     board.classList.toggle('subset', POSITIONS.some((p) => !enabled.has(p))); // only some roles are in the pool
   }
 
+  // A few words over the map: what a roll drew that ends on the map (a role only). `html` is trusted markup made
+  // by the page; without it the words go.
+  function banner(html) {
+    let el = board.querySelector('.stage-banner');
+    if (!html) { el?.remove(); return; }
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'stage-banner';
+      board.appendChild(el);
+    }
+    el.innerHTML = html;
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
+  }
+
   function reset() {
+    banner(null);
     ball.classList.remove('on');
     board.classList.remove('roulette');
     world.style.transition = '';
@@ -510,7 +525,7 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
   }
 
   return {
-    board, setPools, reset, drawLane, addLane, setLanes, rollRole, ring, setPortrait, fly, lift, burst, shockwave, shake, intro, setTheme,
+    board, setPools, reset, drawLane, addLane, setLanes, rollRole, ring, setPortrait, fly, lift, burst, shockwave, shake, intro, setTheme, banner,
     reelLayer: board.querySelector('.reel-layer'),
     slotsLayer: board.querySelector('.slots-layer'),
   };

@@ -1600,3 +1600,20 @@ main.wide #slot-main .intro-text { bottom: calc(var(--dock-h) + 9%); }
   main.wide .arena:not(.has-result) > .a-head { position: static; order: 2; width: min(1240px, calc(100% - var(--gutter-l) - var(--gutter-r))); margin: 0 auto; padding: 0; pointer-events: auto; }
   main.wide .arena.on-air .a-title { position: absolute; left: 12px; right: 12px; top: 10px; z-index: 9; }
 }
+
+/* what a role-only roll drew, in words over the map */
+.stage-banner { position: absolute; z-index: 6; inset: 11cqh auto auto 50%; transform: translate(-50%, -8px); display: grid; justify-items: center; align-content: start; gap: .9cqh; text-align: center; pointer-events: none;
+  opacity: 0; transition: opacity .4s ease, transform .5s cubic-bezier(.2, .8, .2, 1); text-shadow: 0 2px 16px rgba(0, 0, 0, .9), 0 0 4px rgba(0, 0, 0, .7); white-space: nowrap; }
+.stage-banner.on { opacity: 1; transform: translate(-50%, 0); }
+.stage-banner small { color: var(--gold); font: 700 clamp(10px, 1.7cqh, 13px)/1.2 var(--body); letter-spacing: .26em; text-transform: uppercase; }
+.stage-banner b { display: inline-flex; align-items: center; gap: .45em; color: var(--gold-2); font: 800 clamp(22px, 6.4cqh, 54px)/1 var(--disp); letter-spacing: .12em; text-transform: uppercase; }
+.stage-banner b img { width: .82em; height: .82em; }
+.stage-banner span { display: inline-flex; align-items: center; gap: .5em; color: var(--fg); font: 700 clamp(13px, 2.9cqh, 24px)/1 var(--disp); letter-spacing: .1em; text-transform: uppercase; }
+.stage-banner span i { font: 700 .62em/1 var(--body); font-style: normal; letter-spacing: .22em; color: var(--cyan); }
+.stage-banner span img { width: 1em; height: 1em; }
+/* a phone's map is small and the rings stand in its upper half: the words go below the island */
+@media (max-width: 640px) { .stage-banner { inset: auto auto 4cqh 50%; gap: 3px; } .stage-banner b { font-size: clamp(20px, 8cqh, 30px); } }
+/* a duo's "2nd Role" in the lineup: one line under the row, tiles in the opened row */
+.team-row > .rh-plan { margin: 0; padding: 0 14px 10px 66px; }
+.team-row .details > .plan { margin-bottom: 12px; }
+@media (max-width: 640px) { .team-row > .rh-plan { padding-left: 14px; } }
