@@ -5,7 +5,7 @@ import { t, getLang } from './i18n.js';
 import { $, esc, patchName } from './util.js';
 import { toast, errorToast, timeText, confirmDialog, modal, closeModal } from './ui.js';
 import { POSITIONS, ICON } from './positions.js';
-import { convertBuildsFile } from './buildimport.js';
+import { convertBuildsFile, convertFunBuildsFile } from './buildimport.js';
 
 const norm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
 const LISTS = ['core', 'optional', 'situational', 'boots'];
@@ -30,6 +30,7 @@ export async function mount(root) {
   let std = null;     // draft of the standard builds: { "<champion name>": { POSITION: build } }
   let stdOpen = null; // standard build being edited: "Ahri|MIDDLE"
   let stdImport = null; // what the last import of a builds file brought (shown until it is saved or discarded)
+  let funImport = null; // the same for a file of fun builds
   let dropped = [];   // pool entries that no longer exist on this patch
   const filter = { q: '', none: false };
   const stdFilter = { q: '', missing: false };
@@ -53,7 +54,7 @@ export async function mount(root) {
     champs = d.options.champions.slice().sort((a, b) => a.name.localeCompare(b.name, 'en'));
     byNorm = new Map(champs.map((c) => [norm(c.name), c]));
     byId = new Map(champs.map((c) => [c.id, c]));
-    itemSet = new Set(d.options.items.map((i) => norm(i.name)));
+    itemSet = new Set((d.options.itemNames || d.options.items.map((i) => i.name)).map((n) => norm(n))); // what counts as a known item
     if (which.includes('pools')) {
       dropped = [];
       pools = Object.fromEntries(POSITIONS.map((p) => [p, new Set((d.pools[p] || []).map((name) => {
@@ -68,6 +69,7 @@ export async function mount(root) {
       builds = { curated: clone(d.funbuilds.curated), themes: clone(d.funbuilds.themes), policy: clone(d.funbuilds.policy) };
       dirty.builds = false;
       problems.builds = [];
+      funImport = null;
     }
     if (which.includes('std')) {
       std = clone(d.stdbuilds?.builds);
@@ -283,7 +285,7 @@ export async function mount(root) {
     const label = (l) => t(kind === 'std' && l === 'core' ? 'adm.stdCore' : kind === 'theme' && (l === 'core' || l === 'optional') ? `adm.${l}Pool` : `adm.${l}`);
     return `<div class="bform">
       <div class="bgrid">
-        ${kind === 'std' ? '' : `<label class="field">${esc(t('adm.name'))}<input class="input" name="name" value="${esc(raw.name || '')}" maxlength="40"></label>`}
+        ${kind === 'std' ? '' : `<label class="field">${esc(t('adm.name'))}<input class="input" name="name" value="${esc(raw.name || '')}" maxlength="60"></label>`}
         <label class="field">${esc(t('adm.keystone'))}${sel('keystone', o.keystones, raw.keystone)}</label>
         <label class="field">${esc(t('adm.secondary'))}${sel('secondary', o.styles, raw.secondary)}</label>
         <label class="field">${esc(t('adm.spell1'))}${sel('spell0', o.spells, raw.spells?.[0])}</label>
@@ -296,6 +298,11 @@ export async function mount(root) {
       ${LISTS.map((l) => `<div class="section-label">${esc(label(l))}</div>
         <div class="chips" data-list="${l}">${(raw[l] || []).map(chipHtml).join('')}<input class="input chip-input" list="adm-items" placeholder="${esc(t('adm.addItem'))}" aria-label="${esc(label(l))}" autocomplete="off"></div>`).join('')}
       <p class="item-legend">${esc(t(kind === 'std' ? 'adm.stdFormHint' : 'adm.formHint'))}</p>
+      ${kind === 'curated' ? `<div class="section-label">${esc(t('adm.funRoles'))}</div>
+        <div class="adm-tchips">${POSITIONS.map((p) => `<button type="button" class="tchip" data-act="fun-role" data-pos="${p}" aria-pressed="${(raw.roles || []).includes(p)}">${esc(t(`pos.${p}`))}</button>`).join('')}</div>
+        <p class="item-legend">${esc(t('adm.funRolesHint'))}</p>
+        ${raw.by ? `<p class="item-legend adm-credit">${esc(t('adm.funBy'))}: ${[raw.by.author ? esc(raw.by.author) : '', raw.by.source ? (raw.by.url ? `<a href="${esc(raw.by.url)}" target="_blank" rel="noopener noreferrer">${esc(raw.by.source)} ↗</a>` : esc(raw.by.source)) : '', raw.by.patch ? `Patch ${esc(raw.by.patch)}` : ''].filter(Boolean).join(' · ')}</p>` : ''}
+        ${raw.idea ? `<p class="item-legend">${esc(raw.idea)}</p>` : ''}` : ''}
     </div>`;
   }
 
@@ -305,12 +312,13 @@ export async function mount(root) {
 
   function buildRow(kind, key, raw) {
     const id = `${kind}:${key}`;
-    const c = kind === 'curated' ? byNorm.get(norm(key)) : null;
+    const c = kind === 'curated' ? byNorm.get(norm(raw.champion || key)) : null; // (a champion's second build names it inside)
     const isOpen = open === id;
+    const roles = kind === 'curated' && raw.roles?.length ? ` · ${raw.roles.map((p) => t(`pos.${p}`)).join(', ')}` : '';
     return `<div class="adm-build ${isOpen ? 'open' : ''}" data-build="${esc(id)}">
       <div class="adm-build-head">
         ${c ? `<img src="${champIcon(c.id)}" alt="" loading="lazy">` : '<span class="adm-theme-ic" aria-hidden="true">◆</span>'}
-        <span class="adm-build-title"><b>${esc(c?.name || key)}</b><small>${esc(raw.name || '—')}</small></span>
+        <span class="adm-build-title"><b>${esc(c?.name || key)}</b><small>${esc(`${raw.name || '—'}${roles}`)}</small></span>
         <button class="btn btn-ghost btn-sm" data-act="toggle">${esc(isOpen ? t('adm.done') : t('adm.edit'))}</button>
         <button class="link-btn" data-act="delete">${esc(t('adm.delete'))}</button>
       </div>
@@ -329,6 +337,8 @@ export async function mount(root) {
           <input class="input" name="entry" list="adm-champs" placeholder="${esc(t('adm.champion'))}" required autocomplete="off" aria-label="${esc(t('adm.champion'))}">
           <button class="btn btn-outline btn-sm" type="submit">${esc(t('adm.newBuild'))}</button>
         </form>
+        <p class="adm-imp"><label class="btn btn-outline btn-sm adm-file">${esc(t('adm.funImport'))}<input type="file" id="adm-fimport" accept="application/json,.json" hidden></label></p>
+        ${funImportHtml()}
         <div class="adm-builds">${curated.map(([key, raw]) => buildRow('curated', key, raw)).join('')}</div>
       </div>
       <div class="card panel">
@@ -351,6 +361,63 @@ export async function mount(root) {
       </div>
       ${problems.builds.length ? `<div class="card panel"><div class="section-label" style="margin-top:0">${esc(t('adm.problems'))}</div>${problemList(problems.builds)}</div>` : ''}
       ${saveBar('builds')}`;
+  }
+
+  // The hand-made builds of one champion (stored under its name, or under another key with the champion inside).
+  const curatedKeys = (name) => Object.keys(builds.curated).filter((k) => norm(builds.curated[k].champion || k) === norm(name));
+
+  // Import of a file of fun builds (see buildimport.js): only the champions in the file are touched. Their
+  // hand-made builds so far are replaced by the ones in the file; everything else stays. Nothing is stored
+  // before "Save".
+  async function importFunBuilds(fileInput) {
+    const file = fileInput.files?.[0];
+    fileInput.value = '';
+    if (!file) return;
+    let out;
+    try {
+      if (file.size > 2 * 1024 * 1024) throw new Error('too_large');
+      out = convertFunBuildsFile(JSON.parse(await file.text()), { boughtAs: data.options.boughtAs || {}, champions: champs.map((c) => c.name) });
+      if (!out.info.builds) throw new Error('empty');
+    } catch {
+      toast({ title: t('adm.funImportBad'), kind: 'error', icon: '!' });
+      return;
+    }
+    const names = [...new Set(out.entries.map((e) => e.champion))];
+    const replaced = names.filter((n) => curatedKeys(n).length);
+    for (const n of names) for (const k of curatedKeys(n)) delete builds.curated[k];
+    for (const e of out.entries) builds.curated[e.key] = e.build;
+    // A champion whose build so far fitted every position may now have positions without a hand-made build
+    // (the new builds are made for certain roles): there it gets a generated one again. Say where.
+    const rolled = (name) => POSITIONS.filter((p) => pools[p].has(byNorm.get(norm(name))?.id));
+    const lost = replaced.map((n) => {
+      const mine = out.entries.filter((e) => e.champion === n).map((e) => e.build);
+      const open = mine.some((b) => !b.roles?.length) ? [] : rolled(n).filter((p) => !mine.some((b) => b.roles.includes(p)));
+      return open.length ? `${n} ${open.map((p) => t(`pos.${p}`)).join('/')}` : '';
+    }).filter(Boolean);
+    funImport = { ...out.info, replaced, lost, entries: out.entries.map((e) => ({ champion: e.champion, name: e.build.name, roles: e.build.roles || [] })) };
+    open = null;
+    problems.builds = [];
+    dirty.builds = true;
+    renderTab();
+    toast({ title: t('adm.funImported', { builds: out.info.builds, champions: out.info.champions }), icon: '+' });
+  }
+
+  // Imported builds made only for positions their champion is not rolled on (they would never come up).
+  const funOutside = () => (funImport?.entries || []).filter((e) => e.roles.length && !e.roles.some((p) => pools[p].has(byNorm.get(norm(e.champion))?.id)));
+
+  function funImportHtml() {
+    const i = funImport;
+    if (!i) return '';
+    const outside = funOutside();
+    const lines = [
+      esc(t('adm.funImportSum', { builds: i.builds, champions: i.champions, source: i.sources.join(', ') || '—' })),
+      i.replaced.length ? esc(t('adm.funImportReplaced', { list: i.replaced.join(', ') })) : '',
+      i.lost.length ? esc(t('adm.funImportLost', { list: i.lost.join(', ') })) : '',
+      i.incomplete.length || i.unknownChampions.length ? esc(t('adm.funImportSkipped', { list: [...i.incomplete, ...i.unknownChampions].join(', ') })) : '',
+      outside.length ? `${esc(t('adm.funImportOutside', { list: outside.map((e) => `${e.champion} ${e.roles.map((p) => t(`pos.${p}`)).join('/')} (${e.name})`).join(', ') }))} <button type="button" class="link-btn" data-act="fun-add-roles">${esc(t('adm.funAddRoles'))}</button>` : '',
+      esc(t('adm.stdImportSave')),
+    ].filter(Boolean);
+    return `<div class="status-line adm-imported"><span class="ico">ⓘ</span><span>${lines.join('<br>')}</span></div>`;
   }
 
   const buildStore = (kind) => (kind === 'curated' ? builds.curated : builds.themes);
@@ -392,9 +459,10 @@ export async function mount(root) {
   function addChip(input, { onlyKnown = false } = {}) {
     const value = input.value.trim();
     if (!value) return;
-    const known = data.options.items.find((i) => norm(i.name) === norm(value));
+    const known = data.options.items.find((i) => norm(i.name) === norm(value))?.name
+      || (data.options.itemNames || []).find((n) => norm(n) === norm(value)); // (smaller items are not suggested, but they are items)
     if (onlyKnown && !known) return;
-    const name = known ? known.name : value;
+    const name = known || value;
     const list = input.closest('[data-list]');
     if (![...list.querySelectorAll('.chip')].some((c) => norm(c.dataset.v) === norm(name))) input.insertAdjacentHTML('beforebegin', chipHtml(name));
     input.value = '';
@@ -676,7 +744,8 @@ export async function mount(root) {
     } else if (act === 'delete') {
       const { kind, key } = rowKey(b);
       const store = buildStore(kind);
-      if (!(await confirmDialog(t('adm.deleteConfirm', { name: kind === 'curated' ? key : (store[key]?.name || key) }), { ok: t('adm.delete') }))) return;
+      const what = kind === 'curated' ? `${store[key]?.champion || key}${store[key]?.name ? ` · ${store[key].name}` : ''}` : (store[key]?.name || key);
+      if (!(await confirmDialog(t('adm.deleteConfirm', { name: what }), { ok: t('adm.delete') }))) return;
       delete store[key];
       if (kind === 'theme') {
         for (const type of ['AD', 'AP']) for (const cls of Object.keys(builds.policy[type] || {})) builds.policy[type][cls] = builds.policy[type][cls].filter((x) => x !== key);
@@ -688,6 +757,26 @@ export async function mount(root) {
       const form = b.closest('.bform');
       b.closest('.chip').remove();
       syncForm(form);
+    } else if (act === 'fun-add-roles') {
+      // the roles the imported builds are made for go into the draft of the pools; the operator saves them there
+      let n = 0;
+      for (const e of funOutside()) {
+        const c = byNorm.get(norm(e.champion));
+        for (const p of e.roles) if (c && !pools[p].has(c.id)) { pools[p].add(c.id); n += 1; }
+      }
+      dirty.pools = true;
+      renderTab();
+      toast({ title: t('adm.funAddedRoles', { n }), icon: '+' });
+    } else if (act === 'fun-role') {
+      // the positions a hand-made build is made for (none: every position)
+      const { key } = rowKey(b);
+      const build = builds.curated[key];
+      const now = new Set(build.roles || []);
+      if (now.has(b.dataset.pos)) now.delete(b.dataset.pos); else now.add(b.dataset.pos);
+      const roles = POSITIONS.filter((p) => now.has(p));
+      if (roles.length) build.roles = roles; else delete build.roles;
+      b.setAttribute('aria-pressed', String(now.has(b.dataset.pos)));
+      setDirty('builds');
     } else if (act === 'std-open') {
       const name = b.closest('[data-champ]').dataset.champ;
       const id = `${name}|${b.dataset.pos}`;
@@ -753,6 +842,8 @@ export async function mount(root) {
       applyStdFilter();
     } else if (el.id === 'adm-simport') {
       importBuilds(el);
+    } else if (el.id === 'adm-fimport') {
+      importFunBuilds(el);
     } else if (el.matches('.chip-input')) {
       addChip(el, { onlyKnown: true });
     } else if (el.closest('.bform')) {
@@ -777,9 +868,11 @@ export async function mount(root) {
     if (form.dataset.form === 'curated') {
       const c = byNorm.get(norm(value));
       if (!c) { toast({ title: t('adm.unknownChamp'), kind: 'error', icon: '!' }); return; }
-      const existing = Object.keys(builds.curated).find((k) => norm(k) === norm(c.name));
-      if (!existing) builds.curated[c.name] = { name: '', keystone: '', secondary: '', spells: ['Flash'], core: [], optional: [], situational: [], boots: [], minCore: 1 };
-      open = `curated:${existing || c.name}`;
+      // (a champion may have several builds, e.g. one per role: a further one gets a key of its own)
+      let key = c.name;
+      if (curatedKeys(c.name).length) { let n = 2; while (builds.curated[`${c.name}/${n}`]) n += 1; key = `${c.name}/${n}`; }
+      builds.curated[key] = { ...(key === c.name ? {} : { champion: c.name }), name: '', keystone: '', secondary: '', spells: ['Flash'], core: [], optional: [], situational: [], boots: [], minCore: 1 };
+      open = `curated:${key}`;
     } else {
       const key = value.toLowerCase();
       if (!builds.themes[key]) builds.themes[key] = { name: '', keystone: '', secondary: '', spells: ['Flash'], core: [], optional: [], situational: [], boots: [] };

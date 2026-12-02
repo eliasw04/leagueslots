@@ -186,7 +186,18 @@ Spieler jede Bedingung mit ✓/✗ und Begründung.
   Problemen oder einem neuen Patch eine Discord-Nachricht.
 - **Pools**: pro Champion die rollbaren Positionen anhaken.
 - **Fun Builds**: handgemachte Builds pro Champion, Themen für generierte Builds und welche Themen zu welcher Klasse
-  passen.
+  passen. Ein Champion kann mehrere handgemachte Builds haben, und jeder Build kann für bestimmte Rollen gemacht
+  sein („Gemacht für“): Bei einem Gold Spin kommt der Build, der zur gerollten Rolle passt (bei mehreren einer
+  davon per Zufall); passt keiner, bekommt der Champion wie bisher einen generierten Build. Ein Build ohne
+  Rollenangabe passt auf jede Position.
+  **Import:** „Fun-Build-Datei importieren“ liest eine JSON-Datei mit Community-Builds ein (Format siehe
+  `public/js/buildimport.js`: Name, Champion, Rollen, Keystone, Sekundärbaum, zwei Zauber, Skill-Reihenfolge,
+  Items, situative Items, Schuhe, Autor, Link, Patch des Guides, Kurzbeschreibung). Angefasst werden nur die
+  Champions aus der Datei: Ihre bisherigen handgemachten Builds werden ersetzt, alle anderen bleiben. Die ersten
+  drei Items sind die Kern-Items der Challenge. Autor und Quelle stehen beim Gold Spin unter dem Build
+  („Build-Idee: … · Quelle ↗“) und reisen mit dem Build-Link mit; die Kurzbeschreibung erscheint auf der deutschen
+  Seite. Unvollständige Guides (ohne Keystone, Sekundärbaum, zwei Zauber oder Items) werden ausgelassen, weil ein
+  Gold Spin Keystone und Zauber prüft. Kläre vor dem Import, ob die Quelle die Übernahme erlaubt.
 - **Standard-Builds**: dein eigener empfohlener Build pro Champion und Rolle (Kern-Items in Kaufreihenfolge, dazu
   freiwillig Runen, Zauber, Skill-Reihenfolge, optionale und situative Items, Schuhe). Er steht bei normalen Spins
   als Tipp neben dem Ergebnis („Empfohlener Build · wird nicht geprüft“) und ist nie Teil einer Challenge: Ein

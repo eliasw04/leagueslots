@@ -74,9 +74,16 @@ export function loadoutHtml(spin) {
     .map(([key, list]) => `<div>${lab(t(key))}<div class="r-icons">${list.map((it) => `
       <span class="r-mini" title="${esc(it.name)}"><img src="${esc(it.img)}" alt=""><span>${esc(it.name)}</span></span>`).join('')}</div></div>`).join('');
   if (!gold) return `${guideHtml(b, { keys, slots })}${free}`;
-  return `${row ? `<div class="pnl">${row}</div>` : ''}<div class="pnl">${lab(`${t('build.title')} · ${b.name}`, t('res.coreNote'))}
+  // a build from a community guide: its description (written in German, so shown on the German page) and its credit
+  const idea = b.idea && getLang() === 'de' ? `<p class="r-idea">${esc(b.idea)}</p>` : '';
+  const by = b.by ? `<p class="r-src">${esc(t('res.buildBy'))}: ${[
+    b.by.author ? esc(b.by.author) : '',
+    b.by.source ? (b.by.url ? `<a href="${esc(b.by.url)}" target="_blank" rel="noopener noreferrer">${esc(b.by.source)} ↗</a>` : esc(b.by.source)) : '',
+    b.by.patch ? esc(t('res.guidePatch', { v: b.by.patch })) : '',
+  ].filter(Boolean).join(' · ')}</p>` : '';
+  return `${row ? `<div class="pnl">${row}</div>` : ''}<div class="pnl">${lab(`${t('build.title')} · ${b.name}`, t('res.coreNote'))}${idea}
       <div class="r-slots">${slots}</div>${minor ? `<div class="r-minor">${minor}</div>` : ''}
-      <p class="r-note">${esc(t('build.coreHint'))}</p></div>`;
+      <p class="r-note">${esc(t('build.coreHint'))}</p>${by}</div>`;
 }
 
 // A normal spin's standard build: one panel, marked as a whole as "not checked"; the free choice with the links

@@ -115,3 +115,61 @@ export function convertBuildsFile(file, { boughtAs = {}, champions = [] } = {}) 
     info: { source: source.name, scope: source.scope, patch, date, champions: Object.keys(builds).length, roles, renamed: [...renamed.entries()], skipped, unknownChampions },
   };
 }
+
+// A file of fun builds (community guides) becomes hand-made fun builds for Gold Spins:
+//   { meta, builds: [{ name, champion, roles: ["JUNGLE", "MID"], patch: "26.18", idea, author, sourceUrl, partial,
+//       runes: { keystone, secondaryTree, … }, summoners[2], skillMax: "W>Q>E", boots, items[], situational[] }] }
+// The first three items are the core (they are what a Gold Spin checks), the rest of the item list is optional.
+// A champion's first build is stored under the champion's name, further ones under "<champion>/<id>" with the
+// champion named inside. A guide without keystone, second tree, two spells or items cannot be a challenge and is
+// left out.
+export function convertFunBuildsFile(file, { boughtAs = {}, champions = [] } = {}) {
+  if (!file || typeof file !== 'object' || !Array.isArray(file.builds)) throw new Error('unknown_format');
+  const known = new Map(champions.map((n) => [norm(n), n]));
+  const item = (name) => boughtAs[norm(name)] || String(name);
+  const items = (list) => [...new Set((Array.isArray(list) ? list : []).filter((n) => typeof n === 'string' && n).map(item))];
+  const site = (url) => {
+    try {
+      const host = new URL(url).hostname.replace(/^www\./, '').replace(/^en\./, '');
+      return host === 'funleaguebuilds.de' ? 'FunLeagueBuilds' : host.slice(0, 40);
+    } catch { return ''; }
+  };
+  const entries = [];
+  const incomplete = [];
+  const unknownChampions = [];
+  const perChampion = new Map();
+  for (const g of file.builds) {
+    if (!g || typeof g.champion !== 'string') continue;
+    const champion = champions.length ? known.get(norm(g.champion)) : g.champion;
+    if (!champion) { unknownChampions.push(g.champion); continue; }
+    const page = g.runes && typeof g.runes === 'object' ? g.runes : {};
+    const spells = (Array.isArray(g.summoners) ? g.summoners : []).filter((n) => typeof n === 'string' && n).slice(0, 2);
+    const all = items(g.items);
+    const name = text(g.name, 60);
+    if (g.partial || !name || !page.keystone || !page.secondaryTree || spells.length !== 2 || !all.length) { incomplete.push(name || g.champion); continue; }
+    const b = { name, keystone: String(page.keystone), secondary: String(page.secondaryTree), spells };
+    const skill = String(g.skillMax || '').toUpperCase().match(/[QWER]/g);
+    if (skill) b.skill = skill.slice(0, 4).join(' > ');
+    b.core = all.slice(0, 3);
+    b.optional = all.slice(3, 12);
+    b.situational = items(g.situational).filter((n) => !all.includes(n)).slice(0, 12);
+    b.boots = g.boots ? items([g.boots]) : [];
+    b.minCore = 1;
+    const roles = [...new Set((Array.isArray(g.roles) ? g.roles : []).map((r) => POSITION[String(r).toUpperCase()]).filter(Boolean))];
+    if (roles.length) b.roles = roles;
+    const url = typeof g.sourceUrl === 'string' && g.sourceUrl.startsWith('https://') && g.sourceUrl.length <= 300 ? g.sourceUrl : null;
+    const by = {};
+    if (text(g.author, 40)) by.author = text(g.author, 40);
+    if (url && site(url)) { by.source = site(url); by.url = url; }
+    if (/^\d+\.\d+$/.test(String(g.patch || ''))) by.patch = String(g.patch);
+    if (by.author || by.source) b.by = by;
+    if (text(g.idea, 240)) b.idea = text(g.idea, 240);
+    const n = perChampion.get(champion) || 0;
+    perChampion.set(champion, n + 1);
+    const slug = String(g.id || g.name || n + 1).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || String(n + 1);
+    if (n) b.champion = champion;
+    entries.push({ key: n ? `${champion}/${slug}` : champion, champion, build: b });
+  }
+  const sources = [...new Set(entries.map((e) => e.build.by?.source).filter(Boolean))];
+  return { entries, info: { builds: entries.length, champions: perChampion.size, sources, incomplete, unknownChampions } };
+}

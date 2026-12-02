@@ -8,7 +8,9 @@ import { getCore } from '../lib/ddragon.js';
 import { gameData, guideView, invalidateGameData } from '../lib/gamedata.js';
 import { setSetting, deleteSetting } from '../lib/settings.js';
 import { call } from './helpers.js';
-import { convertBuildsFile } from '../public/js/buildimport.js';
+import { convertBuildsFile, convertFunBuildsFile } from '../public/js/buildimport.js';
+import { curatedFor, rawBuildFor, funbuildData } from '../lib/gamedata.js';
+import { RULES } from '../lib/config.js';
 
 let admin; // cookie header
 const adminCookie = (r) => r.setCookie.map((c) => c.split(';')[0]).find((c) => c.startsWith('ls_admin=')) || null;
@@ -300,5 +302,90 @@ test('builds file: converted to standard builds, with the figures and their sour
   assert.equal(later.body.ok, true, 'that is a reminder, not a problem');
   await deleteSetting(db, 'stdbuilds');
   invalidateGameData();
+});
+
+// Fun builds as the owner exports them from community guides: two for one champion, made for certain roles.
+const FUN_FILE = {
+  meta: { generated: '2026-12-02' },
+  builds: [
+    { name: 'Onhit Diana', champion: 'Diana', roles: ['TOP', 'JUNGLE', 'MID'], patch: '26.23', idea: 'On-Hit-Items auf Dianas Passive.', author: 'Mr.FLB', sourceUrl: 'https://funleaguebuilds.de/guide.html?id=onhit-diana', id: 'onhit-diana',
+      runes: { keystone: 'Electrocute', secondaryTree: 'Resolve' }, summoners: ['Flash', 'Ignite'], skillMax: 'Q>W>E', boots: "Sorcerer's Shoes",
+      items: ['Lich Bane', 'Shadowflame', "Rabadon's Deathcap", 'Void Staff', 'Muramana'], situational: ['Void Staff', "Zhonya's Hourglass"] },
+    { name: 'The Solar Eclipse Duo', champion: 'Diana', roles: ['ADC', 'SUPPORT'], patch: '26.16', author: 'Mr.FLB', sourceUrl: 'https://funleaguebuilds.de/guide.html?id=the-solar-eclipse-duo', id: 'the-solar-eclipse-duo',
+      runes: { keystone: 'Electrocute', secondaryTree: 'Sorcery' }, summoners: ['Flash', 'Ignite'], skillMax: 'Q>W>E', boots: "Sorcerer's Shoes", items: ['Shadowflame', 'Lich Bane'], situational: [] },
+    { name: 'Half a Guide', champion: 'Ahri', roles: ['MID'], partial: true, runes: { keystone: null }, summoners: null, items: ['Shadowflame'], author: 'somebody', sourceUrl: 'https://en.koreanbuilds.net/champion/Ahri' },
+  ],
+};
+
+test('fun builds file: only the champions in it are touched; builds made for certain roles come up there', async () => {
+  const core = await getCore();
+  const { entries, info } = convertFunBuildsFile(FUN_FILE, { boughtAs: Object.fromEntries(core.boughtAs), champions: core.champions.map((c) => c.name) });
+  assert.deepEqual(entries.map((e) => e.key), ['Diana', 'Diana/the-solar-eclipse-duo'], 'a second build of a champion gets a key of its own');
+  assert.deepEqual(info.incomplete, ['Half a Guide'], 'a guide without keystone and spells cannot be a challenge');
+  const [onhit, duo] = entries.map((e) => e.build);
+  assert.deepEqual(onhit, {
+    name: 'Onhit Diana', keystone: 'Electrocute', secondary: 'Resolve', spells: ['Flash', 'Ignite'], skill: 'Q > W > E',
+    core: ['Lich Bane', 'Shadowflame', "Rabadon's Deathcap"], optional: ['Void Staff', 'Manamune'], situational: ["Zhonya's Hourglass"], boots: ["Sorcerer's Shoes"], minCore: 1,
+    roles: ['TOP', 'JUNGLE', 'MIDDLE'], by: { author: 'Mr.FLB', source: 'FunLeagueBuilds', url: 'https://funleaguebuilds.de/guide.html?id=onhit-diana', patch: '26.23' }, idea: 'On-Hit-Items auf Dianas Passive.',
+  }, 'three core items, the rest optional; a grown item as it is bought; no item twice');
+  assert.equal(duo.champion, 'Diana');
+  assert.deepEqual(duo.roles, ['BOTTOM', 'UTILITY']);
+  assert.throws(() => convertFunBuildsFile({ champions: [] }), /unknown_format/);
+
+  // merged the way the admin page does it: Diana's builds are set, everybody else's stay
+  const data = (await call('GET', 'admin/data', { cookie: admin })).body;
+  const fb = structuredClone(data.funbuilds);
+  for (const e of entries) fb.curated[e.key] = e.build;
+  const saved = await call('PUT', 'admin/funbuilds', { cookie: admin, body: { funbuilds: fb } });
+  assert.equal(saved.status, 200, JSON.stringify(saved.body.problems));
+  assert.equal(saved.body.funbuilds.curated.Teemo.name, funbuildData.curated.Teemo.name);
+  assert.ok(saved.body.options.itemNames.includes("Mejai's Soulstealer"), 'the page knows every buyable item, not only the big ones');
+
+  // which build a Gold Spin gets
+  const diana = core.championById.get('Diana');
+  const teemo = core.championById.get('Teemo');
+  const now = saved.body.funbuilds;
+  assert.deepEqual(curatedFor(diana, now, 'JUNGLE').map((b) => b.name), ['Onhit Diana']);
+  assert.deepEqual(curatedFor(diana, now, 'UTILITY').map((b) => b.name), ['The Solar Eclipse Duo']);
+  assert.equal(rawBuildFor(diana, now, 'JUNGLE').name, 'Onhit Diana');
+  assert.equal(rawBuildFor(teemo, now, 'JUNGLE').name, funbuildData.curated.Teemo.name, 'a build without roles fits every position');
+  const now2 = structuredClone(now);
+  now2.curated['Diana/3'] = { ...onhit, champion: 'Diana', name: 'Second Jungle Idea' };
+  assert.deepEqual(new Set([0, 0.49, 0.5, 0.99].map((x) => rawBuildFor(diana, now2, 'JUNGLE', () => x).name)), new Set(['Onhit Diana', 'Second Jungle Idea']), 'several for one position: one of them by chance');
+  const only = structuredClone(now);
+  delete only.curated.Diana;
+  assert.equal(rawBuildFor(diana, only, 'JUNGLE').generated, true, 'no build for this position: the generated one, as for champions without a hand-made build');
+
+  // a real Gold Spin: Diana in the jungle gets the build made for it, with its credit, also behind the shared link
+  const pools = structuredClone(data.pools);
+  pools.TOP = [...new Set([...pools.TOP, ...pools.JUNGLE.filter((n) => n !== 'Diana')])];
+  pools.JUNGLE = ['Diana'];
+  assert.equal((await call('PUT', 'admin/pools', { cookie: admin, body: { pools } })).status, 200);
+  const chance = RULES.goldChance;
+  RULES.goldChance = 1;
+  try {
+    const r = await call('POST', 'spin', { body: { mode: 'solo', positions: ['JUNGLE'] }, ip: '10.7.0.1' });
+    assert.equal(r.body.spin.spinType, 'gold');
+    assert.equal(r.body.spin.build.name, 'Onhit Diana');
+    assert.deepEqual(r.body.spin.build.spells.map((x) => x.name), ['Smite', 'Flash'], 'in the jungle Smite takes a spell slot, as for every fun build');
+    assert.deepEqual(r.body.spin.build.by, onhit.by);
+    assert.equal(r.body.spin.build.idea, onhit.idea);
+    const shared = await call('GET', `build/${r.body.spin.share}`);
+    assert.deepEqual(shared.body.spin.build.by, onhit.by, 'the credit travels with the link');
+    assert.equal(shared.body.spin.build.name, 'Onhit Diana');
+  } finally {
+    RULES.goldChance = chance;
+  }
+
+  // only sound extras are saved
+  for (const [extra, expected] of [[{ roles: ['SHOP'] }, 'expected form'], [{ by: { author: 'x', url: 'javascript:alert(1)' } }, 'expected form'], [{ idea: 'x'.repeat(300) }, 'expected form'], [{ champion: 'Nobody', name: 'Ghost' }, 'unknown champion']]) {
+    const bad = structuredClone(now);
+    bad.curated['Diana/x'] = { ...onhit, champion: 'Diana', ...extra };
+    const refused = await call('PUT', 'admin/funbuilds', { cookie: admin, body: { funbuilds: bad } });
+    assert.equal(refused.status, 400, JSON.stringify(extra));
+    assert.ok(refused.body.problems.some((p) => p.message.includes(expected)), `${expected}: ${JSON.stringify(refused.body.problems)}`);
+  }
+  await call('DELETE', 'admin/overrides/funbuilds', { cookie: admin });
+  await call('DELETE', 'admin/overrides/pools', { cookie: admin });
 });
 
