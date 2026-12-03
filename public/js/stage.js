@@ -12,7 +12,7 @@ import { esc, reduceMotion, sleep } from './util.js';
 
 // (assets are cached for a week: a changed picture needs a new ?v= to show up at once)
 const ART = {
-  classic: '/assets/rift/rift.jpg', winter: '/assets/rift/rift-winter.jpg?v=11',
+  classic: '/assets/rift/rift.jpg', winter: '/assets/rift/rift-winter.jpg?v=12',
   bloodmoon: '/assets/rift/rift-bloodmoon.jpg?v=1', highnoon: '/assets/rift/rift-highnoon.jpg?v=1',
   katarina: '/assets/rift/rift-katarina.jpg?v=2',
 };

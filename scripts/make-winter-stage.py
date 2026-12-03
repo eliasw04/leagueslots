@@ -42,6 +42,9 @@ KEEP = [[[786, 190], [788, 212], [800, 221], [822, 221], [836, 212], [838, 190]]
 # tower with the nexus and the beam; the red one with its plaza and the crystal. The real map fills the rest.
 BASES = [[(390, 372), (436, 382), (474, 394), (494, 408), (506, 440), (518, 464), (526, 482), (520, 490), (440, 530), (340, 530), (330, 470), (345, 410), (370, 380)],
          [(702, 182), (856, 180), (856, 266), (802, 285), (712, 272), (698, 238)]]
+# Around the blue base: its tower and walls. They take the blue of the field too (with their own brightness, fading
+# out), as the walls of the red base do, so the colour runs off the island the same way on both sides.
+BASE_WALLS = [[(300, 380), (390, 372), (520, 490), (470, 545), (383, 575), (300, 556), (290, 470)]]
 # The wall around the real field (its corners at the top left and bottom right are cut); along the bottom the wall
 # itself is part of it. In the picture's pixels.
 FIELD = [[1140, 95], [2962, 70], [3010, 440], [3140, 770], [3245, 1459], [3215, 1640], [3100, 1800], [2930, 1990], [2890, 2085], [2000, 2105], [505, 2125], [575, 1650], [650, 1210], [700, 1000], [880, 260]]
@@ -171,6 +174,7 @@ lum = lambda x: x @ np.array([0.299, 0.587, 0.114], np.float32)
 fa = np.asarray(warped).astype(np.float32) / 255
 on_field = np.asarray(field) > 250
 bm = np.asarray(mask(BASES + [SURFACE], 2.0)).astype(np.float32) / 255    # the bases and the painted rim of the field
+bm = np.maximum(bm, np.asarray(mask(BASE_WALLS, 9.0)).astype(np.float32) / 255)
 # the artwork is a small JPEG: smooth its blocks inside the bases before they are recoloured
 soft = np.asarray(base.filter(ImageFilter.GaussianBlur(0.45 * K))).astype(np.float32) / 255
 b = np.asarray(base).astype(np.float32) / 255
