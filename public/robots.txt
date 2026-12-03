@@ -2,3 +2,5 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /stream/
+
+Sitemap: https://leagueslots.vercel.app/sitemap.xml

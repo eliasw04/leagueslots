@@ -17,6 +17,7 @@ const VIEWS = {
   admin: () => import('./admin.js'),
   imprint: () => import('./imprint.js'),
   shared: () => import('./shared.js'),
+  notfound: () => import('./notfound.js'),
 };
 
 function routeOf(path) {
@@ -24,13 +25,20 @@ function routeOf(path) {
   if ((m = path.match(/^\/room\/([A-Za-z0-9]{6})\/?$/))) return { view: 'play', params: { room: m[1].toUpperCase() } };
   if ((m = path.match(/^\/u\/([^/]+)\/?$/))) return { view: 'profile', params: { slug: m[1] } };
   if ((m = path.match(/^\/b\/([A-Za-z0-9_.-]{10,2000})\/?$/))) return { view: 'shared', params: { code: m[1] } };
-  if (path.startsWith('/collection')) return { view: 'collection', params: {} };
-  if (path.startsWith('/leaderboard')) return { view: 'leaderboard', params: {} };
-  if (path.startsWith('/privacy')) return { view: 'privacy', params: {} };
-  if (path.startsWith('/admin')) return { view: 'admin', params: {} };
-  if (path.startsWith('/impressum')) return { view: 'imprint', params: {} };
-  return { view: 'play', params: {} };
+  const plain = path.replace(/\/$/, '');
+  if (plain === '/collection') return { view: 'collection', params: {} };
+  if (plain === '/leaderboard') return { view: 'leaderboard', params: {} };
+  if (plain === '/privacy') return { view: 'privacy', params: {} };
+  if (plain === '/admin') return { view: 'admin', params: {} };
+  if (plain === '/impressum') return { view: 'imprint', params: {} };
+  if (plain === '' || plain === '/play' || plain === '/index.html') return { view: 'play', params: {} };
+  // Any other address: the server answers it with public/404.html, which is this same page (status 404), and the
+  // page then says that there is nothing here.
+  return { view: 'notfound', params: {} };
 }
+
+// What the browser tab says for a page. (Admin, profiles and shared builds name themselves once their data is there.)
+const TITLES = { collection: 'nav.collection', leaderboard: 'nav.leaderboard', privacy: 'footer.privacy', imprint: 'footer.imprint', notfound: 'nf.title' };
 
 export const champImg = (id) => `https://ddragon.leagueoflegends.com/cdn/${state.static?.version}/img/champion/${id}.png`;
 
@@ -65,6 +73,8 @@ function accountHtml() {
 
 export function renderNav() {
   const route = routeOf(location.pathname);
+  const skipLink = document.querySelector('a.skip');
+  if (skipLink) skipLink.textContent = t('skip.content');
   $('#nav').innerHTML = `
     <a class="brand" href="/play" data-link aria-label="LeagueSlots">
       <img src="/assets/logo.svg" alt="" width="38" height="38"><span class="brand-word">League<b>Slots</b></span>
@@ -114,6 +124,9 @@ function settingsMenu(btn) {
       <div class="set-langs" role="group" aria-labelledby="set-lang">${LANGS.map((l) => `<button role="menuitemradio" aria-checked="${l.code === getLang()}" data-lang="${l.code}"><span class="flag">${l.flag}</span>${esc(l.name)}</button>`).join('')}</div>
       <label class="set-lab" for="set-vol">${esc(t('set.volume'))} <b id="set-vol-val"></b></label>
       <input class="set-range" id="set-vol" type="range" min="0" max="100" step="5" value="${sfx.getVolume()}">
+      <button class="set-switch" data-act="quick" role="menuitemcheckbox" aria-checked="${store.get('ls_quick', false) === true}">
+        <span><b>${esc(t('set.quick'))}</b><small>${esc(t('set.quickNote'))}</small></span><i class="sw" aria-hidden="true"></i>
+      </button>
       <button class="set-more" data-act="map" role="menuitem">${MAPSIGN}${esc(t('map.title'))}</button>
       <button class="set-more" data-act="stream" role="menuitem">${CAST}${esc(t('stream.menu'))}</button>
     </div>`);
@@ -132,6 +145,13 @@ function settingsMenu(btn) {
   menu.addEventListener('click', (e) => {
     const b = e.target.closest('[data-lang]');
     if (b) { menu.remove(); changeLang(b.dataset.lang); }
+    // Quick roll: the switch turns in place (the menu stays open); the game page reads it at the next roll.
+    const quick = e.target.closest('[data-act="quick"]');
+    if (quick) {
+      const on = quick.getAttribute('aria-checked') !== 'true';
+      store.set('ls_quick', on);
+      quick.setAttribute('aria-checked', String(on));
+    }
     if (e.target.closest('[data-act="stream"]')) { menu.remove(); streamDialog(); }
     if (e.target.closest('[data-act="map"]')) { menu.remove(); mapPicker(state.config?.mapTheme); }
   });
@@ -236,7 +256,8 @@ export function bumpTracker() {
 }
 
 async function changeLang(code) {
-  setLang(code);
+  // (the language's texts are loaded on the way; without them the page stays as it is)
+  if (await setLang(code) !== code) { errorToast({ code: 'network' }); return; }
   setApiLang(code);
   // (should the champion names in the new language not load, the page still changes its language)
   try { await loadStatic(); } catch (err) { errorToast(err); }
@@ -496,11 +517,12 @@ export async function render() {
   const route = routeOf(location.pathname);
   cleanup?.();
   cleanup = null;
+  document.title = TITLES[route.view] ? `${t(TITLES[route.view])} · LeagueSlots` : 'LeagueSlots';
   const main = $('#view');
   main.innerHTML = `<p style="color:var(--muted)">${esc(t('loading'))}</p>`;
   // Without the game data (it did not load) no page can be shown: say so, with a way to try again.
   if (!state.static) {
-    main.innerHTML = `<div class="empty" style="padding:48px 0"><p>${esc(t('err.generic'))}</p><button class="btn btn-outline" id="boot-retry">${esc(t('err.retry'))}</button></div>`;
+    main.innerHTML = `<div class="empty" style="padding:48px 0"><h1 class="empty-h">${esc(t('err.generic'))}</h1><button class="btn btn-outline" id="boot-retry">${esc(t('err.retry'))}</button></div>`;
     $('#boot-retry', main).addEventListener('click', () => location.reload());
     return;
   }
@@ -550,21 +572,24 @@ function goHome() {
 window.addEventListener('popstate', render);
 document.addEventListener('pointerdown', sfx.unlockAudio, { once: true });
 
-async function loadStatic() {
-  state.static = await api(`static?lang=${getLang()}`);
+// (code: the language to ask in; at the start of the page that is the one whose texts are still loading)
+async function loadStatic(code = getLang()) {
+  state.static = await api(`static?lang=${code}`);
   state.champs = new Map(state.static.champions.map((c) => [c.id, c]));
 }
 
 /* ---------- boot ---------- */
 async function boot() {
-  const lang = detectLang();
-  setLang(lang);
-  setApiLang(lang);
+  // The visitor's language. Its texts load while the page asks for its data. Should they not arrive, the page
+  // comes up in English for this visit (the stored choice stays).
+  const wanted = detectLang();
+  const texts = setLang(wanted);
+  setApiLang(wanted);
   try {
     // Only a browser that has signed in is asked for its account (the server sets a marker next to the session):
     // a guest's page view needs no server call of its own.
     const signedIn = () => document.cookie.split('; ').includes('ls_in=1');
-    const [config, me] = await Promise.all([api('config'), signedIn() ? api('me').catch(() => null) : { user: null }, loadStatic()]);
+    const [config, me] = await Promise.all([api('config'), signedIn() ? api('me').catch(() => null) : { user: null }, loadStatic(wanted), texts]);
     state.config = config;
     state.me = me?.user ? me : null;
     state.meAsked = Date.now();
@@ -576,6 +601,7 @@ async function boot() {
     state.config = state.config || { env: 'production' };
     errorToast(err);
   }
+  await texts; // (never fails; the page is not drawn in one language and then switched to another)
   renderNav();
   await render();
 

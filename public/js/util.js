@@ -25,6 +25,19 @@ export const store = {
   },
 };
 
+// The same for this tab only: kept across a reload and a walk through the pages, gone when the tab is closed.
+export const session = {
+  get(key, fallback) {
+    try { const v = sessionStorage.getItem(key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; }
+  },
+  set(key, value) {
+    try { sessionStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode, or full */ }
+  },
+  remove(key) {
+    try { sessionStorage.removeItem(key); } catch { /* private mode */ }
+  },
+};
+
 export const fmtNum = (n, lang) => new Intl.NumberFormat(lang).format(n || 0);
 export const fmtDate = (d, lang) => (d ? new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(new Date(d)) : '—');
 

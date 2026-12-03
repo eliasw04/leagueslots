@@ -131,6 +131,8 @@ Die Serverfunktion läuft in Frankfurt (`"regions": ["fra1"]` in `vercel.json`),
 
 3. **Domain**: leagueslots.gg bei einem Registrar kaufen, der .gg anbietet. Dann in Vercel unter **Settings → Domains**
    hinzufügen und die angezeigten DNS-Einträge beim Registrar eintragen.
+   Dann auch die Adresse in `public/sitemap.xml` und `public/robots.txt` umstellen: Beide nennen die Seite fest als
+   `https://leagueslots.vercel.app`.
 
 ### Automatischer Match-Abgleich
 
@@ -250,6 +252,41 @@ einem neuen Bild neu ausschneiden und das `?v=` in `mappicker.js` erhöhen).
 Noon, Katarina). Sie sind auf Wunsch des Betreibers wieder von der Seite genommen: Bilder, Auswahl, Farben des
 Lane-Lichts und die Modi in der Verwaltung. Ihre Bilder lassen sich mit `scripts/make-theme-rift.py` neu erzeugen;
 der Einbau steht im Git-Verlauf (Änderungen `259cc7d`, `9063447`, `31f66d1`).
+
+## Komfort für Spieler
+
+Alles hier liegt nur im Browser des Spielers; ein Konto braucht es dafür nicht.
+
+**Eigener Champion-Pool.** In der Pool-Schublade der Spielseite ist jeder Champion ein Schalter: Ein Tipp nimmt ihn
+aus dem eigenen Pool (zum Beispiel, weil man ihn nicht besitzt), ein zweiter nimmt ihn wieder auf. Die Wahl liegt im
+Browser (`ls_excluded`) und geht mit jedem Roll an den Server, der diese Champions auslässt (`narrowPools` in
+`lib/spin.js`); gespeichert wird die Liste dort nicht. Zwei Regeln stehen in `lib/config.js` unter `RULES`:
+- `minPoolPerRole` (5): So viele Champions bleiben in jeder Rolle mindestens. Die Seite lässt weniger nicht zu, der
+  Server lehnt eine solche Liste ab.
+- `ownPoolScored` (`false`): Ein Roll aus einem verkleinerten Pool ist ein Übungs-Roll ohne Challenge und ohne
+  Punkte, damit sich niemand über die Poolwahl leichtere Punkte holt. Auf `true` gestellt, zählen auch solche Rolls.
+Im Raum rollt der Host für alle, dort gilt immer der volle Pool.
+
+**Schnell-Roll.** Zahnrad → **Schnell-Roll**: Der Roll zeigt sein Ergebnis sofort, ohne Roulette und Band
+(`ls_quick`). Es ist derselbe Weg wie ein Tipp auf „Überspringen“.
+
+**Das Ergebnis bleibt stehen.** Der Roll auf dem Bildschirm übersteht einen Wechsel auf eine andere Seite, ein
+Neuladen und einen Sprachwechsel. Er liegt im Speicher des Tabs (`sessionStorage`, `ls_roll`), höchstens zwölf
+Stunden, und ist weg, wenn der Tab geschlossen wird. Ein Raum bekommt seine Aufstellung weiter vom Server.
+
+**Item-Set für den Client.** Am Build steht **Item-Set kopieren**: Der Knopf legt die Items als Item-Set in die
+Zwischenablage, in der Form, die der LoL-Client unter Sammlung → Gegenstände einliest (`public/js/itemset.js`).
+Bei einem Gold Spin ist es der Fun Build, bei einem normalen Spin der empfohlene Build, wenn einer hinterlegt ist;
+ohne Items gibt es keinen Knopf. Runen und Zauber lassen sich so nicht übergeben.
+
+**Sprachen.** Jede Sprache hat ihre eigene Datei (`public/js/i18n/<kürzel>.js`). Ein Besucher lädt Englisch (der
+Ersatz für jeden Text, der einer Sprache fehlt) und seine eigene Sprache, die übrigen nicht. Neue Texte kommen in
+`en.js` und in die Sprachen, die sie übersetzen; `npm test` prüft, dass keine Sprache einen Text ohne englisches
+Gegenstück hat.
+
+**Adresse, die es nicht gibt.** Vercel beantwortet sie mit `public/404.html`. Die Datei ist eine Kopie von
+`public/index.html` (ein Test hält beide gleich): Die Seite startet wie immer und zeigt dann „Diese Seite gibt es
+nicht“ mit dem Weg zurück. Wer `index.html` ändert, kopiert sie danach nach `404.html`.
 
 ## Streamer-Modus (OBS)
 

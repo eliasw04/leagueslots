@@ -267,6 +267,48 @@ test('a role only: no champion, never a challenge', async () => {
   assert.equal((await call('GET', 'me', { cookie })).body.challenge, null, 'a role alone is nothing to play for');
 });
 
+test('own pool: the roll leaves out what the visitor took out, and is a practice roll', async () => {
+  const cfg = await call('GET', 'config');
+  assert.equal(cfg.body.rules.minPoolPerRole, RULES.minPoolPerRole);
+  const pools = (await call('GET', 'static')).body.pools;
+  const keep = new Set(Object.values(pools).flatMap((ids) => ids.slice(0, 6)));
+  const exclude = [...new Set(Object.values(pools).flat())].filter((id) => !keep.has(id));
+  for (let i = 0; i < 12; i++) {
+    const solo = await call('POST', 'spin', { body: { mode: 'solo', planB: true, exclude } });
+    assert.equal(solo.status, 200, JSON.stringify(solo.body));
+    for (const x of [solo.body.spin, ...solo.body.spin.plan]) assert.ok(keep.has(x.champion.id), `${x.champion.id} was taken out`);
+    assert.equal(solo.body.practice.reason, 'not_linked');
+  }
+  const team = await call('POST', 'spin', { body: { mode: 'team', size: 5, exclude } });
+  assert.equal(team.status, 200);
+  for (const x of team.body.slots) assert.ok(keep.has(x.champion.id));
+  // nonsense, and a list that would empty a role, get a "no"
+  assert.equal((await call('POST', 'spin', { body: { mode: 'solo', exclude: 'Ahri' } })).status, 400);
+  const emptied = await call('POST', 'spin', { body: { mode: 'solo', exclude: pools.UTILITY } });
+  assert.equal(emptied.status, 400);
+  assert.equal(emptied.body.error, 'pool_too_small');
+
+  // a linked player: from a narrowed pool there is no challenge and so no points (RULES.ownPoolScored) ...
+  const cookie = await link('Picky#EUW', 'PUUID-PICKY');
+  const narrowed = await call('POST', 'spin', { cookie, body: { mode: 'solo', exclude } });
+  assert.equal(narrowed.body.scored, false);
+  assert.equal(narrowed.body.practice.reason, 'own_pool');
+  assert.ok(keep.has(narrowed.body.spin.champion.id));
+  assert.equal((await call('GET', 'me', { cookie })).body.challenge, null);
+  // ... with the full pool there is one, as always (an empty list is the full pool)
+  const full = await call('POST', 'spin', { cookie, body: { mode: 'solo', exclude: [] } });
+  assert.equal(full.body.scored, true);
+  // ... and the operator may decide otherwise
+  await db.query("UPDATE challenges SET status = 'abandoned', resolved_at = now() WHERE status IN ('active', 'checking')");
+  await db.query('UPDATE users SET next_scored_spin_at = NULL');
+  RULES.ownPoolScored = true;
+  try {
+    const scored = await call('POST', 'spin', { cookie, body: { mode: 'solo', exclude } });
+    assert.equal(scored.body.scored, true, JSON.stringify(scored.body.practice));
+    assert.ok(keep.has(scored.body.challenge.champion.id));
+  } finally { RULES.ownPoolScored = false; }
+});
+
 test('2nd Role for a duo: on this device and in a room', async () => {
   const local = await call('POST', 'spin', { body: { mode: 'team', size: 2, planB: true } });
   assert.equal(local.status, 200);

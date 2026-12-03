@@ -6,6 +6,7 @@ import { esc } from './util.js';
 import { ICON } from './positions.js';
 import { buildLinks, toast } from './ui.js';
 import { state } from './app.js';
+import { itemSet } from './itemset.js';
 
 const DD = 'https://ddragon.leagueoflegends.com/cdn';
 const TILE_FILE = { Fiddlesticks: 'FiddleSticks' }; // (Riot still keeps this one picture under the old spelling)
@@ -139,7 +140,25 @@ export function layoutHtml(spin, { reveal = false, after = '', plan = '' } = {})
 // Links under a result: build sites (Gold builds; normal spins show them in their panel) and the build link.
 export function actionsHtml(spin) {
   return `<div class="r-actions">${spin.spinType === 'gold' ? buildLinks(spin.champion.id, spin.position) : ''}
-    ${spin.share ? `<button class="btn btn-ghost btn-sm r-share" data-share="${esc(spin.share)}">⧉ ${esc(t('res.copyLink'))}</button>` : ''}</div>`;
+    ${spin.share ? `<button class="btn btn-ghost btn-sm r-share" data-share="${esc(spin.share)}">⧉ ${esc(t('res.copyLink'))}</button>` : ''}
+    ${itemSetButton(spin)}</div>`;
+}
+
+// The build's items as an item set for the League client (see itemset.js): a Gold Spin gives its Fun Build, a
+// normal spin the recommended build where there is one.
+const SET_LABEL = { starter: 'res.starter', core: 'iset.core', fourth: 'res.fourth', boots: 'build.boots', optional: 'build.optional', situational: 'build.situational', alt: 'res.altCores' };
+export const itemSetOf = (spin) => itemSet(spin, { label: (part) => t(SET_LABEL[part]), positionName: t(`pos.${spin.position}`), championKey: meta(spin.champion.id).key });
+export function itemSetButton(spin) {
+  const set = itemSetOf(spin);
+  return set ? `<button class="btn btn-ghost btn-sm r-itemset" data-itemset="${esc(JSON.stringify(set))}">⧉ ${esc(t('iset.copy'))}</button>` : '';
+}
+export async function copyItemSet(json) {
+  try {
+    await navigator.clipboard.writeText(json);
+    toast({ title: t('iset.copied'), sub: t('iset.how'), icon: '✓' });
+  } catch {
+    window.prompt(t('iset.prompt'), json); // no clipboard access (e.g. older browsers)
+  }
 }
 
 export async function copyShare(code) {

@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { getCore, patchName } from '../lib/ddragon.js';
 import { patchName as patchNameInBrowser } from '../public/js/util.js';
 import { getPools, rawBuildFor, resolveBuild, funbuildData } from '../lib/gamedata.js';
-import { rollSolo, rollTeam, rollPlan, rollRoles, rollTeamPlans, rollSpinType } from '../lib/spin.js';
+import { rollSolo, rollTeam, rollPlan, rollRoles, rollTeamPlans, rollSpinType, cleanExclude, narrowPools } from '../lib/spin.js';
 import { secureRandom } from '../lib/security.js';
-import { POSITIONS } from '../lib/config.js';
+import { POSITIONS, RULES } from '../lib/config.js';
 
 let core;
 let pools;
@@ -204,4 +204,39 @@ test('the patch is shown under its official name, not under the version of the d
     assert.equal(name(undefined), '');
   }
   assert.equal(patchName(core.version), '26.23');
+});
+
+// A visitor's own pool: champions they took out do not come, and no role is emptied.
+test('own pool: excluded champions never come, on any kind of roll', () => {
+  // everybody but the first six of each role is taken out (a champion in two roles is out of both)
+  const keep = new Set(POSITIONS.flatMap((p) => pools[p].slice(0, 6).map((c) => c.id)));
+  const exclude = cleanExclude(core.champions.map((c) => c.id).filter((id) => !keep.has(id)), core);
+  const mine = narrowPools(pools, exclude);
+  for (const p of POSITIONS) {
+    assert.ok(mine[p].length >= RULES.minPoolPerRole);
+    assert.ok(mine[p].every((c) => keep.has(c.id)));
+  }
+  for (let i = 0; i < 300; i++) {
+    const solo = rollSolo({ pools: mine, rng: secureRandom });
+    const plan = rollPlan({ pools: mine, main: solo, rng: secureRandom });
+    const team = rollTeam({ pools: mine, size: 5, rng: secureRandom });
+    for (const x of [solo, ...plan, ...team]) assert.ok(keep.has(x.champion.id), `${x.champion.id} was taken out`);
+    assert.equal(new Set(team.map((x) => x.champion.id)).size, 5);
+  }
+  assert.equal(pools.TOP.length > mine.TOP.length, true, 'the full pools are not touched');
+});
+
+test('own pool: no role is emptied, and only a list of champion ids is taken', () => {
+  assert.equal(cleanExclude(undefined, core), null);
+  assert.equal(cleanExclude([], core), null);
+  assert.equal(cleanExclude(['NotAChampion'], core), null, 'a champion that is gone is ignored');
+  assert.equal(narrowPools(pools, null), pools);
+  for (const bad of ['Ahri', { Ahri: true }, [1, 2], [null], ['x'.repeat(41)], new Array(501).fill('Ahri')]) {
+    assert.throws(() => cleanExclude(bad, core), /not valid/);
+  }
+  // one role left with fewer than the minimum: refused
+  const supports = pools.UTILITY.map((c) => c.id);
+  assert.throws(() => narrowPools(pools, cleanExclude(supports.slice(0, supports.length - (RULES.minPoolPerRole - 1)), core)), /at least/);
+  const ok = narrowPools(pools, cleanExclude(supports.slice(0, supports.length - RULES.minPoolPerRole), core));
+  assert.equal(ok.UTILITY.length, RULES.minPoolPerRole);
 });

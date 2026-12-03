@@ -2,13 +2,13 @@
 // (mode, roles, roll) and a drawer with the champion pool and the roll history.
 import { api } from './api.js';
 import { t, getLang } from './i18n.js';
-import { $, esc, store, sleep, preload, on, emit } from './util.js';
+import { $, esc, store, session, sleep, preload, on, emit } from './util.js';
 import { POSITIONS, ICON } from './positions.js';
 import { createStage } from './stage.js';
 import { prepareReel, prepareSlots, mountReel, runSlots, hideLayer } from './reel.js';
 import * as sfx from './sound.js';
 import { toast, errorToast, modal, closeModal, statusPill, checksHtml, timeText } from './ui.js';
-import { headlineHtml, crumbHtml, layoutHtml, loadoutHtml, actionsHtml, copyShare, ambience, art } from './result.js';
+import { headlineHtml, crumbHtml, layoutHtml, loadoutHtml, actionsHtml, copyShare, copyItemSet, ambience, art } from './result.js';
 import { state, champImg, setMe, refreshMe, connectFlow, navigate, bumpTracker } from './app.js';
 import { mapTheme, winterOffered, toggleWinter } from './theme.js';
 
@@ -17,6 +17,9 @@ const SIZES = [2, 3, 4, 5];
 const REASON = { open_seat: 'practice.open_seat', not_linked: 'team.r.not_linked', open_challenge: 'team.r.open_challenge', cooldown: 'team.r.cooldown' };
 
 // Roll history: the last 20 rolls with their builds. Kept in this browser only, nothing is sent anywhere.
+const ROLL_KEY = 'ls_roll';          // sessionStorage: the roll on screen (see saveRoll in mount)
+const ROLL_KEEP_MS = 12 * 3600_000;  // ... which is kept for half a day at most
+const EXCLUDE_KEY = 'ls_excluded';   // localStorage: the champions the visitor took out of their pool
 const HISTORY_KEY = 'ls_history';
 const HISTORY_MAX = 20;
 const readHistory = () => { const h = store.get(HISTORY_KEY, []); return Array.isArray(h) ? h : []; };
@@ -40,6 +43,10 @@ export async function mount(root, { params }) {
   let room = params.room ? { code: params.room, token: store.get(`ls_room_${params.room}`, null), data: null, seenSeq: null } : null;
   let animating = false;
   let skip = null;
+  // "Quick roll" (behind the gear): a roll then starts as skipped, so the show is left out and the result is there
+  // at once. It is the same path as a tap on "Skip".
+  const quickRoll = () => store.get('ls_quick', false) === true;
+  let infos = [];           // the info points next to the switches (filled further down)
   let rolling = null;       // null | 'role' | position — what the headline says while rolling
   let lastSolo = null;      // last solo spin response
   let lastSoloAt = 0;       // when that response came (account data asked for later knows the roll)
@@ -66,15 +73,50 @@ export async function mount(root, { params }) {
   let disposed = false;
   let roomTimer = null;
   let pending = null;       // the answer of a roll whose show is still running: { solo } or { team }
-  // A change of language builds this page anew (changeLang in app.js). What was on screen comes along: the roll,
-  // which of its picks was open, and how far the page was moved down. (A room gets its lineup from the server.)
-  const carried = state.rollCarry || null;
+  // A roll stays until the next one. This page is built anew whenever it is opened: after a change of language
+  // (changeLang in app.js), after a visit to another page, after a reload. What was on screen comes along: the
+  // roll, and which of its picks was open.
+  //   - A change of language hands it over directly (state.rollCarry), with how far the page was moved down.
+  //   - Otherwise it is taken from this tab's own memory (sessionStorage, see saveRoll): there it outlives a
+  //     reload, and it is gone when the tab is closed. A room keeps no such copy: its lineup comes from the server.
+  let carried = state.rollCarry || null;
   state.rollCarry = null;
+  if (!carried && !room) carried = storedRoll();
   if (carried) {
     ({ lastSolo, lastSoloAt, lastRole, hideRecent, planSel } = carried);
-    picking = carried.picking;
+    picking = picking || Boolean(carried.picking); // (a click on the logo asks for the start screen: the roll is then put aside)
     if (!room) lastTeam = carried.lastTeam;
     for (const [row, sel] of carried.rowSel) rowSel.set(row, sel);
+    // A scored roll's copy of its challenge is out of date once the account says something else (see the "me"
+    // listener further down): then the account's word is shown.
+    if (lastSolo?.scored && (state.meAsked || 0) > lastSoloAt && state.me?.challenge?.id !== lastSolo.challenge?.id) lastSolo = null;
+  }
+  // What there is to carry: the roll on screen. A roll whose show is still running goes along as its result.
+  function rollState() {
+    const s = { lastSolo, lastSoloAt, lastTeam, lastRole, hideRecent, picking, planSel, rowSel: [...rowSel] };
+    if (pending?.solo) Object.assign(s, { lastSolo: pending.solo, lastSoloAt: pending.at, picking: false, hideRecent: false, lastRole: null });
+    if (pending?.team) s.lastTeam = pending.team;
+    return s;
+  }
+  // The copy in this tab's memory. It notes its language (the names in it are in that language) and whose it is.
+  function saveRoll() {
+    if (room) return;
+    const s = rollState();
+    if (!s.lastSolo && !s.lastTeam && !s.lastRole && !s.hideRecent) { session.remove(ROLL_KEY); return; }
+    session.set(ROLL_KEY, { v: 1, at: Date.now(), lang: getLang(), user: state.me?.user?.slug || null, ...s });
+  }
+  // ... and reading it back: only a copy that is this visitor's, not older than half a day, and whose champions the
+  // game data still knows. Anything else is thrown away.
+  function storedRoll() {
+    const s = session.get(ROLL_KEY, null);
+    if (!s) return null;
+    const known = (x) => !x?.champion || state.champs.has(x.champion.id);
+    const ok = s.v === 1 && Date.now() - s.at < ROLL_KEEP_MS && s.user === (state.me?.user?.slug || null)
+      && Array.isArray(s.rowSel) && (!s.lastSolo || (s.lastSolo.spin && known(s.lastSolo.spin) && (s.lastSolo.spin.plan || []).every(known)))
+      && (!s.lastTeam || (Array.isArray(s.lastTeam.slots) && s.lastTeam.slots.length > 0 && s.lastTeam.slots.every((x) => x?.champion && known(x))))
+      && (!s.lastRole || POSITIONS.includes(s.lastRole.position));
+    if (!ok) { session.remove(ROLL_KEY); return null; }
+    return { ...s, stored: true };
   }
   // The room is asked every 2.5 s while somebody is at the page. Once nothing was touched and nothing changed for
   // three minutes (people have left for their game, the tab stays open), it is watched sparingly: a small signal
@@ -101,7 +143,11 @@ export async function mount(root, { params }) {
             <button class="info-dot" id="plan-info" aria-expanded="false" aria-controls="plan-pop" aria-label="${esc(t('plan.infoLabel'))}">i</button>
             <span class="info-pop" id="plan-pop" role="note">${esc(t('plan.info'))}</span>
           </span>
-          <button class="chip-btn plan-chip" id="roleonly" aria-pressed="false" title="${esc(t('roleonly.info'))}">${esc(t('roleonly.toggle'))}<i class="sw" aria-hidden="true"></i></button>
+          <span class="plan-group" id="role-group">
+            <button class="chip-btn plan-chip" id="roleonly" aria-pressed="false">${esc(t('roleonly.toggle'))}<i class="sw" aria-hidden="true"></i></button>
+            <button class="info-dot" id="role-info" aria-expanded="false" aria-controls="role-pop" aria-label="${esc(t('roleonly.infoLabel'))}">i</button>
+            <span class="info-pop" id="role-pop" role="note">${esc(t('roleonly.info'))}</span>
+          </span>
           <div class="stage-slot mini" id="slot-mini" hidden></div>
           <button class="btn-roll js-roll head-roll" hidden>${esc(t('roll'))}</button>
         </div>
@@ -156,7 +202,27 @@ export async function mount(root, { params }) {
   const arena = $('#arena', root);
 
   /* ---------- helpers ---------- */
-  const poolFor = (position) => (state.static.pools[position] || []).map((id) => ({ id, img: champImg(id) }));
+  // The visitor's own pool: champions taken out in the pool drawer (one they do not own, say). The choice is kept in
+  // this browser and goes along with every roll made here; the server leaves those champions out (narrowPools in
+  // lib/spin.js). Every role keeps at least `minPool` champions, here and there. A room's roll is the host's and
+  // for everybody: there the full pool is used.
+  const minPool = state.config?.rules?.minPoolPerRole ?? 5;
+  const fullPool = (position) => state.static.pools[position] || [];
+  const excluded = new Set([].concat(store.get(EXCLUDE_KEY, [])).filter((id) => state.champs.has(id)));
+  // (Pools change with patches: should the stored choice now leave a role too small, champions come back.)
+  const storedOut = excluded.size;
+  for (const p of POSITIONS) {
+    const out = fullPool(p).filter((id) => excluded.has(id));
+    for (let left = fullPool(p).length - out.length; left < Math.min(minPool, fullPool(p).length) && out.length; left++) excluded.delete(out.pop());
+  }
+  if (excluded.size !== storedOut) { if (excluded.size) store.set(EXCLUDE_KEY, [...excluded]); else store.remove(EXCLUDE_KEY); }
+  const ownPool = () => !room;
+  const poolIds = (position) => (ownPool() && excluded.size ? fullPool(position).filter((id) => !excluded.has(id)) : fullPool(position));
+  const excludeList = () => (ownPool() && excluded.size ? [...excluded] : undefined);
+  const saveExcluded = () => { if (excluded.size) store.set(EXCLUDE_KEY, [...excluded]); else store.remove(EXCLUDE_KEY); };
+  // A roll the server refused: said in the page's words where it has them.
+  const rollError = (err) => { if (err?.code === 'pool_too_small') toast({ title: t('pool.min', { n: minPool }), kind: 'error', icon: '!' }); else errorToast(err); };
+  const poolFor = (position) => poolIds(position).map((id) => ({ id, img: champImg(id) }));
   // A card of the solo reel is bigger: it shows the champion's large picture.
   const cardOf = (id) => ({ id, img: champImg(id), art: art.tile(id) });
   // Share of Gold Spins; the reels show gold champions passing by at this real rate.
@@ -166,7 +232,7 @@ export async function mount(root, { params }) {
   const canPick = () => !(mode === 'team' && room && !room.data?.you?.isHost);
   const planFits = () => mode === 'solo' || (teamSize === 2 && canPick()); // where "2nd Role" can be had
   const activeRoles = () => (canPick() ? POSITIONS.filter((p) => pools.has(p)) : POSITIONS);
-  const poolSize = () => new Set(activeRoles().flatMap((p) => state.static.pools[p] || [])).size;
+  const poolSize = () => new Set(activeRoles().flatMap((p) => poolIds(p))).size;
 
   // A roll with Plan B is several picks: the roll itself and its alternatives. The one the result shows:
   const planOf = (view) => (view && view.kind !== 'recent' && view.spin.plan?.length ? view.spin.plan : null); // (a decided challenge shows what was played)
@@ -237,9 +303,9 @@ export async function mount(root, { params }) {
     planChip.disabled = !planFits();
     planChip.title = planFits() ? '' : t('plan.only');
     planChip.setAttribute('aria-pressed', String(planOn && planFits()));
-    if (animating) planInfo(false);
+    if (animating) closeInfos();
     const roleChip = $('#roleonly', root);
-    roleChip.hidden = onResult;
+    $('#role-group', root).hidden = onResult;
     roleChip.disabled = mode !== 'solo';
     roleChip.setAttribute('aria-pressed', String(roleOnly && mode === 'solo'));
     $('#sound', root).textContent = `${t('sound')}: ${sfx.soundOn() ? t('on') : t('off')}`;
@@ -536,19 +602,68 @@ export async function mount(root, { params }) {
       <div class="side-links" style="justify-content:flex-end"><button class="link-btn" data-act="rh-clear">${esc(t('hist.clear'))}</button></div>`;
   }
 
+  // The pool drawer: every champion of the chosen roles. Outside a room each one is a switch: a tap takes the
+  // champion out of the visitor's pool or puts it back (see `excluded` above).
   function poolHtml() {
     const roles = activeRoles();
-    return `<p class="side-note">${esc(t('pool.hint'))}</p>${roles.map((p) => {
-      const ids = state.static.pools[p] || [];
-      return `<div class="pool-role"><div class="side-label"><img src="${ICON[p]}" alt="">${esc(t(`pos.${p}`))}<i>${ids.length}</i></div>
-        <div class="pool-icons">${ids.map((id) => { const name = state.champs.get(id)?.name || id; return `<img src="${champImg(id)}" alt="${esc(name)}" title="${esc(name)}" loading="lazy">`; }).join('')}</div></div>`;
-    }).join('')}`;
+    const own = ownPool();
+    const champ = (id) => {
+      const name = state.champs.get(id)?.name || id;
+      const picture = `<img src="${champImg(id)}" alt="${own ? '' : esc(name)}" title="${esc(name)}" loading="lazy">`;
+      return own ? `<button class="pool-champ" data-champ="${esc(id)}" data-name="${esc(name)}" aria-pressed="true">${picture}</button>` : picture;
+    };
+    return `<p class="side-note">${esc(t('pool.hint'))}</p>
+      ${own ? `<p class="side-note">${esc(t('pool.own', { n: minPool }))}</p>
+      <div class="pool-bar" id="pool-bar" hidden>
+        <span><b id="pool-out"></b>${state.me?.user && state.config?.rules?.ownPoolScored === false ? `<small>${esc(t('pool.ownScore'))}</small>` : ''}</span>
+        <button class="btn btn-ghost btn-sm" data-act="pool-all">${esc(t('pool.all'))}</button>
+      </div>` : `<p class="side-note">${esc(t('pool.room'))}</p>`}
+      ${roles.map((p) => `<div class="pool-role" data-role="${p}"><div class="side-label"><img src="${ICON[p]}" alt="">${esc(t(`pos.${p}`))}<i data-count>${fullPool(p).length}</i></div>
+        <div class="pool-icons">${fullPool(p).map(champ).join('')}</div></div>`).join('')}`;
+  }
+  // ... and what it shows of the visitor's choice: who is out, how many each role has left.
+  function syncPool() {
+    const body = $('#drawer-body', root);
+    if (!ownPool() || !body.querySelector('.pool-role')) return;
+    body.querySelectorAll('.pool-champ').forEach((b) => {
+      const inPool = !excluded.has(b.dataset.champ);
+      b.setAttribute('aria-pressed', String(inPool));
+      b.setAttribute('aria-label', t(inPool ? 'pool.in' : 'pool.notIn', { name: b.dataset.name }));
+    });
+    body.querySelectorAll('.pool-role').forEach((sec) => {
+      const all = fullPool(sec.dataset.role).length;
+      const left = poolIds(sec.dataset.role).length;
+      sec.querySelector('[data-count]').textContent = left === all ? all : `${left} / ${all}`;
+    });
+    $('#pool-bar', body).hidden = !excluded.size;
+    $('#pool-out', body).textContent = t('pool.out', { n: excluded.size });
+  }
+  let poolNoAt = 0;
+  function togglePoolChamp(id) {
+    if (excluded.has(id)) excluded.delete(id);
+    else {
+      // every role this champion is rolled on keeps its minimum
+      const short = POSITIONS.find((p) => fullPool(p).includes(id) && poolIds(p).length - 1 < Math.min(minPool, fullPool(p).length));
+      if (short) {
+        // (said once, not for every further tap)
+        if (Date.now() - poolNoAt > 3500) toast({ title: t('pool.min', { n: minPool }), sub: t(`pos.${short}`), kind: 'error', icon: '!' });
+        poolNoAt = Date.now();
+        return;
+      }
+      excluded.add(id);
+    }
+    saveExcluded();
+    syncPool();
+    syncControls();
   }
 
   function renderSide() {
     if (disposed) return;
     $('#room-box', root).innerHTML = roomHtml();
-    if (drawerOpen) $('#drawer-body', root).innerHTML = tab === 'pool' ? poolHtml() : historyHtml();
+    if (drawerOpen) {
+      $('#drawer-body', root).innerHTML = tab === 'pool' ? poolHtml() : historyHtml();
+      if (tab === 'pool') syncPool();
+    }
   }
 
   // Drawer with the champion pool and the roll history (from the right; a bottom sheet on phones).
@@ -631,8 +746,8 @@ export async function mount(root, { params }) {
     if (roleOnly) { await rollRoleOnly(); return; }
     let res;
     try {
-      res = await api('spin', { method: 'POST', body: { mode: 'solo', positions: [...pools], planB: planOn } });
-    } catch (err) { errorToast(err); return; }
+      res = await api('spin', { method: 'POST', body: { mode: 'solo', positions: [...pools], planB: planOn, exclude: excludeList() } });
+    } catch (err) { rollError(err); return; }
     const answered = Date.now();
     pending = { solo: res, at: answered };
     const s = res.spin;
@@ -641,7 +756,7 @@ export async function mount(root, { params }) {
     const splash = art.splash(s.champion.id);
     const splashReady = preload(splash).catch(() => {}); // for the champion intro, ready long before it is needed
     // The reel's cards are picked now and their pictures load during the role roulette.
-    const rolePool = state.static.pools[s.position] || [];
+    const rolePool = poolIds(s.position);
     const cards = prepareReel({ pool: rolePool.map((id) => cardOf(id)), winner: { ...cardOf(s.champion.id), img: s.champion.img, gold }, goldRate });
     const note = () => remember({ id: `s-${res.spin.id || Date.now()}`, at: new Date().toISOString(), kind: 'solo', picks: [pickOf(s, 0, { scored: Boolean(res.scored) })] });
     if (disposed) { note(); return; } // the page was left while the server answered
@@ -785,7 +900,7 @@ export async function mount(root, { params }) {
       return;
     }
     let res;
-    try { res = await api('spin', { method: 'POST', body: { mode: 'team', size: teamSize, positions: [...pools], planB: planOn && teamSize === 2 } }); } catch (err) { errorToast(err); return; }
+    try { res = await api('spin', { method: 'POST', body: { mode: 'team', size: teamSize, positions: [...pools], planB: planOn && teamSize === 2, exclude: excludeList() } }); } catch (err) { rollError(err); return; }
     openRows.clear();
     rowSel.clear();
     renderMain();
@@ -804,7 +919,7 @@ export async function mount(root, { params }) {
     if (animating) { if (skip) skip.skipped = true; return; }
     if (mode === 'team' && room?.data && !room.data.you) { openJoinDialog(); return; }
     animating = true;
-    skip = { skipped: false };
+    skip = { skipped: quickRoll() };
     try {
       sfx.unlockAudio();
       renderAll();
@@ -818,7 +933,7 @@ export async function mount(root, { params }) {
       animating = false;
       skip = null;
       rolling = null;
-      if (!disposed) arrive(intro, settled); // (the page may have been left in the middle of the roll)
+      if (!disposed) { arrive(intro, settled); saveRoll(); } // (the page may have been left in the middle of the roll)
     }
   }
 
@@ -1007,7 +1122,7 @@ export async function mount(root, { params }) {
         showTeamStatic(spin.slots);
       } else if (!animating || fromHostSpin) {
         const wasAnimating = animating;
-        if (!wasAnimating) { animating = true; skip = { skipped: false }; renderAll(); }
+        if (!wasAnimating) { animating = true; skip = { skipped: quickRoll() }; renderAll(); }
         await animateTeam(spin.slots);
         if (disposed) return;
         lastTeam = { slots: spin.slots, practice: null };
@@ -1196,32 +1311,42 @@ export async function mount(root, { params }) {
     store.set('ls_role_only', roleOnly);
     syncControls(); // (no notice: the switch itself shows that it took)
   });
-  // The info point next to the switch: one sentence on what "2nd Role" is. It shows while the pointer is on the
-  // point, and stays open after a tap or click until the next one (anywhere).
-  const planGroup = $('#plan-group', root);
-  const planPop = $('#plan-pop', root);
-  function planInfo(open, how = 'open') {
-    if (!open) planGroup.classList.remove('open', 'peek'); else planGroup.classList.add(how);
-    const shown = planGroup.classList.contains('open') || planGroup.classList.contains('peek');
-    $('#plan-info', root).setAttribute('aria-expanded', String(shown));
-    if (!shown) return;
-    // It hangs from the right edge of the switch. Where that would cut it off at the left edge of the window (a
-    // narrow phone), it is moved in.
-    planPop.style.transform = 'none';
-    const cut = 12 - planPop.getBoundingClientRect().left;
-    if (cut > 0) planPop.style.transform = `translateX(${cut.toFixed(0)}px)`;
+  // The info points next to the two switches: one sentence on what "2nd Role" and "Role only" are. An explanation
+  // shows while the pointer is on its point, and stays open after a tap or click until the next one (anywhere).
+  // Only one is open at a time.
+  function infoPoint(name) {
+    const group = $(`#${name}-group`, root);
+    const pop = $(`#${name}-pop`, root);
+    const dot = $(`#${name}-info`, root);
+    function show(open, how = 'open') {
+      if (!open) group.classList.remove('open', 'peek'); else group.classList.add(how);
+      const shown = group.classList.contains('open') || group.classList.contains('peek');
+      dot.setAttribute('aria-expanded', String(shown));
+      if (!shown) return;
+      // It hangs from the right edge of its switch. Where that would cut it off at an edge of the window (a narrow
+      // phone), it is moved in.
+      pop.style.transform = 'none';
+      const box = pop.getBoundingClientRect();
+      const cut = box.left < 12 ? 12 - box.left : Math.min(0, window.innerWidth - 12 - box.right);
+      if (cut) pop.style.transform = `translateX(${cut.toFixed(0)}px)`;
+    }
+    const isOpen = () => group.classList.contains('open');
+    dot.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = !isOpen();
+      closeInfos();
+      if (open) show(true);
+    });
+    dot.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') show(true, 'peek'); });
+    dot.addEventListener('pointerleave', () => { group.classList.remove('peek'); show(isOpen()); });
+    // (a tap anywhere else closes it, and so does a tap on the explanation itself)
+    const outside = (e) => { if (isOpen() && (!group.contains(e.target) || pop.contains(e.target))) show(false); };
+    return { show, isOpen, outside };
   }
-  $('#plan-info', root).addEventListener('click', (e) => {
-    e.stopPropagation();
-    const open = !planGroup.classList.contains('open');
-    planInfo(false);
-    if (open) planInfo(true);
-  });
-  $('#plan-info', root).addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') planInfo(true, 'peek'); });
-  $('#plan-info', root).addEventListener('pointerleave', () => { planGroup.classList.remove('peek'); planInfo(planGroup.classList.contains('open')); });
-  // (a tap anywhere else closes it, and so does a tap on the explanation itself)
-  const closePlanInfo = (e) => { if (planGroup.classList.contains('open') && (!planGroup.contains(e.target) || planPop.contains(e.target))) planInfo(false); };
-  document.addEventListener('click', closePlanInfo);
+  infos = [infoPoint('plan'), infoPoint('role')];
+  function closeInfos() { for (const i of infos) i.show(false); }
+  const closeInfosOutside = (e) => { for (const i of infos) i.outside(e); };
+  document.addEventListener('click', closeInfosOutside);
   $('#sound', root).addEventListener('click', () => { sfx.setSound(!sfx.soundOn()); syncControls(); });
   $('#winter', root).addEventListener('click', () => {
     toggleWinter(serverTheme);
@@ -1235,6 +1360,8 @@ export async function mount(root, { params }) {
       lastSolo = null;
       hideRecent = true;
       if (mode === 'team' && !room) lastTeam = null;
+      lastRole = null;
+      saveRoll();
       renderAll();
       showChallengeOnBoard();
       if (mode === 'team' && lastTeam) showTeamStatic(lastTeam.slots); // (a room keeps its lineup)
@@ -1265,7 +1392,7 @@ export async function mount(root, { params }) {
   $('#drawer-bg', root).addEventListener('click', () => setDrawer(false));
   const onKey = (e) => {
     if (e.key !== 'Escape') return;
-    if (planGroup.classList.contains('open')) planInfo(false);
+    if (infos.some((i) => i.isOpen())) closeInfos();
     else if (drawerOpen) setDrawer(false);
   };
   document.addEventListener('keydown', onKey);
@@ -1274,6 +1401,8 @@ export async function mount(root, { params }) {
   root.addEventListener('click', async (e) => {
     const share = e.target.closest('[data-share]');
     if (share) { copyShare(share.dataset.share); return; }
+    const itemSet = e.target.closest('[data-itemset]');
+    if (itemSet) { copyItemSet(itemSet.dataset.itemset); return; }
     const row = e.target.closest('[data-row]');
     if (row) {
       const d = root.querySelector(`#tr-${row.dataset.row}`);
@@ -1312,8 +1441,11 @@ export async function mount(root, { params }) {
       try { setMe(await api('dev/simulate', { method: 'POST', body: { result, build: build || 'follow', minutes: 27, play, blocked } })); } catch (err) { errorToast(err); }
       return;
     }
+    const poolChamp = e.target.closest('.pool-champ');
+    if (poolChamp) { togglePoolChamp(poolChamp.dataset.champ); return; }
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (!act) return;
+    if (act === 'pool-all') { excluded.clear(); saveExcluded(); syncPool(); syncControls(); return; }
     if (act === 'connect') connectFlow();
     else if (act === 'show-challenge') shift(() => { lastSolo = null; planSel = 'a'; picking = false; renderAll(); showChallengeOnBoard(); });
     else if (act === 'show-result') { shift(() => { picking = false; renderAll(); showChallengeOnBoard(); }); window.scrollTo({ top: 0 }); }
@@ -1358,10 +1490,10 @@ export async function mount(root, { params }) {
     if (mode === 'solo') showChallengeOnBoard();
   });
 
-  // A roll that came along was made in the language before: its names are put into the new one. The champions'
+  // A roll that came along may have been made in another language: its names are put into this one. The champions'
   // names are in the game data; builds and guides are asked for again by each pick's share code. (Should that take
   // long, the page comes up as it is and changes once the answers are there; should it fail, the old names stay.)
-  if (carried) {
+  if (carried && (!carried.stored || carried.lang !== getLang())) {
     const picks = [];
     const add = (s) => { if (s?.champion) { picks.push(s); for (const a of s.plan || []) if (a?.champion) picks.push(a); } };
     add(lastSolo?.spin); add(lastSolo?.challenge); lastTeam?.slots.forEach(add);
@@ -1371,12 +1503,24 @@ export async function mount(root, { params }) {
     }));
     const inTime = await Promise.race([builds.then(() => true), sleep(700).then(() => false)]);
     if (!inTime) builds.then(() => { if (!disposed && !animating) renderAll(); });
+    builds.then(() => { if (!disposed) saveRoll(); }); // (the copy in the tab's memory, in the new language)
   }
 
-  renderAll();
-  showChallengeOnBoard();
-  if (mode === 'team' && lastTeam) showTeamStatic(lastTeam.slots);
-  if (mode === 'solo' && lastRole && !soloView()) showRoleStatic(lastRole);
+  const firstDraw = () => {
+    renderAll();
+    showChallengeOnBoard();
+    if (mode === 'team' && lastTeam) showTeamStatic(lastTeam.slots);
+    if (mode === 'solo' && lastRole && !soloView()) showRoleStatic(lastRole);
+  };
+  try { firstDraw(); } catch (err) {
+    // A copy from the tab's memory that this version of the page cannot draw (it was written by an older one, or
+    // is damaged) must not keep the page from coming up: it is thrown away, and the page starts empty.
+    if (!carried?.stored) throw err;
+    session.remove(ROLL_KEY);
+    lastSolo = null; lastTeam = null; lastRole = null; hideRecent = false; picking = false; rowSel.clear(); planSel = 'a';
+    resetStage();
+    firstDraw();
+  }
   if (carried?.scrollY) {
     // Back to where the page stood. The page reaches its full height only over its first frames (the stage is
     // fitted, pictures arrive), so this is tried for a good half second, unless the visitor moves the page.
@@ -1391,16 +1535,20 @@ export async function mount(root, { params }) {
     requestAnimationFrame(back);
   }
   if (room) startRoomPolling();
+  // The copy is brought up to date whenever the page may be about to go: a reload, a closed or sleeping tab (a
+  // phone gives no other notice), and when the page is put away (below).
+  const saveWhenHidden = () => { if (document.visibilityState === 'hidden') saveRoll(); };
+  window.addEventListener('pagehide', saveRoll);
+  document.addEventListener('visibilitychange', saveWhenHidden);
 
   return () => {
     disposed = true;
     // (a change of language: what is on screen goes along to the page that is built next, see the top of mount;
     // a roll whose show is still running goes along as its result)
-    if (state.keepRoll) {
-      if (pending?.solo) { lastSolo = pending.solo; lastSoloAt = pending.at; picking = false; hideRecent = false; lastRole = null; }
-      if (pending?.team) lastTeam = pending.team;
-      state.rollCarry = { lastSolo, lastSoloAt, lastTeam, lastRole, hideRecent, picking, planSel, rowSel: [...rowSel], scrollY: window.scrollY };
-    }
+    if (state.keepRoll) state.rollCarry = { ...rollState(), scrollY: window.scrollY };
+    else saveRoll(); // (for any other way back to this page: the copy in the tab's memory)
+    window.removeEventListener('pagehide', saveRoll);
+    document.removeEventListener('visibilitychange', saveWhenHidden);
     if (skip) { skip.skipped = true; skip.gone = true; } // a running roll ends at once and without a sound
     sfx.stopRole();
     clearInterval(roomTimer);
@@ -1412,7 +1560,7 @@ export async function mount(root, { params }) {
     endArrival();
     sfx.stopRoll();
     document.removeEventListener('keydown', onKey);
-    document.removeEventListener('click', closePlanInfo);
+    document.removeEventListener('click', closeInfosOutside);
     window.removeEventListener('resize', fitStage);
     clearTimeout(lineupTimer);
     dockSizes?.disconnect();

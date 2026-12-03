@@ -22,10 +22,10 @@ export async function mount(root, { params }) {
     let p;
     try { p = await api(`profile/${encodeURIComponent(params.slug)}`); } catch (err) {
       if (err.status === 404) {
-        root.innerHTML = `<div class="card empty" style="margin-top:20px">${esc(t('pr.notFound'))}<div style="margin-top:14px"><a class="btn btn-ghost btn-sm" href="/leaderboard" data-link>${esc(t('nav.leaderboard'))}</a></div></div>`;
+        root.innerHTML = `<div class="card empty" style="margin-top:20px"><h1 class="empty-h">${esc(t('pr.notFound'))}</h1><div style="margin-top:14px"><a class="btn btn-ghost btn-sm" href="/leaderboard" data-link>${esc(t('nav.leaderboard'))}</a></div></div>`;
       } else {
         errorToast(err);
-        root.innerHTML = `<p class="empty">${esc(t('err.generic'))}</p>`;
+        root.innerHTML = `<div class="empty"><h1 class="empty-h">${esc(t('err.generic'))}</h1></div>`;
       }
       return;
     }
