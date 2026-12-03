@@ -6,7 +6,7 @@
 // ones crawl. The reel rests through the pause and the winner lights up on the reveal. The same timeline runs
 // without sound (muted, or the sample not loaded yet).
 
-import { esc } from './util.js';
+import { esc, reduceMotion, frameWatch, goLite } from './util.js';
 
 // Seconds in the sound file.
 const FIRST_TICK = 0.07;
@@ -151,7 +151,7 @@ function fillColumns(columns, goldRate = 0.1) {
   return strips;
 }
 
-const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const calm = reduceMotion; // (the visitor's choice on this page, see util.js)
 
 // The visible cards stand in a gentle curve: the one under the marker is a little bigger, the ones towards the
 // edges are turned away slightly and dimmer. (Only what changed is written, so cards that stand still cost nothing.)
@@ -187,18 +187,7 @@ function goPlain() {
   plain = true;
   try { sessionStorage.setItem(LITE_KEY, '1'); } catch { /* private mode */ }
 }
-// Watches the first frames of a roll: true once more than a third of them took longer than 24 ms.
-function frameWatch() {
-  let prev = null; let slow = 0; let seen = 0;
-  return (now) => {
-    if (prev !== null && seen < 45) {
-      const dt = now - prev;
-      if (dt < 250) { seen++; if (dt > 24) slow++; } // a longer gap is a hidden tab, not a slow device
-    }
-    prev = now;
-    return seen >= 24 && seen <= 45 && slow > seen / 3;
-  };
-}
+// (frameWatch in util.js watches the first frames of a roll: true once more than a third of them took longer than 24 ms)
 
 const REEL_START = 3; // the marker starts on the middle of card 3 (the band is full to its left edge)
 // Picks the cards of a reel and loads their pictures. Call it as soon as the result is known (the role roulette
@@ -309,6 +298,7 @@ export function mountReel(layer, { pool, winner, cards, goldRate = 0.1, head = n
           // this device cannot keep up: a plain strip from here on
           fancy = false;
           goPlain();
+          goLite(); // (and the rest of the page is drawn lighter too, see util.js)
           layer.classList.add('plain');
           strip.style.filter = 'none';
           for (const el of strip.children) { el.style.transform = ''; el.style.opacity = ''; }

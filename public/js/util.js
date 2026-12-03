@@ -10,7 +10,63 @@ export function html(markup) {
 }
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-export const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// How much the page moves is the visitor's choice on this page: "Animations" behind the gear, kept in ls_motion
+// ('full' or 'reduced'). Without a choice the page shows its animations.
+// The system's own wish for less movement (prefers-reduced-motion) does not decide this by itself: on Windows it is
+// also what a PC reports whose owner switched off the animations of Windows for speed, which many players do, and
+// they found the page still and jumpy without knowing why. A visitor whose system asks for less movement is told
+// once that the animations are on and can switch them off right there (see motionNotice in app.js).
+// The page's styles follow through the class "calm" on the root element.
+export const systemCalm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const motionChoice = () => { const v = store.get('ls_motion', null); return v === 'full' || v === 'reduced' ? v : null; };
+export const reduceMotion = () => motionChoice() === 'reduced';
+export function applyMotion() { document.documentElement.classList.toggle('calm', reduceMotion()); }
+export function setMotion(full) { store.set('ls_motion', full ? 'full' : 'reduced'); applyMotion(); }
+
+// A device that does not draw the page fast enough gets a lighter drawing ("lite"), so that what moves, moves
+// evenly: the snow stands still, the light on the lanes is drawn without blending, the camera does not move.
+// (Measured in a browser without a graphics chip, which is also what a browser with hardware acceleration switched
+// off is: these three took the role roulette from 17 to 56 pictures per second in a 1920 x 1080 window, and the snow
+// alone halved the start screen at 2560 x 1440.) Whether a device keeps up is measured, not guessed: watchFrames
+// looks at the pictures for a moment. It is remembered for the tab, like the plain champion reel (reel.js).
+let lite = null;
+export function isLite() {
+  if (lite === null) lite = session.get('ls_lite', false) === true;
+  return lite;
+}
+export function applyLite() { document.documentElement.classList.toggle('lite', isLite()); }
+export function goLite() {
+  if (isLite()) return;
+  lite = true;
+  session.set('ls_lite', true);
+  applyLite();
+  emit('lite');
+}
+// Tells whether pictures come too slowly: call the returned function once per picture with its time. It answers
+// true once it has seen 24 to 45 of them and more than a third took longer than 24 ms.
+export function frameWatch() {
+  let prev = null; let slow = 0; let seen = 0;
+  return (now) => {
+    if (prev !== null && seen < 45) {
+      const dt = now - prev;
+      if (dt < 250) { seen++; if (dt > 24) slow++; } // a longer gap is a hidden tab, not a slow device
+    }
+    prev = now;
+    return seen >= 24 && seen <= 45 && slow > seen / 3;
+  };
+}
+// Watches the next pictures (about 45 of them) and switches to the lighter drawing if the device does not keep up.
+export function watchFrames() {
+  if (isLite()) return;
+  const tooSlow = frameWatch();
+  let n = 0;
+  const step = (now) => {
+    if (isLite() || document.visibilityState !== 'visible') return;
+    if (tooSlow(now)) { goLite(); return; }
+    if (++n < 60) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export const store = {

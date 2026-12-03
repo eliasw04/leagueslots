@@ -163,4 +163,9 @@ export default {
   'team.kicked': 'ホストによってルームから外されました。',
   'team.youLeft': 'ルームを退出しました。',
   'team.changed': 'ルームの状況が変わりました。もう一度お試しください。',
+  'set.motion': 'アニメーション',
+  'set.motionNote': 'オフ：ロール演出や動きのない落ち着いた表示になります。',
+  'motion.told': 'アニメーションはオンです',
+  'motion.toldSub': 'お使いの端末は動きを減らす設定です。ここでオフにできます（後から歯車メニューでも可能）。',
+  'motion.less': 'オフにする',
 };

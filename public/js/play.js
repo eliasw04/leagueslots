@@ -2,7 +2,7 @@
 // (mode, roles, roll) and a drawer with the champion pool and the roll history.
 import { api } from './api.js';
 import { t, getLang } from './i18n.js';
-import { $, esc, store, session, sleep, preload, on, emit } from './util.js';
+import { $, esc, store, session, sleep, preload, on, emit, reduceMotion } from './util.js';
 import { POSITIONS, ICON } from './positions.js';
 import { createStage } from './stage.js';
 import { prepareReel, prepareSlots, mountReel, runSlots, hideLayer } from './reel.js';
@@ -940,7 +940,7 @@ export async function mount(root, { params }) {
   }
 
   /* ---------- a roll arrives at its result ---------- */
-  const calmMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const calmMotion = reduceMotion; // (the visitor's choice on this page, see util.js)
 
   // Whenever the page changes what it shows (a roll arrives at its result, back to the start screen, to a result
   // that was put aside, solo ⇄ team), it does so with one movement instead of a cut:

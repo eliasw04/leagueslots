@@ -1,7 +1,7 @@
 // App shell: state, router, navigation, account, notifications.
 import { api, setApiLang } from './api.js';
 import { t, setLang, detectLang, LANGS, getLang } from './i18n.js';
-import { $, esc, html, store, emit, on, fmtNum, patchName } from './util.js';
+import { $, esc, html, store, emit, on, fmtNum, patchName, reduceMotion, setMotion, applyMotion, applyLite, systemCalm, motionChoice } from './util.js';
 import { toast, errorToast, modal, closeModal } from './ui.js';
 import { mapPicker } from './mappicker.js';
 import * as sfx from './sound.js';
@@ -124,6 +124,9 @@ function settingsMenu(btn) {
       <div class="set-langs" role="group" aria-labelledby="set-lang">${LANGS.map((l) => `<button role="menuitemradio" aria-checked="${l.code === getLang()}" data-lang="${l.code}"><span class="flag">${l.flag}</span>${esc(l.name)}</button>`).join('')}</div>
       <label class="set-lab" for="set-vol">${esc(t('set.volume'))} <b id="set-vol-val"></b></label>
       <input class="set-range" id="set-vol" type="range" min="0" max="100" step="5" value="${sfx.getVolume()}">
+      <button class="set-switch" data-act="motion" role="menuitemcheckbox" aria-checked="${!reduceMotion()}">
+        <span><b>${esc(t('set.motion'))}</b><small>${esc(t('set.motionNote'))}</small></span><i class="sw" aria-hidden="true"></i>
+      </button>
       <button class="set-switch" data-act="quick" role="menuitemcheckbox" aria-checked="${store.get('ls_quick', false) === true}">
         <span><b>${esc(t('set.quick'))}</b><small>${esc(t('set.quickNote'))}</small></span><i class="sw" aria-hidden="true"></i>
       </button>
@@ -151,6 +154,13 @@ function settingsMenu(btn) {
       const on = quick.getAttribute('aria-checked') !== 'true';
       store.set('ls_quick', on);
       quick.setAttribute('aria-checked', String(on));
+    }
+    // Animations on or off: the switch turns in place, and the page is drawn again in the other manner.
+    const motion = e.target.closest('[data-act="motion"]');
+    if (motion) {
+      const full = motion.getAttribute('aria-checked') !== 'true';
+      motion.setAttribute('aria-checked', String(full));
+      changeMotion(full);
     }
     if (e.target.closest('[data-act="stream"]')) { menu.remove(); streamDialog(); }
     if (e.target.closest('[data-act="map"]')) { menu.remove(); mapPicker(state.config?.mapTheme); }
@@ -267,6 +277,22 @@ async function changeLang(code) {
   // when it is put away and takes it up again when it is built (state.rollCarry, see play.js).
   state.keepRoll = true;
   try { await render(); } finally { state.keepRoll = false; state.rollCarry = null; }
+}
+
+// The visitor switches the page's animations on or off (see reduceMotion in util.js). The page is built anew, so
+// that everything on it follows; a roll that is on screen comes along, as with a change of language.
+async function changeMotion(full) {
+  setMotion(full);
+  state.keepRoll = true;
+  try { await render(); } finally { state.keepRoll = false; state.rollCarry = null; }
+}
+
+// A visitor whose system asks for less movement is told, once, that this page shows its animations, with a button
+// that switches them off. (Why the page does not simply follow the system: see util.js.)
+function motionNotice() {
+  if (!systemCalm() || motionChoice() || store.get('ls_motion_told', false)) return;
+  store.set('ls_motion_told', true);
+  toast({ title: t('motion.told'), sub: t('motion.toldSub'), icon: '◐', ms: 20000, action: { label: t('motion.less'), run: () => changeMotion(false) } });
 }
 
 /* ---------- account flows ---------- */
@@ -580,6 +606,8 @@ async function loadStatic(code = getLang()) {
 
 /* ---------- boot ---------- */
 async function boot() {
+  applyMotion(); // (the calm page, should the visitor have chosen it)
+  applyLite();   // (the lighter drawing, should this tab have found earlier that the device needs it)
   // The visitor's language. Its texts load while the page asks for its data. Should they not arrive, the page
   // comes up in English for this visit (the stored choice stays).
   const wanted = detectLang();
@@ -614,6 +642,9 @@ async function boot() {
   if (linkError) toast({ title: t(linkError === 'unavailable' ? 'connect.title' : 'err.generic'), sub: linkError === 'unavailable' ? t('connect.unavailable') : '', kind: 'error', icon: '!' });
   if (params.has('linked') || linkError) history.replaceState({}, '', location.pathname);
   if (state.me?.rank) store.set('ls_rank', state.me.rank);
+  motionNotice();
+  // /play?check (or any page with ?check): what this browser reports, for finding out why a page does not run well
+  if (params.has('check')) import('./check.js').then((m) => m.checkDialog()).catch(() => {});
   schedulePoll();
 }
 

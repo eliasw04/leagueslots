@@ -7,7 +7,7 @@ import { ICON, POSITIONS, geometry } from './positions.js';
 import { laneLight, laneShade } from './lanes.js';
 import { t } from './i18n.js';
 import * as sfx from './sound.js';
-import { esc, reduceMotion, sleep } from './util.js';
+import { esc, reduceMotion, sleep, on, isLite, watchFrames } from './util.js';
 
 // (assets are cached for a week: a changed picture needs a new ?v= to show up at once)
 const ART = {
@@ -137,9 +137,13 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
   // Zoom the world by `scale` around a point given in % of the artwork.
   const zoomAbout = (x, y, scale) => `translate(${(x * (1 - scale)).toFixed(2)}%, ${(y * (1 - scale)).toFixed(2)}%) scale(${scale})`;
   function camera(transform, ms, ease = 'cubic-bezier(.2, .7, .2, 1)') {
+    // (the lighter drawing: the camera stays where it is; moving the whole map costs the most without a graphics chip)
+    if (isLite()) { world.style.transition = 'none'; world.style.transform = 'none'; return; }
     world.style.transition = `transform ${ms}ms ${ease}`;
     world.style.transform = transform;
   }
+  // The page switched to the lighter drawing in the middle of something: a camera move under way ends.
+  const offLite = on('lite', () => { if (world.isConnected) camera('none', 0); else offLite(); });
 
   function bolt(position, power) {
     for (const el of [pillar(position), laneFlash(position)]) {
@@ -225,6 +229,7 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     if (!calm) {
       board.classList.add('roulette');
       camera(zoomAbout(49, 45, 1.07), duration + 480, 'cubic-bezier(.3, 0, .7, 1)');
+      watchFrames(); // (does this device keep up with the roulette? if not, the page is drawn lighter from here on)
     }
     return new Promise((resolve) => {
       const start = performance.now();
@@ -411,6 +416,7 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     let blank = false;
     const frame = (now) => {
       if (run !== snowRun || !board.isConnected) { ro?.disconnect(); io?.disconnect(); return; }
+      if (isLite()) { ro?.disconnect(); io?.disconnect(); return; } // (the lighter drawing: the snow stands still from here on)
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       if (!ro) fit();
@@ -421,8 +427,10 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
       requestAnimationFrame(frame);
     };
     fit();
-    if (reduceMotion()) { ro?.disconnect(); io?.disconnect(); if (w >= 300) draw(0, 0); return; } // a still snowfall
+    if (reduceMotion() || isLite()) { ro?.disconnect(); io?.disconnect(); if (w >= 300) draw(0, 0); return; } // a still snowfall
     requestAnimationFrame(frame);
+    // Does this device keep up with the falling snow? Asked once the page has settled after loading.
+    setTimeout(() => { if (run === snowRun && board.isConnected && seen && !reels.some((el) => el.classList.contains('on')) && !board.classList.contains('roulette')) watchFrames(); }, 2500);
   }
 
   function setTheme(next) {

@@ -159,4 +159,9 @@ export default {
   'team.kicked': '房主已将你移出房间。',
   'team.youLeft': '你已离开房间。',
   'team.changed': '房间已有变化，请重试。',
+  'set.motion': '动画',
+  'set.motionNote': '关闭：页面保持平静，没有抽取动画和动态效果。',
+  'motion.told': '动画已开启',
+  'motion.toldSub': '你的设备请求减少动态效果。可以在这里关闭，之后也可在齿轮菜单中关闭。',
+  'motion.less': '关闭',
 };

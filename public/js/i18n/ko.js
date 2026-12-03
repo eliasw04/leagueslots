@@ -162,4 +162,9 @@ export default {
   'team.kicked': '방장이 나를 방에서 내보냈습니다.',
   'team.youLeft': '방에서 나왔습니다.',
   'team.changed': '방 상태가 바뀌었습니다. 다시 시도해 주세요.',
+  'set.motion': '애니메이션',
+  'set.motionNote': '끔: 롤 연출과 움직임 없이 차분한 화면으로 봅니다.',
+  'motion.told': '애니메이션이 켜져 있습니다',
+  'motion.toldSub': '기기에서 움직임 줄이기를 요청했습니다. 여기서 끌 수 있고, 나중에 톱니바퀴 메뉴에서도 끌 수 있습니다.',
+  'motion.less': '끄기',
 };

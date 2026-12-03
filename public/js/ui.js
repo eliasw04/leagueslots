@@ -13,9 +13,10 @@ export function toast(opts) {
 function pumpToasts() {
   while (toastsVisible < 2 && toastQueue.length) showToast(toastQueue.shift());
 }
-function showToast({ title, sub = '', kind = 'info', icon = '✓', ms = 4200 }) {
+// action: { label, run }: a button inside the notice (the notice then stays until it is used, closed or `ms` is over)
+function showToast({ title, sub = '', kind = 'info', icon = '✓', ms = 4200, action = null }) {
   const root = document.getElementById('toasts');
-  const el = html(`<div class="toast ${kind}" role="status"><div class="ti">${esc(icon)}</div><div><b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div></div>`);
+  const el = html(`<div class="toast ${kind}${action ? ' has-action' : ''}" role="status"><div class="ti">${esc(icon)}</div><div><b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}${action ? `<div><button class="btn btn-outline btn-sm toast-act">${esc(action.label)}</button></div>` : ''}</div></div>`);
   toastsVisible++;
   root.appendChild(el);
   let gone = false;
@@ -25,7 +26,7 @@ function showToast({ title, sub = '', kind = 'info', icon = '✓', ms = 4200 }) 
     el.classList.add('out');
     setTimeout(() => { el.remove(); toastsVisible--; pumpToasts(); }, 320);
   };
-  el.addEventListener('click', hide);
+  el.addEventListener('click', (e) => { if (action && e.target.closest('.toast-act')) action.run(); hide(); });
   setTimeout(hide, ms);
 }
 

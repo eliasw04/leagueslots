@@ -175,4 +175,9 @@ export default {
   'team.kicked': 'L’hôte t’a retiré du salon.',
   'team.youLeft': 'Tu as quitté le salon.',
   'team.changed': 'Le salon a changé. Réessaie.',
+  'set.motion': 'Animations',
+  'set.motionNote': 'Désactivées : page calme, sans le spectacle du tirage ni mouvement.',
+  'motion.told': 'Les animations sont activées',
+  'motion.toldSub': 'Ton appareil demande moins de mouvement. Tu peux les désactiver ici, ou plus tard via l’engrenage.',
+  'motion.less': 'Désactiver',
 };

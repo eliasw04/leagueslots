@@ -726,6 +726,8 @@ table.lb { width: 100%; border-collapse: separate; border-spacing: 0 8px; font-v
 .toast.error .ti { background: rgba(255, 90, 104, .15); color: var(--red); }
 .toast b { display: block; font: 800 16px/1.15 var(--disp); }
 .toast span { color: var(--muted); font-size: 15px; }
+.toast.has-action { align-items: flex-start; }
+.toast .toast-act { margin-top: 10px; }
 
 /* ---------- footer ---------- */
 .foot { padding: 26px var(--gutter-r) calc(28px + env(safe-area-inset-bottom, 0px)) var(--gutter-l); border-top: 1px solid rgba(39, 80, 90, .5); color: var(--dim); font-size: 13px; line-height: 1.5; }
@@ -820,10 +822,9 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .r-layout.repick > .r-load > :nth-child(2) { animation-delay: .04s; }
 .r-layout.repick > .r-load > :nth-child(n+3) { animation-delay: .08s; }
 @keyframes pickswitch { from { opacity: 0; transform: translateY(6px); } }
-@media (prefers-reduced-motion: reduce) {
-  .plan.fresh .plan-tile, .plan.fresh .plan-or, .plan.fresh .plan-rule { animation: none !important; }
-  .r-layout.repick > .ccard, .r-layout.repick > .r-load > * { animation-name: arrivesoft; }
-}
+/* (calm: the visitor switched the animations off, see reduceMotion in util.js) */
+:root.calm .plan.fresh .plan-tile, :root.calm .plan.fresh .plan-or, :root.calm .plan.fresh .plan-rule { animation: none !important; }
+:root.calm .r-layout.repick > .ccard, :root.calm .r-layout.repick > .r-load > * { animation-name: arrivesoft; }
 @media (max-width: 860px) {
   /* one column: the tiles first, above the card they switch */
   .r-layout.with-plan { grid-template-rows: none; }
@@ -1070,7 +1071,8 @@ body.drawer-open { overflow: hidden; }
   .map-name { font-size: 15px; padding: 7px 9px 0; }
   .map-note { padding: 0 9px; }
 }
-@media (prefers-reduced-motion: reduce) { .map-card { transition: none; } .map-card:hover { transform: none; } }
+:root.calm .map-card { transition: none; }
+:root.calm .map-card:hover { transform: none; }
 /* ---------- a roll arrives at its result ---------- */
 /* The stage flies from its big place to the small one in the header (play.js moves it, this only lifts it over the
    page), the champion intro dissolves on the way, and the result rises in, one part after the other. */
@@ -1125,7 +1127,7 @@ body.drawer-open { overflow: hidden; }
 @keyframes viewin { from { opacity: 0; } }
 #view.view-in { animation: viewin .24s ease backwards; }
 .view-box { display: contents; } /* each page's own box inside #view (see render in app.js) */
-@media (prefers-reduced-motion: reduce) { .a-title.swap > * { animation-name: arrivesoft; } }
+:root.calm .a-title.swap > * { animation-name: arrivesoft; }
 
 /* ---------- start screen: the way back to a result that was put aside ---------- */
 .back-chip { display: inline-flex; align-items: center; gap: 8px; padding-left: 5px; border-color: rgba(200, 155, 60, .6); color: var(--fg); text-transform: none; letter-spacing: .02em; }
@@ -1169,7 +1171,16 @@ body.drawer-open { overflow: hidden; }
 .winter .lanelight.flash .band { opacity: .3; }
 .winter .laneshade.on { opacity: .6; }
 .winter .laneshade .shade { fill: #020a1c; }
-@media (prefers-reduced-motion: reduce) { .lanelight.wipe { animation: none; } }
+:root.calm .lanelight.wipe { animation: none; }
+/* The lighter drawing for a device that does not draw fast enough (see goLite in util.js): the light on the lanes
+   is laid over the map plainly instead of blended into it, and it is simply there instead of spreading from the
+   base (both draw the whole map anew for every picture). The snow standing still and the camera staying put are
+   done in stage.js. */
+:root.lite .lanelight { mix-blend-mode: normal; }
+:root.lite .lanelight.wipe { animation: none; }
+/* ... and during the role roulette the lanes do not flash with every hop (each flash fades a layer as large as the
+   map); the role symbols and the bolts still do. */
+:root.lite .lanelight.flash.zap { animation: none; }
 .winter .roleball { border-color: #2aa8ee; box-shadow: 0 0 0 2px rgba(2, 22, 60, .5), 0 0 24px rgba(20, 130, 230, .9), inset 0 0 16px rgba(20, 130, 230, .5); }
 .winter .shock { border-color: #2aa8ee; box-shadow: 0 0 0 2px rgba(2, 22, 60, .35), 0 0 26px rgba(20, 130, 230, .9), inset 0 0 18px rgba(20, 130, 230, .5); }
 
@@ -1630,9 +1641,8 @@ table.adm-policy { width: 100%; border-collapse: collapse; }
   .lb-controls .seg { flex: 1 1 auto; }
   .lb-controls .seg button { flex: 1; }
 }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
-}
+/* The calm page: the visitor switched the animations off ("Animations" behind the gear). Nothing moves or fades. */
+:root.calm *, :root.calm *::before, :root.calm *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 
 /* ---------- the big stage (play page) ----------
    The map is the page: edge to edge, right under the menu.

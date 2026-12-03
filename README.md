@@ -279,6 +279,26 @@ Zwischenablage, in der Form, die der LoL-Client unter Sammlung → Gegenstände 
 Bei einem Gold Spin ist es der Fun Build, bei einem normalen Spin der empfohlene Build, wenn einer hinterlegt ist;
 ohne Items gibt es keinen Knopf. Runen und Zauber lassen sich so nicht übergeben.
 
+**Animationen.** Die Seite zeigt ihre Animationen, solange der Besucher sie nicht selbst ausschaltet (Zahnrad →
+**Animationen**, im Browser gemerkt als `ls_motion`). Der Wunsch des Systems nach weniger Bewegung
+(`prefers-reduced-motion`) entscheidet das nicht mehr allein: Unter Windows meldet ihn jeder Browser auch dann, wenn
+jemand nur die Animationen von Windows für mehr Tempo abgeschaltet hat, und solche Besucher sahen die Seite ohne
+Roll-Show und mit harten Sprüngen. Wessen System weniger Bewegung wünscht, bekommt beim ersten Besuch einmal den
+Hinweis „Animationen sind an“ mit dem Knopf **Ausschalten**. Ausgeschaltet ist die Seite so ruhig wie bisher bei
+diesem Wunsch (`reduceMotion` in `public/js/util.js`, Klasse `calm` am Wurzelelement).
+
+**Leichtere Darstellung.** Zeichnet ein Gerät die Seite nicht schnell genug (gemessen an den ersten Bildern auf
+dem Startbildschirm und im Rollen-Roulette, nicht geraten), schaltet die Seite für diesen Tab auf eine leichtere
+Darstellung: Der Schnee steht still, das Lane-Licht wird ohne Überblendung gezeichnet und blitzt im Roulette nicht
+bei jedem Sprung, die Kamera bleibt stehen (`goLite` in `util.js`, Klasse `lite`). Das Champion-Band hatte so eine
+Regel schon. Anlass: In einem Browser ohne Grafikbeschleunigung lief das Roulette in einem Fenster von 1920 × 1080
+mit 17 Bildern pro Sekunde, so mit 57.
+
+**Technik-Check.** Jede Adresse der Seite mit `?check` am Ende (zum Beispiel `/play?check`) zeigt, was der Browser
+meldet: Browser, Wunsch nach weniger Bewegung, Grafik (mit oder ohne Beschleunigung), Bilder pro Sekunde, ob die
+leichtere Darstellung läuft. Gedacht zum Kopieren, wenn die Seite bei jemandem nicht rund läuft; gesendet wird
+nichts.
+
 **Räume: herausnehmen und verlassen.** In der Spielerliste eines Raums hat der Host an jedem anderen Spieler ein ✕:
 Nach einer Nachfrage nimmt es den Spieler aus dem Raum (`kickMember` in `lib/rooms.js`, nur für den Host; der
 Spieler wird über Platz und Name benannt). Sein Platz wird frei und sein Zugang zum Raum gilt sofort nicht mehr;

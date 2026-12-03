@@ -175,4 +175,9 @@ export default {
   'team.kicked': 'El anfitrión te ha sacado de la sala.',
   'team.youLeft': 'Has salido de la sala.',
   'team.changed': 'La sala ha cambiado. Inténtalo de nuevo.',
+  'set.motion': 'Animaciones',
+  'set.motionNote': 'Desactivadas: página tranquila, sin el espectáculo de la tirada ni movimiento.',
+  'motion.told': 'Las animaciones están activadas',
+  'motion.toldSub': 'Tu dispositivo pide menos movimiento. Puedes desactivarlas aquí o más tarde en el engranaje.',
+  'motion.less': 'Desactivar',
 };

@@ -242,4 +242,13 @@ export default {
   'team.kicked': 'The host took you out of the room.',
   'team.youLeft': 'You left the room.',
   'team.changed': 'The room has changed. Try again.',
+  'set.motion': 'Animations',
+  'set.motionNote': 'Off: a calm page, without the roll show and without movement.',
+  'motion.told': 'Animations are on',
+  'motion.toldSub': 'Your device asks for less movement. You can turn them off here, or later behind the gear.',
+  'motion.less': 'Turn off',
+  'check.title': 'Technical check',
+  'check.intro': 'What this browser reports. Nothing of it is sent anywhere.',
+  'check.copy': 'Copy',
+  'check.copied': 'Copied',
 };

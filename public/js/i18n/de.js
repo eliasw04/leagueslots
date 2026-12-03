@@ -243,4 +243,13 @@ export default {
   'team.kicked': 'Der Host hat dich aus dem Raum genommen.',
   'team.youLeft': 'Du hast den Raum verlassen.',
   'team.changed': 'Im Raum hat sich etwas geändert. Versuch es noch einmal.',
+  'set.motion': 'Animationen',
+  'set.motionNote': 'Aus: ruhige Seite, ohne die Roll-Show und ohne Bewegung.',
+  'motion.told': 'Animationen sind an',
+  'motion.toldSub': 'Dein Gerät bittet um weniger Bewegung. Hier kannst du sie ausschalten, später auch über das Zahnrad.',
+  'motion.less': 'Ausschalten',
+  'check.title': 'Technik-Check',
+  'check.intro': 'Was dieser Browser meldet. Nichts davon wird irgendwohin geschickt.',
+  'check.copy': 'Kopieren',
+  'check.copied': 'Kopiert',
 };
