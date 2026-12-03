@@ -67,6 +67,17 @@ export async function mount(root, { params }) {
   let rolled = false;       // the roll that just ended left its result on the stage
   let disposed = false;
   let roomTimer = null;
+  let pending = null;       // the answer of a roll whose show is still running: { solo } or { team }
+  // A change of language builds this page anew (changeLang in app.js). What was on screen comes along: the roll,
+  // which of its picks was open, and how far the page was moved down. (A room gets its lineup from the server.)
+  const carried = state.rollCarry || null;
+  state.rollCarry = null;
+  if (carried) {
+    ({ lastSolo, lastSoloAt, lastRole, hideRecent, planSel } = carried);
+    picking = carried.picking;
+    if (!room) lastTeam = carried.lastTeam;
+    for (const [row, sel] of carried.rowSel) rowSel.set(row, sel);
+  }
   // The room is asked every 2.5 s while somebody is at the page. Once nothing was touched and nothing changed for
   // three minutes (people have left for their game, the tab stays open), it is watched sparingly: a small signal
   // that all members share ("has anything changed?") every 10 s, and the full room about every 45 s, so the others
@@ -605,9 +616,17 @@ export async function mount(root, { params }) {
       stage.addLane(second, 'normal');
     }
     lastRole = { position, second };
-    stage.banner(`<small>${esc(t('roleonly.yours'))}</small>
+    roleBanner(lastRole);
+  }
+  const roleBanner = ({ position, second }) => stage.banner(`<small>${esc(t('roleonly.yours'))}</small>
       <b><img src="${ICON[position]}" alt="">${esc(t(`pos.${position}`))}</b>
       ${second ? `<span><i>${esc(t('plan.b'))}</i><img src="${ICON[second]}" alt="">${esc(t(`pos.${second}`))}</span>` : ''}`);
+  // A "Role only" roll as it stands on the map once its show is over (for a page that is built with one).
+  function showRoleStatic({ position, second }) {
+    stage.ring(position, { label: second ? t('plan.a') : undefined });
+    stage.drawLane(position);
+    if (second) { stage.ring(second, { label: t('plan.b'), team: true }); stage.addLane(second, 'normal'); }
+    roleBanner({ position, second });
   }
 
   async function rollSolo() {
@@ -617,6 +636,7 @@ export async function mount(root, { params }) {
       res = await api('spin', { method: 'POST', body: { mode: 'solo', positions: [...pools], planB: planOn } });
     } catch (err) { errorToast(err); return; }
     const answered = Date.now();
+    pending = { solo: res, at: answered };
     const s = res.spin;
     planSel = 'a';
     const gold = s.spinType === 'gold';
@@ -698,6 +718,7 @@ export async function mount(root, { params }) {
     rolled = true;
     lastSolo = res;
     lastSoloAt = answered;
+    pending = null;
     hideRecent = false;
     picking = false;
     reveal = true;
@@ -770,10 +791,12 @@ export async function mount(root, { params }) {
     openRows.clear();
     rowSel.clear();
     renderMain();
+    pending = { team: { slots: res.slots, practice: 'local_team' } };
     await animateTeam(res.slots);
     if (disposed) return;
     rolled = true;
     lastTeam = { slots: res.slots, practice: 'local_team' };
+    pending = null;
     remember({ id: `t-${Date.now()}`, at: new Date().toISOString(), kind: 'team', picks: res.slots.map((x, i) => pickOf(x, i, { scored: false })) });
     const golds = res.slots.filter((s) => s.spinType === 'gold').length;
     for (let i = 0; i < golds; i++) emit('gold-drawn');
@@ -1340,13 +1363,49 @@ export async function mount(root, { params }) {
     if (mode === 'solo') showChallengeOnBoard();
   });
 
+  // A roll that came along was made in the language before: its names are put into the new one. The champions'
+  // names are in the game data; builds and guides are asked for again by each pick's share code. (Should that take
+  // long, the page comes up as it is and changes once the answers are there; should it fail, the old names stay.)
+  if (carried) {
+    const picks = [];
+    const add = (s) => { if (s?.champion) { picks.push(s); for (const a of s.plan || []) if (a?.champion) picks.push(a); } };
+    add(lastSolo?.spin); add(lastSolo?.challenge); lastTeam?.slots.forEach(add);
+    for (const p of picks) p.champion.name = state.champs.get(p.champion.id)?.name || p.champion.name;
+    const builds = Promise.all(picks.filter((p) => p.share).map(async (p) => {
+      try { const r = await api(`build/${p.share}`); p.build = r.spin.build; p.guide = r.spin.guide; } catch { /* the names stay as they were */ }
+    }));
+    const inTime = await Promise.race([builds.then(() => true), sleep(700).then(() => false)]);
+    if (!inTime) builds.then(() => { if (!disposed && !animating) renderAll(); });
+  }
+
   renderAll();
   showChallengeOnBoard();
   if (mode === 'team' && lastTeam) showTeamStatic(lastTeam.slots);
+  if (mode === 'solo' && lastRole && !soloView()) showRoleStatic(lastRole);
+  if (carried?.scrollY) {
+    // Back to where the page stood. The page reaches its full height only over its first frames (the stage is
+    // fitted, pictures arrive), so this is tried for a good half second, unless the visitor moves the page.
+    let tries = 0; let own = true;
+    const stop = () => { own = false; };
+    for (const type of ['wheel', 'touchmove', 'keydown', 'pointerdown']) window.addEventListener(type, stop, { once: true, passive: true });
+    const back = () => {
+      if (disposed || !own) return;
+      if (Math.abs(window.scrollY - carried.scrollY) > 2) window.scrollTo(0, carried.scrollY);
+      if (++tries < 8) setTimeout(back, 90);
+    };
+    requestAnimationFrame(back);
+  }
   if (room) startRoomPolling();
 
   return () => {
     disposed = true;
+    // (a change of language: what is on screen goes along to the page that is built next, see the top of mount;
+    // a roll whose show is still running goes along as its result)
+    if (state.keepRoll) {
+      if (pending?.solo) { lastSolo = pending.solo; lastSoloAt = pending.at; picking = false; hideRecent = false; lastRole = null; }
+      if (pending?.team) lastTeam = pending.team;
+      state.rollCarry = { lastSolo, lastSoloAt, lastTeam, lastRole, hideRecent, picking, planSel, rowSel: [...rowSel], scrollY: window.scrollY };
+    }
     if (skip) { skip.skipped = true; skip.gone = true; } // a running roll ends at once and without a sound
     sfx.stopRole();
     clearInterval(roomTimer);

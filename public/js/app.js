@@ -242,7 +242,10 @@ async function changeLang(code) {
   try { await loadStatic(); } catch (err) { errorToast(err); }
   if (state.me?.user) state.me = await api('me').catch(() => state.me);
   renderNav();
-  render();
+  // The page is built anew in the new language. A roll that is on screen comes along: the game page hands it over
+  // when it is put away and takes it up again when it is built (state.rollCarry, see play.js).
+  state.keepRoll = true;
+  try { await render(); } finally { state.keepRoll = false; state.rollCarry = null; }
 }
 
 /* ---------- account flows ---------- */
