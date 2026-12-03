@@ -55,7 +55,7 @@ LOGO_BOX = (1815, 1880, 2030, 2024)
 LOGO_RING = (1900, 1953, 66, 62, 66, 44, 47)       # centre, outer left/right/vertical radius, inner radii
 LOGO_RECTS = [(1856, 1893, 1897, 2018), (1980, 1892, 2008, 2021)]
 LOGO_FOOT = [(1850, 1990), (1955, 1990), (1945, 2020), (1850, 2020)]
-PAINT = 0.6                          # how much the field is painted over (0 = the photo as it is)
+PAINT = 0.4                          # how much the field is painted over (0 = the photo as it is)
 # The middle of the lanes from the blue base to the red one, the two jungle areas between them, and the places of
 # the role badges. In the picture's pixels.
 LANES = {
@@ -131,7 +131,14 @@ coeffs = (Hinv / Hinv[2, 2]).flatten()[:8]
 warped = real.transform((W * SS, H * SS), Image.PERSPECTIVE, tuple(coeffs), Image.BICUBIC).resize((W, H), Image.LANCZOS)
 
 base = Image.open(base_path).convert('RGB').resize((W, H), Image.LANCZOS)
-base = base.filter(ImageFilter.UnsharpMask(radius=1.6 * K, percent=70, threshold=2))   # the artwork is 1280×720: crisp again after scaling up
+# The artwork is a 1280×720 JPEG: its flat dark parts (sky, clouds) show the 8×8 blocks of the compression once it is
+# scaled up. Those are smoothed (only where there is no edge), then the edges are made crisp again.
+_b = np.asarray(base).astype(np.float32)
+_s = np.asarray(base.filter(ImageFilter.GaussianBlur(1.6 * K))).astype(np.float32)
+_e = np.asarray(base.convert('L').filter(ImageFilter.FIND_EDGES).filter(ImageFilter.GaussianBlur(1.5 * K))).astype(np.float32)
+_keep = np.clip((_e - 3) / 10, 0, 1)[..., None]                    # 0 on flat parts, 1 on edges
+base = Image.fromarray(np.clip(_b * _keep + _s * (1 - _keep), 0, 255).astype(np.uint8))
+base = base.filter(ImageFilter.UnsharpMask(radius=1.4 * K, percent=60, threshold=5))
 surface = mask([SURFACE], 0.8, KEEP)
 
 # --- its colours: the palette of the painted winter artwork ---
@@ -164,6 +171,7 @@ warped = Image.fromarray((np.clip(g, 0, 1) * 255 + 0.5).astype(np.uint8))
 brush = warped.filter(ImageFilter.ModeFilter(5)).filter(ImageFilter.MedianFilter(3)).filter(ImageFilter.SMOOTH_MORE)
 brush = brush.filter(ImageFilter.UnsharpMask(radius=2, percent=80, threshold=2))
 warped = Image.blend(warped, brush, PAINT)
+warped = warped.filter(ImageFilter.UnsharpMask(radius=1.2 * K, percent=55, threshold=3))   # the aerial is a video frame: a little crisper
 
 # --- into the island: everything inside the walls but the two bases, which stay the painting's own ---
 field = mask([SURFACE], 0.8, KEEP + BASES)
@@ -213,7 +221,10 @@ for y in range(by0, by1):
     seg = o[y, bx - r:bx + r + 1]
     o[y, bx - r:bx + r + 1] = 1 - (1 - seg) * (1 - np.clip(prof * k, 0, 1))
 out = Image.fromarray((np.clip(o, 0, 1) * 255 + 0.5).astype(np.uint8))
-out.save(out_path, 'JPEG', quality=86, optimize=True, progressive=True)
+# a fine grain over everything, so the dark gradients of the sky do not band
+o = np.asarray(out).astype(np.float32) + np.random.default_rng(7).normal(0, 1.1, (H, W, 1)).astype(np.float32)
+out = Image.fromarray(np.clip(o + 0.5, 0, 255).astype(np.uint8))
+out.save(out_path, 'JPEG', quality=86, subsampling=0, optimize=True, progressive=True)   # full colour resolution: sharp fires and beam
 print(out_path, out.size)
 
 # --- the geometry for public/js/positions.js (WINTER): badges in % of the artwork, paths in artwork pixels / 8 ---
