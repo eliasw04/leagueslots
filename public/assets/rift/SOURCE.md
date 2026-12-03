@@ -6,7 +6,7 @@ the required notice is in the site footer.
 `rift-winter.jpg`: the winter stage. Two pictures made into one:
 - the surroundings (walls, cliffs, sky, the tower under the blue base, the crystal of the red base) are `rift.jpg`
   in a winter grade (snow, a cold night sky), made with `scripts/make-winter-rift.py`;
-- the field on top of the island (except both bases, which keep the artwork's drawing in the field's colours) is the real winter Summoner's Rift,
+- the field on top of the island (except the blue base and the walls and crystal of the red one, which keep the artwork's drawing in the field's colours) is the real winter Summoner's Rift,
   drawn into it by `scripts/make-winter-stage.py` in the colours of the aerial picture:
   an aerial picture of the map is laid on the island in perspective and painted over (its colours flattened into
   brush-like patches), so it reads as part of the painting. The map is © Riot Games (same policy as above). The

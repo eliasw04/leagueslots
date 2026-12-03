@@ -352,7 +352,7 @@ Winrate hat. Nach größeren Meta-Änderungen die Pools mit denselben Kriterien 
 - **Winterkarte:** die echte Winter-Kluft, in die schwebende Insel eingezeichnet (`rift-winter.jpg`, erzeugt mit
   `scripts/make-winter-stage.py`; die Umgebung ist das Artwork unter Schnee aus `scripts/make-winter-rift.py`). Das
   Luftbild der Karte wird perspektivisch eingesetzt und in seinen eigenen Farben (bläulicher Schnee, dunkle Tannen) übermalt; beide
-  Basen (blaue mit Turm, Nexus und Strahl, rote mit Kristall) behalten die Zeichnung des Artworks, bekommen aber die
+  Basen (blaue mit Turm, Nexus und Strahl, rote mit Kristall; ihr Platz kommt aus dem Luftbild) behalten die Zeichnung des Artworks, bekommen aber die
   Farben des Feldes; die Mauern bleiben aus dem Artwork. Das Bild hat 2560×1440 Pixel. Das Logo des Leak-Kanals im Luftbild malt das
   Skript heraus. Rollen-Symbole und Lanes haben dort eigene Positionen (`WINTER` in `public/js/positions.js`).
   Die Bühne folgt Leagues eigener Winterkarte (`lib/maptheme.js`): Riot nennt nirgends offiziell, welche Karte

@@ -1,7 +1,7 @@
 # Builds the winter stage: the real winter map drawn into the top of the floating island of the stage artwork. An
 # aerial picture of it is laid in perspective on the island and painted over (its colours flattened into brush-like
 # patches, its edges kept), so it reads as part of the painting, not as a photo on top. Both bases (BASES: the blue
-# plaza with its tower, nexus and beam, the red plaza with its crystal) keep the drawing of the artwork but take the
+# plaza with its tower, nexus and beam, the walls and crystal of the red base; its plaza is the real map's) keep the drawing of the artwork but take the
 # colours of the field (BASE_TINT), as does the painted rim of the field, so the whole island is one palette; the walls, the cliffs and the sky stay as in
 # the artwork's winter grade. Everything else on the field is the real map in the colours of the aerial
 # picture (dusky blue snow, dark firs, warm fires); RECOLOUR = 1 would paint it in the artwork's palette instead.
@@ -174,7 +174,7 @@ warped = Image.blend(warped, brush, PAINT)
 warped = warped.filter(ImageFilter.UnsharpMask(radius=1.2 * K, percent=55, threshold=3))   # the aerial is a video frame: a little crisper
 
 # --- into the island: everything inside the walls but the two bases, which stay the painting's own ---
-field = mask([SURFACE], 0.8, KEEP + BASES)
+field = mask([SURFACE], 0.8, KEEP + BASES[:1])      # the red plaza is the stone floor of the real map (the painted one is too small to hold up)
 field = Image.fromarray((np.asarray(field).astype(np.float32) * np.clip(inside * 1.2, 0, 1)).astype(np.uint8))
 # --- the bases in the colours of the field: their light and dark are matched to the field's, then each brightness
 # takes the colour the field has at that brightness. Their drawing stays; only the palette changes ---
