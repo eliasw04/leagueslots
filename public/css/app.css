@@ -540,6 +540,9 @@ label.field { display: grid; gap: 6px; font: 700 13px/1 var(--body); letter-spac
 .members .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .members .on-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); flex: none; }
 .members .on-dot.on { background: var(--cyan); box-shadow: 0 0 8px var(--cyan-glow); }
+/* the host's button that takes a member out of the room */
+.members .kick { height: 30px; min-width: 30px; padding: 0; border-radius: 8px; font-size: 13px; margin-left: 2px; }
+.members .kick:hover { color: var(--red); border-color: rgba(255, 90, 104, .6); }
 .invite { display: flex; gap: 8px; margin-top: 12px; }
 .invite .input { font: 600 14px/1 ui-monospace, monospace; }
 
@@ -1722,6 +1725,7 @@ main.wide .arena:not(.has-result) .a-title { text-shadow: 0 2px 14px rgba(0, 0, 
   .chip-btn::before { inset: -4px 0; }
   .brand::before { inset: -7px 0; }
   #drawer-x::before { inset: -5px; }
+  .members .kick::before { inset: -8px -7px; }
   .role-chip::before { content: ""; position: absolute; inset: 0 -3px; }
   /* the filter row of the collection scrolls sideways and so cuts such a field off: its buttons are a little taller instead */
   .toolbar .seg button { min-height: 36px; }

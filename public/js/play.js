@@ -552,7 +552,9 @@ export async function mount(root, { params }) {
   }
 
   /* ---------- side bar ---------- */
-  const membersList = (d) => `<ul class="members">${d.members.map((m) => `<li><span class="seat">${m.seat + 1}</span><span class="nm">${esc(m.name)}</span>${m.isHost ? `<span class="pill">${esc(t('team.host'))}</span>` : ''}${m.linked ? '<span class="pill cyan">Riot</span>' : ''}<span class="on-dot ${m.online ? 'on' : ''}"></span></li>`).join('')}</ul>`;
+  // The members of a room. manage (the host's own list): every other member's row has a button that takes them out.
+  const membersList = (d, { manage = false } = {}) => `<ul class="members">${d.members.map((m) => `<li><span class="seat">${m.seat + 1}</span><span class="nm">${esc(m.name)}</span>${m.isHost ? `<span class="pill">${esc(t('team.host'))}</span>` : ''}${m.linked ? '<span class="pill cyan">Riot</span>' : ''}<span class="on-dot ${m.online ? 'on' : ''}"></span>${
+    manage && m.seat !== d.you?.seat ? `<button class="icon-btn kick" data-act="room-kick" data-seat="${m.seat}" data-name="${esc(m.name)}" aria-label="${esc(t('team.kick', { name: m.name }))}" title="${esc(t('team.kick', { name: m.name }))}">✕</button>` : ''}</li>`).join('')}</ul>`;
 
   function roomHtml() {
     if (mode !== 'team') return '';
@@ -568,9 +570,9 @@ export async function mount(root, { params }) {
         <button class="btn btn-gold btn-sm" data-act="room-join-open" style="margin-top:12px">${esc(t('team.join'))}</button></div>`;
     }
     const link = `${location.origin}/room/${d.code}`;
-    return `<div class="side-card"><div class="side-label">${esc(t('team.members'))} · Room ${esc(d.code)}</div>${membersList(d)}
+    return `<div class="side-card"><div class="side-label">${esc(t('team.members'))} · Room ${esc(d.code)}</div>${membersList(d, { manage: d.you.isHost })}
       <div class="invite"><input class="input" id="invite" value="${esc(link)}" readonly aria-label="${esc(t('team.invite'))}"><button class="btn btn-outline btn-sm" data-act="copy-invite">${esc(t('team.copy'))}</button></div>
-      <div class="ch-actions"><button class="link-btn" data-act="room-leave">${esc(t('team.leave'))}</button></div></div>`;
+      <div class="ch-actions"><button class="btn btn-ghost btn-sm" data-act="room-leave">${esc(t('team.leave'))}</button></div></div>`;
   }
 
   const kindLabel = (e) => (e.kind === 'room' ? t('hist.room', { code: e.room }) : e.kind === 'team' ? t(`size.${e.picks.length}`) : t('mode.solo'));
@@ -1085,11 +1087,13 @@ export async function mount(root, { params }) {
     try {
       room.data = await api(`rooms/${room.code}`, { roomToken: room.token });
     } catch (err) {
-      if (err.status === 404) { toast({ title: t('team.notFound'), kind: 'error', icon: '!' }); store.set(`ls_room_${room.code}`, null); room = null; navigate('/play'); }
+      if (err.status === 404) exitRoom({ title: t('team.notFound'), kind: 'error', icon: '!' });
       return;
     }
     if (disposed || !room) return;
     const d = room.data;
+    // A member who is suddenly none: the host has taken this player out of the room.
+    if (prev?.you && !d.you) { exitRoom({ title: t('team.kicked'), kind: 'error', icon: '!' }); return; }
     teamSize = d.size; // the host decides the room size
     // Tell members who joined or left.
     if (prev?.you && d.you) {
@@ -1250,13 +1254,57 @@ export async function mount(root, { params }) {
     } catch (err) { if (err.code === 'room_full') toast({ title: t('team.full'), kind: 'error', icon: '!' }); else errorToast(err); }
   }
 
-  async function leaveRoom() {
-    try { await api(`rooms/${room.code}/leave`, { method: 'POST', roomToken: room.token }); } catch { /* ignore */ }
-    store.set(`ls_room_${room.code}`, null);
+  // Out of the room and back to rolling on this device. The page stays as it is and only changes what it shows
+  // (it is not built anew): the room's lineup and member list go, the address becomes /play.
+  // notice: what the player is told (a toast).
+  function exitRoom(notice = null) {
+    if (!room) return;
+    store.remove(`ls_room_${room.code}`);
     room = null;
     clearInterval(roomTimer);
+    closeModal(); // (the join or invite dialog of that room, should one be open)
     lastTeam = null;
-    navigate('/play');
+    lastRoomSig = null;
+    joinPrompted = false;
+    openRows.clear();
+    rowSel.clear();
+    teamSize = store.get('ls_team_size', 5); // (in the room the host's size applied)
+    if (location.pathname !== '/play') history.pushState({}, '', '/play');
+    if (notice) toast(notice);
+    shift(() => { resetStage(); renderAll(); });
+  }
+
+  // The player leaves the room themselves. (While a roll is on the stage the button waits, like "Reset".)
+  async function leaveRoom() {
+    if (!room || animating) return;
+    const { code, token } = room;
+    exitRoom({ title: t('team.youLeft'), icon: '−' });
+    try { await api(`rooms/${code}/leave`, { method: 'POST', roomToken: token }); } catch { /* (the seat frees itself when the room runs out) */ }
+  }
+
+  // The host takes a member out of the room: asked once more in a dialog (the list itself is redrawn every few
+  // seconds, a dialog is not).
+  function kickDialog(seat, name) {
+    if (!room?.data?.you?.isHost) return;
+    const dlg = modal(`<h2>${esc(t('team.kickAsk', { name }))}</h2>
+      <p style="color:var(--fg-2);margin:0 0 18px">${esc(t('team.kickNote', { name }))}</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end">
+        <button class="btn btn-ghost" data-close>${esc(t('team.kickCancel'))}</button>
+        <button class="btn btn-danger" id="kick-do">${esc(t('team.kickDo'))}</button>
+      </div>`, { label: t('team.kickAsk', { name }) });
+    dlg.el.querySelector('#kick-do').addEventListener('click', async (e) => {
+      if (!room) { closeModal(); return; }
+      e.currentTarget.disabled = true;
+      try {
+        await api(`rooms/${room.code}/kick`, { method: 'POST', body: { seat, name }, roomToken: room.token });
+        closeModal();
+      } catch (err) {
+        closeModal();
+        // (somebody else sits there by now, or the player has left meanwhile: the list is brought up to date)
+        if (err.code === 'member_changed') toast({ title: t('team.changed'), kind: 'error', icon: '!' }); else errorToast(err);
+      }
+      pollRoom();
+    });
   }
 
   /* ---------- controls ---------- */
@@ -1443,8 +1491,10 @@ export async function mount(root, { params }) {
     }
     const poolChamp = e.target.closest('.pool-champ');
     if (poolChamp) { togglePoolChamp(poolChamp.dataset.champ); return; }
-    const act = e.target.closest('[data-act]')?.dataset.act;
+    const actEl = e.target.closest('[data-act]');
+    const act = actEl?.dataset.act;
     if (!act) return;
+    if (act === 'room-kick') { kickDialog(Number(actEl.dataset.seat), actEl.dataset.name); return; }
     if (act === 'pool-all') { excluded.clear(); saveExcluded(); syncPool(); syncControls(); return; }
     if (act === 'connect') connectFlow();
     else if (act === 'show-challenge') shift(() => { lastSolo = null; planSel = 'a'; picking = false; renderAll(); showChallengeOnBoard(); });

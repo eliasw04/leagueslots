@@ -279,6 +279,13 @@ Zwischenablage, in der Form, die der LoL-Client unter Sammlung → Gegenstände 
 Bei einem Gold Spin ist es der Fun Build, bei einem normalen Spin der empfohlene Build, wenn einer hinterlegt ist;
 ohne Items gibt es keinen Knopf. Runen und Zauber lassen sich so nicht übergeben.
 
+**Räume: herausnehmen und verlassen.** In der Spielerliste eines Raums hat der Host an jedem anderen Spieler ein ✕:
+Nach einer Nachfrage nimmt es den Spieler aus dem Raum (`kickMember` in `lib/rooms.js`, nur für den Host; der
+Spieler wird über Platz und Name benannt). Sein Platz wird frei und sein Zugang zum Raum gilt sofort nicht mehr;
+seine Seite sagt ihm das und wechselt zum Rollen auf dem eigenen Gerät. Gemerkt wird darüber nichts: Mit dem
+Einladungslink kann er wieder beitreten. „Raum verlassen“ und das Herausnehmen bauen die Seite nicht neu auf, sie
+wechselt nur die Ansicht (`exitRoom` in `public/js/play.js`).
+
 **Sprachen.** Jede Sprache hat ihre eigene Datei (`public/js/i18n/<kürzel>.js`). Ein Besucher lädt Englisch (der
 Ersatz für jeden Text, der einer Sprache fehlt) und seine eigene Sprache, die übrigen nicht. Neue Texte kommen in
 `en.js` und in die Sprachen, die sie übersetzen; `npm test` prüft, dass keine Sprache einen Text ohne englisches

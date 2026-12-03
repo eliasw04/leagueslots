@@ -387,6 +387,47 @@ test('team rooms: host-only spin, unique seats, linked members get their own cha
   assert.equal(full.body.error, 'room_full');
 });
 
+test('team rooms: the host takes a member out; nobody else can, and not themselves', async () => {
+  const host = await call('POST', 'rooms', { body: { displayName: 'Host', size: 3 }, ip: '10.0.9.1' });
+  const { code, token: hostToken } = host.body;
+  const mara = await call('POST', `rooms/${code}/join`, { body: { displayName: 'Mara' } });
+  const jonas = await call('POST', `rooms/${code}/join`, { body: { displayName: 'Jonas' } });
+  const view = async (token) => (await call('GET', `rooms/${code}`, { roomToken: token })).body;
+  const seatOf = async (name) => (await view(hostToken)).members.find((m) => m.name === name).seat;
+  const before = (await call('GET', `rooms/${code}/pulse`)).body.v;
+
+  // a member cannot take anybody out, a stranger cannot either, and the host not themselves
+  assert.equal((await call('POST', `rooms/${code}/kick`, { roomToken: mara.body.token, body: { seat: await seatOf('Jonas'), name: 'Jonas' } })).status, 403);
+  assert.equal((await call('POST', `rooms/${code}/kick`, { body: { seat: await seatOf('Jonas'), name: 'Jonas' } })).status, 403);
+  const self = await call('POST', `rooms/${code}/kick`, { roomToken: hostToken, body: { seat: await seatOf('Host'), name: 'Host' } });
+  assert.equal(self.status, 400);
+  assert.equal(self.body.error, 'cannot_kick_self');
+  // nonsense, and a seat that is not that player's (any more), change nothing
+  assert.equal((await call('POST', `rooms/${code}/kick`, { roomToken: hostToken, body: { seat: 'x', name: 'Mara' } })).status, 400);
+  assert.equal((await call('POST', `rooms/${code}/kick`, { roomToken: hostToken, body: {} })).status, 400);
+  const wrong = await call('POST', `rooms/${code}/kick`, { roomToken: hostToken, body: { seat: await seatOf('Mara'), name: 'Jonas' } });
+  assert.equal(wrong.status, 409);
+  assert.equal(wrong.body.error, 'member_changed');
+  assert.equal((await view(hostToken)).members.length, 3);
+
+  // the host takes Mara out: she is gone for everybody, her key to the room no longer works
+  const out = await call('POST', `rooms/${code}/kick`, { roomToken: hostToken, body: { seat: await seatOf('Mara'), name: 'Mara' } });
+  assert.equal(out.status, 200, JSON.stringify(out.body));
+  assert.deepEqual((await view(jonas.body.token)).members.map((m) => m.name), ['Host', 'Jonas']);
+  const hers = await view(mara.body.token);
+  assert.equal(hers.you, null, 'she sees the room as a visitor would');
+  assert.notEqual((await call('GET', `rooms/${code}/pulse`)).body.v, before, 'pages that only watch the signal notice it');
+  assert.equal((await call('POST', `rooms/${code}/spin`, { roomToken: mara.body.token })).status, 403);
+  // the host can still roll, and the roll is for those who are left
+  assert.equal((await call('POST', `rooms/${code}/spin`, { roomToken: hostToken })).status, 200);
+  assert.deepEqual((await view(hostToken)).lastSpin.slots.map((s) => s.memberName).filter(Boolean).sort(), ['Host', 'Jonas']);
+  // with the invite link she can join again, like anybody (nothing is kept about it)
+  const back = await call('POST', `rooms/${code}/join`, { roomToken: mara.body.token, body: { displayName: 'Mara' } });
+  assert.equal(back.status, 200);
+  assert.equal((await view(back.body.token)).you.isHost, false);
+  assert.equal((await view(hostToken)).members.length, 3);
+});
+
 test('background sync endpoint requires the cron secret when one is set', async () => {
   config.cronSecret = 'cron-test-secret';
   try {
