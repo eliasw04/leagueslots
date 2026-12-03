@@ -1,9 +1,8 @@
 // Map stage on the floating Summoner's Rift (Riot's client artwork): position badges on the real lanes,
 // role roulette, rings, lit lanes, flying portraits and particles. Everything that sits on the map lives in a
 // 16:9 "world" that matches the artwork; on phones the world is larger than the frame, so the island is zoomed in.
-// Themes: 'classic', 'winter' (the artwork under snow with the real winter map drawn into the island, and snow falling
-// over the stage), and the themed maps 'bloodmoon', 'highnoon' and 'katarina' (the classic artwork regraded: same
-// picture size, same geometry).
+// Themes: 'classic' and 'winter' (the artwork under snow with the real winter map drawn into the island, and snow
+// falling over the stage).
 import { ICON, POSITIONS, geometry } from './positions.js';
 import { laneLight, laneShade } from './lanes.js';
 import { t } from './i18n.js';
@@ -13,19 +12,7 @@ import { esc, reduceMotion, sleep } from './util.js';
 // (assets are cached for a week: a changed picture needs a new ?v= to show up at once)
 const ART = {
   classic: '/assets/rift/rift.jpg', winter: '/assets/rift/rift-winter.jpg?v=14',
-  bloodmoon: '/assets/rift/rift-bloodmoon.jpg?v=1', highnoon: '/assets/rift/rift-highnoon.jpg?v=1',
-  katarina: '/assets/rift/rift-katarina.jpg?v=2',
 };
-// Pictures that hang at the foot of a themed stage: Riot's own artwork, loaded from Riot's server like every champion
-// picture on the site (nothing of it is in this project). The Katarina map shows the two looks it is made after;
-// the numbers are the skins' numbers in Riot's data (champion/Katarina.json: 1 Mercenary, 3 Bilgewater).
-const LOADING = 'https://ddragon.leagueoflegends.com/cdn/img/champion/loading';
-const FIGURES = {
-  katarina: [{ src: `${LOADING}/Katarina_1.jpg`, name: 'Mercenary Katarina' }, { src: `${LOADING}/Katarina_3.jpg`, name: 'Bilgewater Katarina' }],
-};
-// The map's own sign (two crossed blades in a ring; our drawing, the same as on its banners and on the ship's sail).
-const CREST = '<svg class="crest" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#04100b" stroke="currentColor" stroke-width="1.2"/><path d="M7 5.5 17 18.5M17 5.5 7 18.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M5.6 8.1 9 6M18.4 8.1 15 6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="12" cy="12" r="3.4" fill="#04100b" stroke="currentColor" stroke-width="1.3"/></svg>';
-
 export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
   // where the badges, lanes and jungle are on the map that is showing (it changes with the theme, see setTheme)
   let G = geometry(theme);
@@ -49,7 +36,6 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
       <div class="rings"></div>
       <canvas class="fx"></canvas>
     </div>
-    <div class="figures" aria-hidden="true"></div>
     <canvas class="snow" aria-hidden="true"></canvas>
     <div class="focus-veil" aria-hidden="true"></div>
     <div class="reel-layer"></div>
@@ -453,10 +439,7 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     }
     board.querySelector('.laneflash').innerHTML = POSITIONS.map((p) => laneLight(G, p, 'normal', 'flash')).join('');
     if (lit.length) setLanes(lit);
-    for (const cls of ['winter', 'bloodmoon', 'highnoon', 'katarina']) board.classList.toggle(cls, name === cls);
-    const figures = board.querySelector('.figures');
-    figures.innerHTML = (FIGURES[name] || []).map((f, i) => `<figure class="figure f${i}">${CREST}<img src="${f.src}" alt="" draggable="false"><figcaption>${esc(f.name)}</figcaption></figure>`).join('');
-    for (const img of figures.querySelectorAll('img')) img.addEventListener('error', () => img.closest('.figure').remove()); // (no picture, no frame)
+    board.classList.toggle('winter', name === 'winter');
     const art = board.querySelector('.rift-art');
     if (!art.src.endsWith(ART[name])) art.src = ART[name];
     snowRun++; // stops a running snowfall

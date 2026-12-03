@@ -234,7 +234,7 @@ export async function mount(root) {
       ${sig?.added?.length || sig?.removed?.length ? `<p class="status-line"><span class="ico">ⓘ</span><span>${sig.added.length ? `${esc(t('adm.map.added'))} ${esc(sig.added.join(', '))}. ` : ''}${sig.removed.length ? `${esc(t('adm.map.removed'))} ${esc(sig.removed.join(', '))}.` : ''}</span></p>` : ''}
       <div class="ch-actions" style="margin-top:16px">
         <div class="seg" id="adm-map" role="group" aria-label="${esc(t('adm.map.title'))}" style="flex-wrap:wrap">
-          ${['auto', 'winter', 'classic', 'bloodmoon', 'highnoon', 'katarina'].map((mode) => `<button data-act="map-mode" data-mode="${mode}" aria-pressed="${m.mode === mode}">${esc(t(`adm.map.mode.${mode}`))}</button>`).join('')}
+          ${['auto', 'winter', 'classic'].map((mode) => `<button data-act="map-mode" data-mode="${mode}" aria-pressed="${m.mode === mode}">${esc(t(`adm.map.mode.${mode}`))}</button>`).join('')}
         </div>
         <span class="ch-timer">${esc(t('adm.map.modeHint'))} ${esc(t('adm.map.themedHint'))}</span>
       </div>

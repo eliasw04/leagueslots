@@ -1021,62 +1021,6 @@ body.drawer-open { overflow: hidden; }
 .board.rift3d:not(.winter) .snow, .stage-slot.mini .snow { display: none; }
 .board.rift3d.winter { background: #030712; border-color: rgba(190, 225, 255, .42); }
 .board.rift3d.winter::after { background: radial-gradient(ellipse at 50% 44%, transparent 46%, rgba(3, 8, 20, .72) 100%); }
-/* ---------- Blood Moon and High Noon themes (the classic picture regraded, see scripts/make-theme-rift.py) ---------- */
-.board.rift3d.bloodmoon { background: #070102; border-color: rgba(255, 120, 110, .4); }
-.board.rift3d.bloodmoon::after { background: radial-gradient(ellipse at 50% 44%, transparent 48%, rgba(10, 2, 3, .7) 100%); }
-.board.rift3d.highnoon { background: #080302; border-color: rgba(255, 190, 110, .42); }
-.board.rift3d.highnoon::after { background: radial-gradient(ellipse at 50% 44%, transparent 52%, rgba(10, 4, 2, .58) 100%); }
-/* the light on the rolled lane takes the theme's colour; a Gold roll stays gold */
-.bloodmoon .lanelight { --c: #ff4a3c; --hot: #ffd9c8; }
-.highnoon .lanelight { --c: #ff5a1a; --hot: #ffd8a8; }
-.bloodmoon .lanelight.gold, .highnoon .lanelight.gold { --c: #f7c52c; --hot: #fff0b0; }
-.bloodmoon .lanelight .band, .highnoon .lanelight .band { opacity: .2; }
-.bloodmoon .lanelight .hot, .highnoon .lanelight .hot { opacity: .22; }
-.bloodmoon .lanelight.gold .band, .highnoon .lanelight.gold .band { opacity: .24; }
-.bloodmoon .lanelight .area, .highnoon .lanelight .area { opacity: .26; }
-.bloodmoon .lanelight.flash .band, .highnoon .lanelight.flash .band { opacity: .32; }
-.bloodmoon .laneshade.on, .highnoon .laneshade.on { opacity: .58; }
-.bloodmoon .laneshade .shade { fill: #0a0203; }
-.highnoon .laneshade .shade { fill: #0a0402; }
-.bloodmoon .roleball { border-color: #ff5a48; box-shadow: 0 0 0 2px rgba(50, 4, 6, .5), 0 0 24px rgba(230, 50, 40, .9), inset 0 0 16px rgba(230, 50, 40, .5); }
-.bloodmoon .shock { border-color: #ff5a48; box-shadow: 0 0 0 2px rgba(50, 4, 6, .35), 0 0 26px rgba(230, 50, 40, .9), inset 0 0 18px rgba(230, 50, 40, .5); }
-.bloodmoon .pillar { box-shadow: 0 0 calc(6px + 18px * var(--k, .5)) calc(1px + 3px * var(--k, .5)) rgba(235, 60, 45, .85); }
-.highnoon .roleball { border-color: #ff8a2a; box-shadow: 0 0 0 2px rgba(50, 18, 4, .5), 0 0 24px rgba(240, 110, 20, .9), inset 0 0 16px rgba(240, 110, 20, .5); }
-.highnoon .shock { border-color: #ff8a2a; box-shadow: 0 0 0 2px rgba(50, 18, 4, .35), 0 0 26px rgba(240, 110, 20, .9), inset 0 0 18px rgba(240, 110, 20, .5); }
-.highnoon .pillar { box-shadow: 0 0 calc(6px + 18px * var(--k, .5)) calc(1px + 3px * var(--k, .5)) rgba(245, 120, 25, .85); }
-/* ---------- Katarina theme: Bilgewater at night, in her green (same script) ---------- */
-.board.rift3d.katarina { background: #020706; border-color: rgba(90, 232, 170, .4); }
-.board.rift3d.katarina::after { background: radial-gradient(ellipse at 50% 44%, transparent 50%, rgba(2, 8, 6, .66) 100%); }
-.katarina .lanelight { --c: #3be89f; --hot: #e6fff0; }
-.katarina .lanelight.gold { --c: #f7c52c; --hot: #fff0b0; }
-.katarina .lanelight .band { opacity: .2; }
-.katarina .lanelight .hot { opacity: .22; }
-.katarina .lanelight.gold .band { opacity: .24; }
-.katarina .lanelight .area { opacity: .24; }
-.katarina .lanelight.flash .band { opacity: .32; }
-.katarina .laneshade.on { opacity: .5; }
-.katarina .laneshade .shade { fill: #020806; }
-.katarina .roleball { border-color: #4ff0ac; box-shadow: 0 0 0 2px rgba(4, 40, 26, .5), 0 0 24px rgba(50, 225, 150, .9), inset 0 0 16px rgba(50, 225, 150, .5); }
-.katarina .shock { border-color: #4ff0ac; box-shadow: 0 0 0 2px rgba(4, 40, 26, .35), 0 0 26px rgba(50, 225, 150, .9), inset 0 0 18px rgba(50, 225, 150, .5); }
-.katarina .pillar { box-shadow: 0 0 calc(6px + 18px * var(--k, .5)) calc(1px + 3px * var(--k, .5)) rgba(60, 232, 160, .85); }
-/* Pictures at the foot of a themed stage (stage.js, FIGURES): Riot's own artwork in a plain frame, left and right
-   above the bar of controls. They belong to the stage, so they dim with it. */
-.board.rift3d > .figures { position: absolute; inset: 0; z-index: 2; pointer-events: none; transition: opacity .45s ease; }
-.board.roulette > .figures { opacity: .5; }
-.figure { position: absolute; bottom: 18cqh; width: 11cqw; margin: 0; color: var(--gold-2); background: #020706; border: 1px solid rgba(240, 199, 102, .7); border-radius: .45cqw; outline: 1px solid rgba(240, 199, 102, .2); outline-offset: .3cqw; box-shadow: 0 1.2cqw 3cqw rgba(0, 0, 0, .65); }
-.figure.f0 { left: 2.2cqw; transform: rotate(-1.6deg); }
-.figure.f1 { right: 2.2cqw; transform: rotate(1.6deg); }
-.figure img { display: block; width: 100%; aspect-ratio: 308 / 560; object-fit: cover; border-radius: inherit; }
-.figure::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, rgba(2, 8, 6, .28), transparent 22%, transparent 62%, rgba(2, 8, 6, .94)); }
-.figure figcaption { position: absolute; z-index: 1; left: 0; right: 0; bottom: .7cqw; padding: 0 .4cqw; text-align: center; color: var(--fg); font: 700 clamp(7px, .82cqw, 13px)/1.25 var(--body); letter-spacing: .12em; text-transform: uppercase; }
-.figure .crest { position: absolute; z-index: 1; left: 50%; top: 0; width: 2.3cqw; height: 2.3cqw; transform: translate(-50%, -50%); }
-/* a small stage (a phone, or the stage in the header of a result): one picture, small, in the upper right corner */
-@container (max-width: 760px) {
-  .figure { bottom: auto; top: 3.2cqw; width: 12.5cqw; transform: none; }
-  .figure.f0 { left: auto; right: 2.6cqw; transform: none; }
-  .figure.f1, .figure figcaption { display: none; }
-  .figure .crest { width: 3.4cqw; height: 3.4cqw; }
-}
 /* ---------- the map picker (mappicker.js) ---------- */
 .dialog.map-dialog { width: min(760px, 100%); }
 .map-lead { color: var(--fg-2); margin: 0 0 16px; }

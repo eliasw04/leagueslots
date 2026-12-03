@@ -1,14 +1,14 @@
-// The map picker: every player chooses the map the stage shows. The choice is kept in this browser (theme.js);
-// "Automatic" follows what is up (the winter map in its season, or a themed map the operator has put up).
-// It opens from the gear in the menu bar and from the "Map" button under the stage.
+// The map picker: every player chooses the map the stage shows: automatic, classic or winter. The choice is kept
+// in this browser (theme.js); "Automatic" follows what is up (the winter map in its season). It opens from the gear
+// in the menu bar. (Under the stage there is a switch for one tap between the two maps, see play.js.)
 import { esc, emit } from './util.js';
 import { t } from './i18n.js';
 import { modal, closeModal } from './ui.js';
 import { THEMES, mapPick, setMapPick, autoTheme } from './theme.js';
 
 // (assets are cached for a week: a changed thumbnail needs a new ?v= to show up at once)
-const thumb = (name) => `/assets/rift/thumbs/${name}.jpg?v=2`;
-export const MAP_ICON = { classic: '◆', winter: '❄', bloodmoon: '☾', highnoon: '☀', katarina: '⚔' };
+const thumb = (name) => `/assets/rift/thumbs/${name}.jpg?v=3`;
+const MAP_ICON = { classic: '◆', winter: '❄' };
 
 // server: the theme from /api/config (undefined if unknown).
 export function mapPicker(server) {

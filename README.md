@@ -228,31 +228,28 @@ Spieler jede Bedingung mit ✓/✗ und Begründung.
 
 ---
 
-## Karten-Themes
+## Karten
 
-Die Bühne kennt fünf Karten: die normale, die Winterkarte (kommt von selbst, siehe `lib/maptheme.js`) und die
-Themes **Blood Moon**, **High Noon** und **Katarina** (Bilgewater bei Nacht, in ihrem Grün).
+Die Bühne kennt zwei Karten: die normale und die Winterkarte (kommt von selbst, siehe `lib/maptheme.js`).
 
-**Kartenwahl:** Jeder Spieler wählt seine Karte selbst, über **Karte** in der Bedienleiste unter der Bühne oder über
-das Zahnrad in der Menüleiste (`public/js/mappicker.js`). Die Wahl liegt nur in seinem Browser (`ls_map_pick`), nicht
-auf dem Server. „Automatisch“ ist die Voreinstellung und zeigt, was gerade läuft.
+**Kartenwahl:** Jeder Spieler wählt seine Karte selbst, über das Zahnrad in der Menüleiste → **Karte wählen**
+(`public/js/mappicker.js`): Automatisch, Normal oder Winter. Die Wahl liegt nur in seinem Browser (`ls_map_pick`),
+nicht auf dem Server. „Automatisch“ ist die Voreinstellung und zeigt, was gerade läuft.
 
-**Was „Automatisch“ zeigt, bestimmst du:** in der Verwaltung unter **Patch-Check → Karte**. Die Themes kommen nie von
-selbst; was du dort einstellst, bleibt, bis du etwas anderes wählst. Zum Ansehen ohne Umstellen:
-`/play?map=bloodmoon`, `/play?map=highnoon` oder `/play?map=katarina`.
+**Schalter unter der Bühne:** Solange die Winterkarte läuft (oder der Spieler sie selbst gewählt hat), steht in der
+Bedienleiste **❄ Winter: An/Aus**: ein Tipp wechselt zwischen Winter und normaler Karte. „Aus“ gilt dabei für
+diesen Winter; im nächsten kommt die Winterkarte wieder.
 
-Die drei Theme-Bilder sind das normale Kartenbild in anderen Farben (`scripts/make-theme-rift.py`), deshalb sitzen
-Symbole und Lane-Licht ohne eigene Geometrie. Das Licht auf der gerollten Lane ist bei Blood Moon rot, bei High Noon
-glutorange, bei Katarina grün; ein Gold-Roll bleibt gold. Die kleinen Vorschaubilder der Kartenwahl liegen in
-`public/assets/rift/thumbs/` (Ausschnitte der großen Bilder; nach einem neuen Bild neu ausschneiden und das `?v=` in
-`mappicker.js` erhöhen).
+**Was „Automatisch“ zeigt, bestimmst du:** in der Verwaltung unter **Patch-Check → Karte** (Automatisch, Winter,
+Normal). Zum Ansehen ohne Umstellen: `/play?map=winter` oder `/play?map=classic`.
 
-Auf der Katarina-Karte hängen am Fuß der Bühne zwei gerahmte Bilder: Mercenary Katarina und Bilgewater Katarina (am
-Handy nur das erste, klein oben rechts). Das sind Riots eigene Bilder; der Browser lädt sie wie jedes Champion-Bild
-direkt von Riots Server (`FIGURES` in `public/js/stage.js`), im Projekt liegt davon nichts. Lädt ein Bild nicht,
-verschwindet sein Rahmen. Das Zeichen auf den Bannern, auf dem Segel des Schiffs und auf den Rahmen (zwei gekreuzte
-Klingen in einem Ring) ist eine eigene Zeichnung. Es ist nicht das Noxus-Wappen: Riots Regeln für Fan-Projekte
-erlauben Logos und Markenzeichen nur mit schriftlicher Lizenz, deshalb kommt keines von Riot auf die Karte.
+Die kleinen Vorschaubilder der Kartenwahl liegen in `public/assets/rift/thumbs/` (Ausschnitte der großen Bilder; nach
+einem neuen Bild neu ausschneiden und das `?v=` in `mappicker.js` erhöhen).
+
+**Abgeschaltete Themes:** Vom 3. Dezember 2026 an gab es für ein paar Stunden drei weitere Karten (Blood Moon, High
+Noon, Katarina). Sie sind auf Wunsch des Betreibers wieder von der Seite genommen: Bilder, Auswahl, Farben des
+Lane-Lichts und die Modi in der Verwaltung. Ihre Bilder lassen sich mit `scripts/make-theme-rift.py` neu erzeugen;
+der Einbau steht im Git-Verlauf (Änderungen `259cc7d`, `9063447`, `31f66d1`).
 
 ## Streamer-Modus (OBS)
 

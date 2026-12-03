@@ -1,10 +1,11 @@
-// Map theme. Every player chooses the map the stage shows (the map picker, mappicker.js); the choice is kept in this
-// browser. Without a choice the map is "automatic": what the server says is up, which is the winter map while it is
-// winter on the Rift (it follows League's own winter map, see lib/maptheme.js) or a themed map the operator has put
-// up, and the classic map otherwise.
+// Map theme. There are two maps, the classic one and the winter map. Every player chooses what the stage shows: in
+// the map picker behind the gear (mappicker.js; kept in this browser), or with one tap on the switch under the stage
+// while the winter map is around. Without a choice the map is "automatic": what the server says is up, which is the
+// winter map while it is winter on the Rift (it follows League's own winter map, see lib/maptheme.js) or while the
+// operator has put it up, and the classic map otherwise.
 import { store } from './util.js';
 
-export const THEMES = ['classic', 'winter', 'bloodmoon', 'highnoon', 'katarina'];
+export const THEMES = ['classic', 'winter'];
 
 // Fallback only, if the server did not say: 1 December – 6 January.
 function winterByDate(now = new Date()) {
@@ -19,13 +20,19 @@ const forced = () => {
   const q = new URLSearchParams(location.search).get('map');
   return THEMES.includes(q) ? q : null;
 };
+const endPreview = () => {
+  const url = new URL(location.href);
+  if (!url.searchParams.has('map')) return;
+  url.searchParams.delete('map');
+  history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+};
 
 // The map that is up besides the classic one, if any.
 const special = (server) => {
   if (!server) return winterByDate() ? 'winter' : null;
   return THEMES.includes(server) && server !== 'classic' ? server : null;
 };
-// What an earlier "classic, please" belonged to: that winter, or that themed map (from before the map picker).
+// What a "classic, please" from the switch belongs to: this winter.
 const choiceKey = (theme) => (theme === 'winter' ? seasonId() : theme);
 
 // What "automatic" shows right now. server: the theme from /api/config (undefined if unknown).
@@ -46,14 +53,25 @@ export function mapTheme(server) {
   return pick === 'auto' ? autoTheme(server) : pick;
 }
 
-// value: 'auto' or one of THEMES. A choice also ends a preview from the address.
+// The map picker. value: 'auto' or one of THEMES. A choice also ends a preview from the address.
 export function setMapPick(value) {
   if (THEMES.includes(value)) store.set('ls_map_pick', value);
   else store.remove('ls_map_pick');
   store.remove('ls_map');
-  const url = new URL(location.href);
-  if (url.searchParams.has('map')) {
-    url.searchParams.delete('map');
-    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
-  }
+  endPreview();
+}
+
+// The switch under the stage: one tap between the winter map and the classic one. It is offered while the winter
+// map is around: while it is up, or while it is the player's own choice.
+export const winterOffered = (server) => special(server) === 'winter' || mapTheme(server) === 'winter';
+export function toggleWinter(server) {
+  const on = mapTheme(server) === 'winter';
+  if (special(server) === 'winter') {
+    // While the winter map is up: off means the classic map for this winter (next winter it comes again), on means
+    // what is up.
+    store.remove('ls_map_pick');
+    if (on) store.set('ls_map', { v: 'classic', s: choiceKey('winter') });
+    else store.remove('ls_map');
+    endPreview();
+  } else setMapPick(on ? 'auto' : 'winter'); // outside its season the winter map is the player's own choice
 }

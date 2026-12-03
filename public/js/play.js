@@ -10,8 +10,7 @@ import * as sfx from './sound.js';
 import { toast, errorToast, modal, closeModal, statusPill, checksHtml, timeText } from './ui.js';
 import { headlineHtml, crumbHtml, layoutHtml, loadoutHtml, actionsHtml, copyShare, ambience, art } from './result.js';
 import { state, champImg, setMe, refreshMe, connectFlow, navigate, bumpTracker } from './app.js';
-import { mapTheme } from './theme.js';
-import { mapPicker, MAP_ICON } from './mappicker.js';
+import { mapTheme, winterOffered, toggleWinter } from './theme.js';
 
 const SIZES = [2, 3, 4, 5];
 // Why a team seat is not scored.
@@ -123,7 +122,7 @@ export async function mount(root, { params }) {
         <button class="btn-roll js-roll" id="roll">${esc(t('roll'))}</button>
         <div class="dock-info">
           <span class="pool-line" id="pool-line"></span>
-          <span class="side-links"><button class="link-btn" id="reset">${esc(t('reset'))}</button><button class="link-btn" id="sound"></button><button class="link-btn" id="map" aria-haspopup="dialog"></button></span>
+          <span class="side-links"><button class="link-btn" id="reset">${esc(t('reset'))}</button><button class="link-btn" id="sound"></button><button class="link-btn" id="winter" hidden></button></span>
         </div>
       </div>
       <p class="roles-hint" id="roles-hint" hidden></p>
@@ -245,13 +244,13 @@ export async function mount(root, { params }) {
     roleChip.setAttribute('aria-pressed', String(roleOnly && mode === 'solo'));
     $('#sound', root).textContent = `${t('sound')}: ${sfx.soundOn() ? t('on') : t('off')}`;
     $('#sound', root).setAttribute('aria-pressed', String(sfx.soundOn()));
-    // The map picker. (A map's name is too long for the bar: the button says "Map" with the sign of the map that is
-    // showing; the name is in its tooltip and label.)
-    const mapBtn = $('#map', root);
-    const showing = mapTheme(serverTheme);
-    mapBtn.textContent = `${MAP_ICON[showing]} ${t('theme.map')}`;
-    mapBtn.title = t(`theme.${showing}`);
-    mapBtn.setAttribute('aria-label', `${t('map.title')} (${t(`theme.${showing}`)})`);
+    // The winter map: one tap between it and the classic map, offered while the winter map is around. (The map
+    // picker behind the gear has the same choice, and "automatic".)
+    const winter = $('#winter', root);
+    winter.hidden = !winterOffered(serverTheme);
+    const winterOn = mapTheme(serverTheme) === 'winter';
+    winter.textContent = `❄ ${t('theme.winter')}: ${winterOn ? t('on') : t('off')}`;
+    winter.setAttribute('aria-pressed', String(winterOn));
     // Role choice: solo, local team, or the host of a room (members only watch).
     const pick = canPick();
     const all = pools.size === POSITIONS.length;
@@ -1224,7 +1223,11 @@ export async function mount(root, { params }) {
   const closePlanInfo = (e) => { if (planGroup.classList.contains('open') && (!planGroup.contains(e.target) || planPop.contains(e.target))) planInfo(false); };
   document.addEventListener('click', closePlanInfo);
   $('#sound', root).addEventListener('click', () => { sfx.setSound(!sfx.soundOn()); syncControls(); });
-  $('#map', root).addEventListener('click', () => mapPicker(serverTheme));
+  $('#winter', root).addEventListener('click', () => {
+    toggleWinter(serverTheme);
+    stage.setTheme(mapTheme(serverTheme));
+    syncControls();
+  });
   $('#reset', root).addEventListener('click', () => {
     if (animating) return;
     shift(() => {

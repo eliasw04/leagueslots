@@ -1,6 +1,8 @@
 """Blood Moon, High Noon and Katarina (in Bilgewater): the classic stage picture (rift.jpg, Riot's client artwork)
 regraded, with details drawn onto it. Same proportions and geometry as rift.jpg, so everything on the stage keeps
 its place (positions.js). (The winter stage is made by make-winter-stage.py.)
+These three themes are not on the site at present (taken down on 3 December 2026, see the README); the script is
+kept so that their pictures can be made again.
 Usage (needs numpy and Pillow): python3 scripts/make-theme-rift.py public/assets/rift/rift.jpg public/assets/rift [theme ...]
 Writes rift-bloodmoon.jpg, rift-highnoon.jpg and rift-katarina.jpg (1920 x 1080), or only the themes named
 (bloodmoon, highnoon, katarina). After a change raise their ?v= in public/js/stage.js.
