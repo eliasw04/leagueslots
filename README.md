@@ -247,6 +247,13 @@ glutorange, bei Katarina grün; ein Gold-Roll bleibt gold. Die kleinen Vorschaub
 `public/assets/rift/thumbs/` (Ausschnitte der großen Bilder; nach einem neuen Bild neu ausschneiden und das `?v=` in
 `mappicker.js` erhöhen).
 
+Auf der Katarina-Karte hängen am Fuß der Bühne zwei gerahmte Bilder: Mercenary Katarina und Bilgewater Katarina (am
+Handy nur das erste, klein oben rechts). Das sind Riots eigene Bilder; der Browser lädt sie wie jedes Champion-Bild
+direkt von Riots Server (`FIGURES` in `public/js/stage.js`), im Projekt liegt davon nichts. Lädt ein Bild nicht,
+verschwindet sein Rahmen. Das Zeichen auf den Bannern, auf dem Segel des Schiffs und auf den Rahmen (zwei gekreuzte
+Klingen in einem Ring) ist eine eigene Zeichnung. Es ist nicht das Noxus-Wappen: Riots Regeln für Fan-Projekte
+erlauben Logos und Markenzeichen nur mit schriftlicher Lizenz, deshalb kommt keines von Riot auf die Karte.
+
 ## Streamer-Modus (OBS)
 
 Angemeldete Spieler können im Zahnrad-Menü unter **Streamer-Modus** einen geheimen Link erzeugen und ihn in OBS als

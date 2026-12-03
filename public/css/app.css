@@ -1046,6 +1046,24 @@ body.drawer-open { overflow: hidden; }
 .katarina .roleball { border-color: #4ff0ac; box-shadow: 0 0 0 2px rgba(4, 40, 26, .5), 0 0 24px rgba(50, 225, 150, .9), inset 0 0 16px rgba(50, 225, 150, .5); }
 .katarina .shock { border-color: #4ff0ac; box-shadow: 0 0 0 2px rgba(4, 40, 26, .35), 0 0 26px rgba(50, 225, 150, .9), inset 0 0 18px rgba(50, 225, 150, .5); }
 .katarina .pillar { box-shadow: 0 0 calc(6px + 18px * var(--k, .5)) calc(1px + 3px * var(--k, .5)) rgba(60, 232, 160, .85); }
+/* Pictures at the foot of a themed stage (stage.js, FIGURES): Riot's own artwork in a plain frame, left and right
+   above the bar of controls. They belong to the stage, so they dim with it. */
+.board.rift3d > .figures { position: absolute; inset: 0; z-index: 2; pointer-events: none; transition: opacity .45s ease; }
+.board.roulette > .figures { opacity: .5; }
+.figure { position: absolute; bottom: 18cqh; width: 11cqw; margin: 0; color: var(--gold-2); background: #020706; border: 1px solid rgba(240, 199, 102, .7); border-radius: .45cqw; outline: 1px solid rgba(240, 199, 102, .2); outline-offset: .3cqw; box-shadow: 0 1.2cqw 3cqw rgba(0, 0, 0, .65); }
+.figure.f0 { left: 2.2cqw; transform: rotate(-1.6deg); }
+.figure.f1 { right: 2.2cqw; transform: rotate(1.6deg); }
+.figure img { display: block; width: 100%; aspect-ratio: 308 / 560; object-fit: cover; border-radius: inherit; }
+.figure::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, rgba(2, 8, 6, .28), transparent 22%, transparent 62%, rgba(2, 8, 6, .94)); }
+.figure figcaption { position: absolute; z-index: 1; left: 0; right: 0; bottom: .7cqw; padding: 0 .4cqw; text-align: center; color: var(--fg); font: 700 clamp(7px, .82cqw, 13px)/1.25 var(--body); letter-spacing: .12em; text-transform: uppercase; }
+.figure .crest { position: absolute; z-index: 1; left: 50%; top: 0; width: 2.3cqw; height: 2.3cqw; transform: translate(-50%, -50%); }
+/* a small stage (a phone, or the stage in the header of a result): one picture, small, in the upper right corner */
+@container (max-width: 760px) {
+  .figure { bottom: auto; top: 3.2cqw; width: 12.5cqw; transform: none; }
+  .figure.f0 { left: auto; right: 2.6cqw; transform: none; }
+  .figure.f1, .figure figcaption { display: none; }
+  .figure .crest { width: 3.4cqw; height: 3.4cqw; }
+}
 /* ---------- the map picker (mappicker.js) ---------- */
 .dialog.map-dialog { width: min(760px, 100%); }
 .map-lead { color: var(--fg-2); margin: 0 0 16px; }

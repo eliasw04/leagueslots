@@ -294,7 +294,7 @@ def katarina():
     def harbour(o, rng):
         """Left: a headland with a town piled up it and a light at its end. Right: a ship before the moon."""
         sil = canvas(); d = ImageDraw.Draw(sil); lights = canvas(); dl = ImageDraw.Draw(lights); cloth = canvas(); dc = ImageDraw.Draw(cloth); thin = canvas(); dt = ImageDraw.Draw(thin)
-        sails = canvas(); ds = ImageDraw.Draw(sails); lamps = []
+        sails = canvas(); ds = ImageDraw.Draw(sails); lamps = []; signs = []
         RX = [-10, 60, 120, 168, 200, 236, 284, 330, 384, 430]; RY = [324, 306, 288, 270, 258, 224, 198, 184, 180, 190]
         ridge = lambda x: np.interp(x, RX, RY)
         d.polygon(sp(list(zip(RX, RY)) + [(430, 480), (-10, 480)]), fill=255)
@@ -347,6 +347,7 @@ def katarina():
                     fy = (deck - mh * s * .09) if i == 0 else ys[i - 1] - 2.2 * s; fw = wd * .9 if i == 0 else widths[i - 1] * .96
                     foot = [(x + fw * s * f, fy - 3.2 * s * (1 - f * f)) for f in np.linspace(1, -1, 9)]
                     ds.polygon(sp([(x - wd * s, yv + 1 * s), (x + wd * s, yv + 1 * s)] + foot), fill=255)
+                    if i == 0 and mxo == 6: signs.append((x, (yv + fy) / 2 - 1 * s, 8.5 * s))      # the main sail carries the sign
             (mzx, mzt), (mnx, mnt), (fx, ft) = tops
             ds.polygon(sp([(fx + 3 * s, ft + 12 * s), (cx + 93 * s, wl - 30 * s), (fx + 6 * s, deck - 14 * s)]), fill=255)              # the jib
             ds.polygon(sp([(fx + 3 * s, ft + 34 * s), (cx + 72 * s, wl - 23 * s), (fx + 6 * s, deck - 9 * s)]), fill=255)
@@ -369,6 +370,11 @@ def katarina():
         o = over(o, blur(np.clip(1 - np.abs(yy - WL - 16) / 22, 0, 1) * (xx < 330), 4) * SEA, '#020806', .32)            # and so does the headland
         sm = soft(sails, .35) * FAR
         o = over(o, sm, ramp(np.clip(.2 + (yy - 200) / -260 + fbm(33) * .5, 0, 1), [C['sail'], C['sail_hi']]), .97)            # sails dark against the bright night
+        sign = canvas(); dsi = ImageDraw.Draw(sign)
+        for ex, ey, r in signs:
+            for sg in (-1, 1): dsi.line(sp([(ex - r * .85 * sg, ey - r), (ex + r * .85 * sg, ey + r)]), fill=255, width=max(2, int(r * K * .16)))
+            dsi.ellipse(sp([(ex - r * .5, ey - r * .5), (ex + r * .5, ey + r * .5)]), outline=255, width=max(2, int(r * K * .15)))
+        o = over(o, soft(sign, .3) * sm, '#86cfa8', .62)                                                        # painted on the cloth
         o = over(o, solid, shade, .97)
         def rim(m, k): return np.clip(m - np.roll(m, (K, -2 * K), (0, 1)), 0, 1) * k                                          # the moon catches upper right edges
         falloff = np.clip(1 - np.hypot(xx - MX, yy - MY) / 1000, .12, 1)
@@ -427,7 +433,8 @@ def katarina():
         for x in (501, 556, 611, 666):
             dc.polygon(sp([(x - 7, 489), (x + 7, 489), (x + 7, 546), (x + 3.5, 541), (x, 547), (x - 3.5, 541), (x - 7, 546)]), fill=255); dfo.rectangle(sp([(x + 1, 489), (x + 7, 544)]), fill=255)
             dfo.rectangle(sp([(x - 7, 497), (x + 7, 499.5)]), fill=255); dfo.rectangle(sp([(x - 7, 532), (x + 7, 534.5)]), fill=255)
-            dmk.polygon(sp([(x, 526), (x - 1.6, 512), (x, 508), (x + 1.6, 512)]), fill=255); dmk.line(sp([(x - 3.4, 511), (x + 3.4, 511)]), fill=255, width=K); dmk.line(sp([(x, 511), (x, 505)]), fill=255, width=K)   # a plain blade, point down
+            for sg in (-1, 1): dmk.line(sp([(x - 4.4 * sg, 506), (x + 4.4 * sg, 526)]), fill=255, width=K + 1); dmk.line(sp([(x - 5.6 * sg, 510.5), (x - 2.2 * sg, 508.4)]), fill=255, width=K)   # the map's own sign: two crossed blades ...
+            dmk.ellipse(sp([(x - 3.1, 512.9), (x + 3.1, 519.1)]), outline=255, width=K + 1)                                                    # ... in a ring
         cl = soft(cloth); o = over(o, arr(poles), '#0c0a08', .9); o = over(o, cl, C['cloth'], .96); o = over(o, arr(fold) * cl, C['cloth2'], .55); o = over(o, soft(mark, .25), '#cfe9d6', .8)
         # where the middle lane crosses the river: a ship's wheel whose spokes are blades; the Mid badge sits on its hub
         cu, cv = .508, .538; cx, cy = P(cu, cv)

@@ -23,8 +23,11 @@ a red moon, a bare branch, far towers. High Noon: scorched forests, dusty lanes,
 a small train on the middle lane, a low sun, a water tower, a wind pump, cacti. Katarina: Bilgewater at night in the
 green of her first look (Mercenary Katarina): a town piled up a headland with a light at its end, a ship before the
 moon, fog on the sea, the lanes as board walks, plain blades standing in them, a ship's wheel of blades where the
-middle lane crosses the river. The themes take their names and mood from Riot's skin lines and champion; no skin
-artwork, logo, crest or character is used. They are computed, not painted: fine for the
+middle lane crosses the river; on the banners and on the ship's main sail the map's own sign, two crossed blades in a
+ring (our drawing, not a crest of Riot's). The themes take their names and mood from Riot's skin lines and champion;
+no skin artwork, logo, crest or character is in these pictures. (The two framed pictures the page shows on the
+Katarina map are not part of the picture: the browser loads Riot's own artwork from Riot's server, see `FIGURES` in
+`public/js/stage.js`.) They are computed, not painted: fine for the
 stage's size, coarse when enlarged. Same proportions and geometry as `rift.jpg` (see `GEOMETRY` in
 `public/js/positions.js`). A player sees them when they pick them in the map picker, when the operator has put one
 up on the admin page (for everyone who has not picked), or with `?map=bloodmoon` / `?map=highnoon` / `?map=katarina`

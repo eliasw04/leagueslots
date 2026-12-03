@@ -7,7 +7,7 @@ import { modal, closeModal } from './ui.js';
 import { THEMES, mapPick, setMapPick, autoTheme } from './theme.js';
 
 // (assets are cached for a week: a changed thumbnail needs a new ?v= to show up at once)
-const thumb = (name) => `/assets/rift/thumbs/${name}.jpg?v=1`;
+const thumb = (name) => `/assets/rift/thumbs/${name}.jpg?v=2`;
 export const MAP_ICON = { classic: '◆', winter: '❄', bloodmoon: '☾', highnoon: '☀', katarina: '⚔' };
 
 // server: the theme from /api/config (undefined if unknown).
