@@ -115,7 +115,7 @@ function settingsMenu(btn) {
       <label class="set-lab" for="set-vol">${esc(t('set.volume'))} <b id="set-vol-val"></b></label>
       <input class="set-range" id="set-vol" type="range" min="0" max="100" step="5" value="${sfx.getVolume()}">
       <button class="set-more" data-act="map" role="menuitem">${MAPSIGN}${esc(t('map.title'))}</button>
-      ${state.me?.user ? `<button class="set-more" data-act="stream" role="menuitem">${CAST}${esc(t('stream.menu'))}</button>` : ''}
+      <button class="set-more" data-act="stream" role="menuitem">${CAST}${esc(t('stream.menu'))}</button>
     </div>`);
   const range = menu.querySelector('#set-vol');
   const show = () => {
@@ -143,9 +143,25 @@ const CAST = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke
 
 // Streamer mode: the player's secret link for the stream overlay (an OBS browser source). The server keeps only
 // the link's hash, so the link itself can be shown once, right after it was made (see lib/stream.js).
+// The entry in the settings menu is there for everyone, so the mode can be found; it needs a connected account.
 export async function streamDialog() {
   const u = state.me?.user;
-  if (!u) { connectFlow(); return; }
+  if (!u) {
+    // Not signed in: say what the mode is and what it needs. The overlay shows a player's own rank and games, so
+    // there is nothing to set up without an account; while the Riot sign-in is not open, the dialog says so.
+    const canConnect = state.config?.rsoEnabled || state.config?.devLinkEnabled;
+    const dlg = modal(`
+      <h2>${esc(t('stream.title'))}</h2>
+      <p style="color:var(--fg-2);margin:0 0 12px">${esc(t('stream.body'))}</p>
+      <p class="stream-note">${esc(t('stream.needAccount'))}</p>
+      ${canConnect ? '' : `<p class="stream-note">${esc(t('connect.unavailable'))}</p>`}
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">
+        ${canConnect ? `<button class="btn btn-gold btn-sm" id="stream-connect">${esc(t('connect.title'))}</button>` : ''}
+        <button class="btn btn-ghost btn-sm" data-close>${esc(t('close'))}</button>
+      </div>`, { label: t('stream.title') });
+    dlg.el.querySelector('#stream-connect')?.addEventListener('click', () => { closeModal(); connectFlow(); });
+    return;
+  }
   const dlg = modal(`
     <h2>${esc(t('stream.title'))}</h2>
     ${u.isTest ? `<p class="dev-banner">${esc(t('test'))}</p>` : ''}
