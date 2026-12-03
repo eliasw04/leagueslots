@@ -3,18 +3,14 @@
 re-encoded as JPEG. © Riot Games. Used under Riot's "Legal Jibber Jabber" policy for free fan projects;
 the required notice is in the site footer.
 
-`rift-winter.jpg`: the winter stage. Two pictures in one:
-- the surroundings (walls, cliffs, sky, the crystal of the red base) are the artwork above in a winter grade (snow,
-  a cold sky), made with `scripts/make-winter-rift.py` from the original `map-south.png`;
-- the field on top of the island is an aerial picture of the winter Summoner's Rift, laid on it in perspective by
-  `scripts/make-winter-stage.py`. The map is © Riot Games (same policy as above). The picture itself was supplied
-  by the site owner and is a frame published by a leaks channel: **its logo is in the picture (bottom centre of
-  the field) and has been left there on purpose.** It is a stand-in until a picture without a third party's mark is
-  at hand (best: one published by Riot); then run the script with that picture (see its header).
-
-When the picture changes, raise the `?v=` in `public/js/stage.js` (`ART`), because assets are cached for a week,
-and copy the geometry the script prints into `public/js/positions.js` (`WINTER`). Shown from 1 December to
-6 January (or as long as the game's own winter map is around, see `lib/maptheme.js`).
+`rift-winter.jpg`: the winter stage. It is `rift.jpg` (the artwork above, © Riot Games, same policy) under snow at
+night: the grade of `scripts/make-winter-rift.py` (snow on the ground and the firs, a frozen river, a cold sky),
+then `scripts/make-theme-rift.py` (theme `winter`) draws onto it what the real winter map shows: the turrets along the
+three lanes with their fires, the inhibitors at the mouths of the bases, the lanes as trodden paths, cracks in the ice
+and the pits of Baron and the Dragon, stars over the clouds. The walls, the tower under the blue base with its nexus
+and beam, and the red crystal are the artwork's own, so both bases match. Nothing in it comes from anywhere else, and
+there is no third party's mark in it. Same geometry as `rift.jpg`. Shown from 1 December to 6 January (or as long
+as the game's own winter map is around, see `lib/maptheme.js`).
 
 `rift-bloodmoon.jpg`, `rift-highnoon.jpg`, `rift-katarina.jpg`: the themed maps. All are `rift.jpg` (the artwork
 above, © Riot Games, same policy) regraded and drawn over by `scripts/make-theme-rift.py`: nothing in them comes from
