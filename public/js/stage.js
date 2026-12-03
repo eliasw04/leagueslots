@@ -57,6 +57,7 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
   const world = board.querySelector('.world');
   const show = board.querySelector('.show-layer');
   const snow = board.querySelector('.snow');
+  const reels = [board.querySelector('.reel-layer'), board.querySelector('.slots-layer')];
   if (onBadge) {
     board.classList.add('pickable');
     board.querySelector('.badges').addEventListener('click', (e) => {
@@ -426,7 +427,8 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       if (!ro) fit();
-      if (document.visibilityState === 'visible' && seen) {
+      // (while a reel spins the snow rests, faded out by the stylesheet: the frames belong to the reel then)
+      if (document.visibilityState === 'visible' && seen && !reels.some((el) => el.classList.contains('on'))) {
         if (w >= 300) { draw(dt, now); blank = false; } else if (!blank) { ctx.clearRect(0, 0, w, h); blank = true; }
       }
       requestAnimationFrame(frame);

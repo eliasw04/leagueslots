@@ -365,14 +365,23 @@ label.field { display: grid; gap: 6px; font: 700 13px/1 var(--body); letter-spac
     linear-gradient(90deg, transparent, rgba(240, 199, 102, .6) 22%, rgba(240, 199, 102, .6) 78%, transparent) bottom / 100% 1px no-repeat,
     linear-gradient(180deg, rgba(2, 7, 10, .8), rgba(4, 14, 18, .86) 50%, rgba(2, 7, 10, .8));
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent);
-  transition: box-shadow .5s ease;
+}
+/* The gold light of the window (a Gold roll charges with it, and keeps it): a layer of its own, lying between the
+   window's ground and the cards, that only fades in. (A shadow that grows would be painted anew on every frame,
+   just while the cards move slowly and every hitch shows.) */
+.rl-window::after {
+  content: ""; position: absolute; inset: 3.5% 0; pointer-events: none; opacity: 0; transition: opacity .5s ease; will-change: opacity;
+  box-shadow: 0 0 70px rgba(240, 199, 102, .34), inset 0 0 46px rgba(240, 199, 102, .2);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent);
 }
 .reel-frame {
-  position: absolute; inset: 0; overflow: hidden;
+  position: absolute; inset: 0; z-index: 1; overflow: hidden;
   -webkit-mask-image: linear-gradient(90deg, transparent, rgba(0, 0, 0, .3) 10%, #000 31%, #000 69%, rgba(0, 0, 0, .3) 90%, transparent);
   mask-image: linear-gradient(90deg, transparent, rgba(0, 0, 0, .3) 10%, #000 31%, #000 69%, rgba(0, 0, 0, .3) 90%, transparent);
 }
-.reel-strip { position: absolute; top: 0; bottom: 0; left: 0; display: flex; align-items: flex-start; gap: var(--gap); padding: 0; will-change: transform; }
+.reel-strip { position: absolute; top: 0; bottom: 0; left: 0; display: flex; align-items: flex-start; gap: var(--gap); padding: 0; will-change: transform, filter; }
+/* the cards of the drum turn and dim on every frame: each is a layer of its own from the start (see writeDrum in reel.js) */
+.reel-layer:not(.plain) .reel-strip .reel-cell { will-change: transform, opacity; }
 .reel-cell { flex: none; width: var(--cell); height: var(--cell); border-radius: 10px; overflow: hidden; border: 1px solid rgba(39, 80, 90, .9); background: #0a1a1f; position: relative; }
 .reel-cell img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.1); }
 /* a card of the band: the champion's picture; the bar at its foot says normal (blue) or gold */
@@ -380,9 +389,9 @@ label.field { display: grid; gap: 6px; font: 700 13px/1 var(--body); letter-spac
 .reel-strip .reel-cell img { object-position: 50% 18%; display: block; }
 .reel-cell.win { border: 2px solid var(--cyan); box-shadow: 0 0 22px var(--cyan-glow); animation: winpulse .9s ease-in-out 2; }
 .reel-layer.gold .reel-cell.win { border-color: var(--gold-2); box-shadow: 0 0 30px var(--gold-glow); }
-.reel-layer.charging .rl-window::before { animation: goldcharge 1.5s ease-in forwards; }
-@keyframes goldcharge { to { box-shadow: 0 0 60px rgba(240, 199, 102, .3), inset 0 0 40px rgba(240, 199, 102, .16); } }
-.reel-layer.gold .rl-window::before { box-shadow: 0 0 70px rgba(240, 199, 102, .34), inset 0 0 46px rgba(240, 199, 102, .2); }
+.reel-layer.charging .rl-window::after { animation: goldcharge 1.5s ease-in forwards; }
+@keyframes goldcharge { to { opacity: .86; } }
+.reel-layer.gold .rl-window::after { opacity: 1; }
 .reel-layer.gold .reel-cell.win::after {
   content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 3;
   background: linear-gradient(115deg, transparent 30%, rgba(255, 240, 184, .55) 46%, transparent 62%);
@@ -895,9 +904,11 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .dock .seg.sizes[hidden] { display: none; }
 .btn-roll { position: relative; overflow: hidden; }
 .btn-roll::after { content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 26%; pointer-events: none;
-  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .55), transparent); transform: skewX(-18deg); animation: rollsheen 4.5s ease-in-out infinite; }
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .55), transparent); transform: skewX(-18deg); will-change: transform; animation: rollsheen 4.5s ease-in-out infinite; }
 .btn-roll:disabled::after { animation: none; }
-@keyframes rollsheen { 0%, 70% { left: -40%; } 100% { left: 130%; } }
+.arena:has(.reel-layer.on, .slots-layer.on) .btn-roll::after { animation: none; } /* (while a reel spins the frames belong to it) */
+/* (moved by transform, which costs no layout: 654 % of its own width is the button's width and a bit, as before) */
+@keyframes rollsheen { 0%, 70% { transform: translateX(0) skewX(-18deg); } 100% { transform: translateX(654%) skewX(-18deg); } }
 .dock .btn-roll { min-width: 260px; min-height: 58px; }
 .dock-info { display: grid; gap: 6px; justify-items: start; }
 .pool-line { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 15px; }
@@ -1004,7 +1015,9 @@ body.drawer-open { overflow: hidden; }
 .team-row .details { display: grid; gap: 10px; }
 
 /* ---------- winter theme ---------- */
-.board.rift3d .snow { z-index: 2; width: 100%; height: 100%; pointer-events: none; }
+.board.rift3d .snow { z-index: 2; width: 100%; height: 100%; pointer-events: none; transition: opacity .35s ease; }
+/* while a reel spins the snow rests (stage.js) and is out of sight */
+.board.rift3d:has(.reel-layer.on, .slots-layer.on) > .snow { opacity: 0; }
 .board.rift3d:not(.winter) .snow, .stage-slot.mini .snow { display: none; }
 .board.rift3d.winter { background: #030712; border-color: rgba(190, 225, 255, .42); }
 .board.rift3d.winter::after { background: radial-gradient(ellipse at 50% 44%, transparent 46%, rgba(3, 8, 20, .72) 100%); }

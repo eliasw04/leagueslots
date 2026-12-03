@@ -59,9 +59,12 @@ function curve(ts, ps, endSlope = null) {
 }
 
 // Seconds since the roll started, by the wall clock (used when no sound is playing).
+// A clock is asked once per frame and is given the frame's own time (the time requestAnimationFrame hands to its
+// callback). That time advances evenly from frame to frame; the moment the callback happens to run does not, and
+// a reel placed by it moves a little more in one frame and a little less in the next.
 export function wallClock() {
   const t0 = performance.now();
-  return () => (performance.now() - t0) / 1000;
+  return (now = performance.now()) => Math.max(0, (now - t0) / 1000);
 }
 
 const pickFrom = (pool) => pool[Math.floor(Math.random() * pool.length)];
@@ -152,6 +155,8 @@ const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // The visible cards stand in a gentle curve: the one under the marker is a little bigger, the ones towards the
 // edges are turned away slightly and dimmer. (Only what changed is written, so cards that stand still cost nothing.)
+// Every card of the drum is a layer of its own from the start (will-change in the stylesheet): a card that gets
+// its first turn while the reel spins would otherwise be laid out and painted again in that very frame.
 function writeDrum(cells, x, W, cell, pitch) {
   const first = Math.max(0, Math.floor(-x / pitch) - 1);
   const last = Math.min(cells.length - 1, Math.ceil((W - x) / pitch) + 1);
@@ -295,12 +300,12 @@ export function mountReel(layer, { pool, winner, cards, goldRate = 0.1, head = n
         layer.classList.add('done');
         resolve(win);
       };
-      const step = () => {
+      const step = (frameTime) => {
         if (skip?.skipped) { finish(); return; }
-        const t = clock();
+        const t = clock(frameTime);
         if (t >= TIMELINE.reveal) { finish(); return; }
         at = pos(t);
-        if (fancy && tooSlow(performance.now())) {
+        if (fancy && tooSlow(frameTime)) {
           // this device cannot keep up: a plain strip from here on
           fancy = false;
           goPlain();
@@ -401,9 +406,9 @@ export function runSlots(layer, { columns, cards, skip, clock = wallClock(), onT
   sizes?.observe(layer);
   return new Promise((resolve) => {
     let lastTick = -1;
-    const step = () => {
+    const step = (frameTime) => {
       const skipped = Boolean(skip?.skipped);
-      const t = skipped ? Infinity : clock();
+      const t = skipped ? Infinity : clock(frameTime);
       for (let i = 0; i < cols.length; i++) {
         const c = cols[i];
         if (c.done) continue;

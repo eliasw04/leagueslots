@@ -355,26 +355,37 @@ export function roleHit({ light = false } = {}) {
 // and is only kept in line with the sound: `lead` is how far the sound is ahead of the wall clock, read at the
 // moments the audio clock steps. If the audio clock stalls (the browser suspended audio), the wall clock goes on
 // alone.
+//
+// The clock is asked once per frame, with the frame's own time (see wallClock in reel.js): the reel is placed by
+// that even time, not by the moment the code happens to run. And a corrected `lead` is not jumped to: the reel
+// closes the gap over the next frames, a few per cent faster or slower, so no single frame moves visibly more.
 export function rollClock(sample) {
   const p0 = performance.now();
-  if (!sample) return () => (performance.now() - p0) / 1000;
-  let lead = null; let lastAudio = -Infinity; let lastStep = p0; let alone = false; let out = 0;
-  return () => {
-    const now = performance.now();
-    const wall = (now - p0) / 1000;
+  if (!sample) return (frame = performance.now()) => Math.max(0, (frame - p0) / 1000);
+  let lead = null; let used = null; let lastAudio = -Infinity; let lastStep = p0; let alone = false; let out = 0; let prev = null;
+  return (frame = performance.now()) => {
+    const now = performance.now(); // the audio clock is read now, so it is compared with now
     if (!alone) {
       const a = sample.time();
       if (a > lastAudio) {
         // Just after a step the audio clock is exact; between steps it lags. So the largest lead seen is the
         // true one: follow it up quickly, and come down only when the sound is clearly behind (a glitch).
-        const d = a - wall;
+        const d = a - (now - p0) / 1000;
         if (lead === null) lead = d;
         else if (d > lead) lead += (d - lead) * 0.5;
         else if (d < lead - 0.03) lead += (d - lead + 0.03) * 0.1;
         lastAudio = a; lastStep = now;
       } else if (now - lastStep > 300) alone = true;
     }
-    out = Math.max(out, wall + (lead ?? 0)); // never backwards
+    const dt = prev === null ? 0 : Math.min(0.1, Math.max(0, (frame - prev) / 1000));
+    prev = frame;
+    if (used === null) used = lead ?? 0;
+    else if (lead !== null) {
+      const gap = lead - used;
+      if (Math.abs(gap) > 0.08) used = lead;                       // far apart (the sound stalled): one cut
+      else used += Math.max(-dt * 0.06, Math.min(dt * 0.06, gap)); // else at most 6 % faster or slower
+    }
+    out = Math.max(out, (frame - p0) / 1000 + used); // never backwards
     return out;
   };
 }
