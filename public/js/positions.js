@@ -58,7 +58,7 @@ const WINTER = {
   laneWidth: 4.2,
 };
 // (Blood Moon and High Noon are the classic picture in other colours: everything sits where it sits there)
-const GEOMETRY = { classic: CLASSIC, winter: WINTER, bloodmoon: CLASSIC, highnoon: CLASSIC };
+const GEOMETRY = { classic: CLASSIC, winter: WINTER, bloodmoon: CLASSIC, highnoon: CLASSIC, katarina: CLASSIC };
 export const geometry = (theme) => GEOMETRY[theme] || CLASSIC;
 
 // Lolalytics lane names (existing build links are kept).

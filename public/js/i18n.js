@@ -199,12 +199,15 @@ const en = {
   'spin.goldShort': 'Gold',
   'theme.winter': 'Winter',
   'theme.bloodmoon': 'Blood Moon', 'theme.highnoon': 'High Noon', 'theme.map': 'Map',
+  'theme.classic': 'Classic', 'theme.katarina': 'Katarina',
+  'map.title': 'Choose your map', 'map.auto': 'Automatic', 'map.autoNote': 'now: {map}',
+  'map.body': 'Your choice is saved in this browser. Automatic shows what is up: the winter map in winter, or the site’s current theme.',
   'adm.map.title': 'Map',
   'adm.map.hint': 'The stage follows League’s winter map: every day during the holiday weeks LeagueSlots looks into the game files for a winter variant of Summoner’s Rift. Without a signal the calendar decides (1 December – 6 January).',
   'adm.map.now': 'Shown right now',
   'adm.map.winter': 'Winter map',
   'adm.map.classic': 'Classic map',
-  'adm.map.bloodmoon': '☾ Blood Moon map', 'adm.map.highnoon': '☀ High Noon map',
+  'adm.map.bloodmoon': '☾ Blood Moon map', 'adm.map.highnoon': '☀ High Noon map', 'adm.map.katarina': '⚔ Katarina map',
   'adm.map.why': 'Because',
   'adm.map.reason.manual': 'You set it',
   'adm.map.reason.game': 'The winter map is in the game',
@@ -220,8 +223,8 @@ const en = {
   'adm.map.mode.auto': 'Automatic',
   'adm.map.mode.winter': 'Winter',
   'adm.map.mode.classic': 'Classic',
-  'adm.map.mode.bloodmoon': 'Blood Moon', 'adm.map.mode.highnoon': 'High Noon',
-  'adm.map.themedHint': 'Blood Moon and High Noon stay up until you pick something else; visitors can switch back to the classic map.',
+  'adm.map.mode.bloodmoon': 'Blood Moon', 'adm.map.mode.highnoon': 'High Noon', 'adm.map.mode.katarina': 'Katarina',
+  'adm.map.themedHint': 'Blood Moon, High Noon and Katarina stay up until you pick something else. This is what visitors see who have not picked a map themselves (the map picker).',
   'adm.map.modeHint': 'Riot gives no official signal. If the automatic choice is ever wrong, set the map here; it applies within a minute.',
 };
 
@@ -415,12 +418,15 @@ const de = {
   'spin.goldShort': 'Gold',
   'theme.winter': 'Winter',
   'theme.bloodmoon': 'Blood Moon', 'theme.highnoon': 'High Noon', 'theme.map': 'Karte',
+  'theme.classic': 'Normal', 'theme.katarina': 'Katarina',
+  'map.title': 'Karte wählen', 'map.auto': 'Automatisch', 'map.autoNote': 'derzeit: {map}',
+  'map.body': 'Deine Wahl gilt für diesen Browser. „Automatisch“ zeigt, was gerade läuft: im Winter die Winterkarte oder das aktuelle Thema der Seite.',
   'adm.map.title': 'Karte',
   'adm.map.hint': 'Die Bühne folgt der Winterkarte in League: In den Winterwochen schaut LeagueSlots täglich in die Spieldateien, ob es dort eine Winter-Variante von Summoner’s Rift gibt. Ohne Signal entscheidet der Kalender (1. Dezember – 6. Januar).',
   'adm.map.now': 'Wird gerade gezeigt',
   'adm.map.winter': 'Winterkarte',
   'adm.map.classic': 'Normale Karte',
-  'adm.map.bloodmoon': '☾ Blood-Moon-Karte', 'adm.map.highnoon': '☀ High-Noon-Karte',
+  'adm.map.bloodmoon': '☾ Blood-Moon-Karte', 'adm.map.highnoon': '☀ High-Noon-Karte', 'adm.map.katarina': '⚔ Katarina-Karte',
   'adm.map.why': 'Grund',
   'adm.map.reason.manual': 'Von dir festgelegt',
   'adm.map.reason.game': 'Winterkarte ist im Spiel',
@@ -436,8 +442,8 @@ const de = {
   'adm.map.mode.auto': 'Automatisch',
   'adm.map.mode.winter': 'Winter',
   'adm.map.mode.classic': 'Normal',
-  'adm.map.mode.bloodmoon': 'Blood Moon', 'adm.map.mode.highnoon': 'High Noon',
-  'adm.map.themedHint': 'Blood Moon und High Noon bleiben, bis du etwas anderes wählst; Besucher können zur normalen Karte zurückschalten.',
+  'adm.map.mode.bloodmoon': 'Blood Moon', 'adm.map.mode.highnoon': 'High Noon', 'adm.map.mode.katarina': 'Katarina',
+  'adm.map.themedHint': 'Blood Moon, High Noon und Katarina bleiben, bis du etwas anderes wählst. Das sehen Besucher, die selbst keine Karte gewählt haben (Kartenwahl).',
   'adm.map.modeHint': 'Riot gibt kein offizielles Signal. Sollte die Automatik einmal danebenliegen, stell die Karte hier fest ein; das gilt nach spätestens einer Minute.',
 };
 
@@ -585,6 +591,9 @@ const es = {
   'spin.goldShort': 'Oro',
   'theme.winter': 'Invierno',
   'theme.bloodmoon': 'Blood Moon', 'theme.highnoon': 'High Noon', 'theme.map': 'Mapa',
+  'theme.classic': 'Clásico', 'theme.katarina': 'Katarina',
+  'map.title': 'Elige tu mapa', 'map.auto': 'Automático', 'map.autoNote': 'ahora: {map}',
+  'map.body': 'Tu elección se guarda en este navegador. «Automático» muestra lo que toca: el mapa de invierno en invierno o el tema actual del sitio.',
 };
 
 const fr = {
@@ -731,6 +740,9 @@ const fr = {
   'spin.goldShort': 'Or',
   'theme.winter': 'Hiver',
   'theme.bloodmoon': 'Blood Moon', 'theme.highnoon': 'High Noon', 'theme.map': 'Carte',
+  'theme.classic': 'Classique', 'theme.katarina': 'Katarina',
+  'map.title': 'Choisis ta carte', 'map.auto': 'Automatique', 'map.autoNote': 'actuellement : {map}',
+  'map.body': 'Ton choix est enregistré dans ce navigateur. « Automatique » affiche ce qui est en cours : la carte d’hiver en hiver ou le thème actuel du site.',
 };
 
 const zh = {
@@ -861,6 +873,9 @@ const zh = {
   'spin.goldShort': '金色',
   'theme.winter': '冬季',
   'theme.bloodmoon': 'Blood Moon', 'theme.highnoon': 'High Noon', 'theme.map': '地图',
+  'theme.classic': '经典', 'theme.katarina': '卡特琳娜',
+  'map.title': '选择地图', 'map.auto': '自动', 'map.autoNote': '当前：{map}',
+  'map.body': '你的选择保存在此浏览器中。“自动”显示当前的地图：冬季为冬季地图，或网站当前的主题。',
 };
 
 const ja = {
@@ -995,6 +1010,9 @@ const ja = {
   'spin.goldShort': 'ゴールド',
   'theme.winter': '冬',
   'theme.bloodmoon': 'Blood Moon', 'theme.highnoon': 'High Noon', 'theme.map': 'マップ',
+  'theme.classic': 'クラシック', 'theme.katarina': 'カタリナ',
+  'map.title': 'マップを選ぶ', 'map.auto': '自動', 'map.autoNote': '現在：{map}',
+  'map.body': '選んだマップはこのブラウザに保存されます。「自動」はその時のマップ（冬は冬マップ、またはサイトの現在のテーマ）を表示します。',
 };
 
 const ko = {
@@ -1128,6 +1146,9 @@ const ko = {
   'spin.goldShort': '골드',
   'theme.winter': '겨울',
   'theme.bloodmoon': 'Blood Moon', 'theme.highnoon': 'High Noon', 'theme.map': '맵',
+  'theme.classic': '클래식', 'theme.katarina': '카타리나',
+  'map.title': '맵 선택', 'map.auto': '자동', 'map.autoNote': '현재: {map}',
+  'map.body': '선택은 이 브라우저에 저장됩니다. ‘자동’은 지금 적용 중인 맵을 보여 줍니다: 겨울에는 겨울 맵, 또는 사이트의 현재 테마.',
 };
 
 const DICT = { en, de, es, fr, zh, ja, ko };

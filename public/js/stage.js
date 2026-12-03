@@ -13,6 +13,7 @@ import { esc, reduceMotion, sleep } from './util.js';
 const ART = {
   classic: '/assets/rift/rift.jpg', winter: '/assets/rift/rift-winter.jpg?v=4',
   bloodmoon: '/assets/rift/rift-bloodmoon.jpg?v=1', highnoon: '/assets/rift/rift-highnoon.jpg?v=1',
+  katarina: '/assets/rift/rift-katarina.jpg?v=1',
 };
 
 export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
@@ -439,7 +440,7 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     }
     board.querySelector('.laneflash').innerHTML = POSITIONS.map((p) => laneLight(G, p, 'normal', 'flash')).join('');
     if (lit.length) setLanes(lit);
-    for (const cls of ['winter', 'bloodmoon', 'highnoon']) board.classList.toggle(cls, name === cls);
+    for (const cls of ['winter', 'bloodmoon', 'highnoon', 'katarina']) board.classList.toggle(cls, name === cls);
     const art = board.querySelector('.rift-art');
     if (!art.src.endsWith(ART[name])) art.src = ART[name];
     snowRun++; // stops a running snowfall

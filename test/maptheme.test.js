@@ -38,6 +38,7 @@ test('the admin choice wins', () => {
   // the themed maps only ever come up because the operator picked them, whatever the season or the game says
   assert.deepEqual(decideTheme({ mode: 'bloodmoon', now: at('2026-12-24'), signal: signal({ okAt: '2026-12-24T05:00:00Z', winter: ['Winter_SR'], seenSeason: '2026' }) }), { theme: 'bloodmoon', reason: 'manual' });
   assert.deepEqual(decideTheme({ mode: 'highnoon', now: at('2026-07-01') }), { theme: 'highnoon', reason: 'manual' });
+  assert.deepEqual(decideTheme({ mode: 'katarina', now: at('2026-07-01') }), { theme: 'katarina', reason: 'manual' });
   assert.equal(decideTheme({ mode: 'summer', now: at('2026-07-01') }).theme, 'classic', 'an unknown mode is no mode');
 });
 
@@ -116,7 +117,7 @@ test('the site config carries the theme, and the admin can set it', async () => 
   const admin = login.setCookie.map((c) => c.split(';')[0]).find((c) => c.startsWith('ls_admin='));
   assert.equal((await call('PUT', 'admin/map-theme', { body: { mode: 'winter' } })).status, 401, 'admins only');
 
-  for (const mode of ['winter', 'classic', 'bloodmoon', 'highnoon']) {
+  for (const mode of ['winter', 'classic', 'bloodmoon', 'highnoon', 'katarina']) {
     const set = await call('PUT', 'admin/map-theme', { cookie: admin, body: { mode } });
     assert.deepEqual([set.body.mode, set.body.theme, set.body.reason], [mode, mode, 'manual']);
     assert.equal((await call('GET', 'config')).body.mapTheme, mode);

@@ -3,6 +3,7 @@ import { api, setApiLang } from './api.js';
 import { t, setLang, detectLang, LANGS, getLang } from './i18n.js';
 import { $, esc, html, store, emit, on, fmtNum, patchName } from './util.js';
 import { toast, errorToast, modal, closeModal } from './ui.js';
+import { mapPicker } from './mappicker.js';
 import * as sfx from './sound.js';
 
 export const state = { config: null, me: null, static: null, champs: new Map() };
@@ -113,6 +114,7 @@ function settingsMenu(btn) {
       <div class="set-langs" role="group" aria-labelledby="set-lang">${LANGS.map((l) => `<button role="menuitemradio" aria-checked="${l.code === getLang()}" data-lang="${l.code}"><span class="flag">${l.flag}</span>${esc(l.name)}</button>`).join('')}</div>
       <label class="set-lab" for="set-vol">${esc(t('set.volume'))} <b id="set-vol-val"></b></label>
       <input class="set-range" id="set-vol" type="range" min="0" max="100" step="5" value="${sfx.getVolume()}">
+      <button class="set-more" data-act="map" role="menuitem">${MAPSIGN}${esc(t('map.title'))}</button>
       ${state.me?.user ? `<button class="set-more" data-act="stream" role="menuitem">${CAST}${esc(t('stream.menu'))}</button>` : ''}
     </div>`);
   const range = menu.querySelector('#set-vol');
@@ -131,8 +133,11 @@ function settingsMenu(btn) {
     const b = e.target.closest('[data-lang]');
     if (b) { menu.remove(); changeLang(b.dataset.lang); }
     if (e.target.closest('[data-act="stream"]')) { menu.remove(); streamDialog(); }
+    if (e.target.closest('[data-act="map"]')) { menu.remove(); mapPicker(state.config?.mapTheme); }
   });
 }
+
+const MAPSIGN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4z"/><path d="M9 4v14M15 6v14"/></svg>';
 
 const CAST = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/><circle cx="12" cy="11" r="2.2"/></svg>';
 

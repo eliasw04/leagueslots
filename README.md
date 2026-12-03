@@ -230,14 +230,22 @@ Spieler jede Bedingung mit ✓/✗ und Begründung.
 
 ## Karten-Themes
 
-Die Bühne kennt vier Karten: die normale, die Winterkarte (kommt von selbst, siehe `lib/maptheme.js`) und die beiden
-Themes **Blood Moon** und **High Noon**. Die Themes kommen nie von selbst: Du stellst sie in der Verwaltung unter
-**Patch-Check → Karte** ein, und sie bleiben, bis du etwas anderes wählst. Besucher können über den Schalter in der
-Bedienleiste zur normalen Karte zurück. Zum Ansehen ohne Umstellen: `/play?map=bloodmoon` oder `/play?map=highnoon`.
+Die Bühne kennt fünf Karten: die normale, die Winterkarte (kommt von selbst, siehe `lib/maptheme.js`) und die
+Themes **Blood Moon**, **High Noon** und **Katarina** (Bilgewater bei Nacht, in ihrem Grün).
 
-Beide Bilder sind das normale Kartenbild in anderen Farben (`scripts/make-theme-rift.py`), deshalb sitzen Symbole und
-Lane-Licht ohne eigene Geometrie. Das Licht auf der gerollten Lane ist bei Blood Moon rot, bei High Noon glutorange;
-ein Gold-Roll bleibt gold.
+**Kartenwahl:** Jeder Spieler wählt seine Karte selbst, über **Karte** in der Bedienleiste unter der Bühne oder über
+das Zahnrad in der Menüleiste (`public/js/mappicker.js`). Die Wahl liegt nur in seinem Browser (`ls_map_pick`), nicht
+auf dem Server. „Automatisch“ ist die Voreinstellung und zeigt, was gerade läuft.
+
+**Was „Automatisch“ zeigt, bestimmst du:** in der Verwaltung unter **Patch-Check → Karte**. Die Themes kommen nie von
+selbst; was du dort einstellst, bleibt, bis du etwas anderes wählst. Zum Ansehen ohne Umstellen:
+`/play?map=bloodmoon`, `/play?map=highnoon` oder `/play?map=katarina`.
+
+Die drei Theme-Bilder sind das normale Kartenbild in anderen Farben (`scripts/make-theme-rift.py`), deshalb sitzen
+Symbole und Lane-Licht ohne eigene Geometrie. Das Licht auf der gerollten Lane ist bei Blood Moon rot, bei High Noon
+glutorange, bei Katarina grün; ein Gold-Roll bleibt gold. Die kleinen Vorschaubilder der Kartenwahl liegen in
+`public/assets/rift/thumbs/` (Ausschnitte der großen Bilder; nach einem neuen Bild neu ausschneiden und das `?v=` in
+`mappicker.js` erhöhen).
 
 ## Streamer-Modus (OBS)
 

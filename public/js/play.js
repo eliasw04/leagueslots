@@ -10,7 +10,8 @@ import * as sfx from './sound.js';
 import { toast, errorToast, modal, closeModal, statusPill, checksHtml, timeText } from './ui.js';
 import { headlineHtml, crumbHtml, layoutHtml, loadoutHtml, actionsHtml, copyShare, ambience, art } from './result.js';
 import { state, champImg, setMe, refreshMe, connectFlow, navigate, bumpTracker } from './app.js';
-import { mapTheme, setMapTheme, themeChoice, themeOffered } from './theme.js';
+import { mapTheme } from './theme.js';
+import { mapPicker, MAP_ICON } from './mappicker.js';
 
 const SIZES = [2, 3, 4, 5];
 // Why a team seat is not scored.
@@ -112,7 +113,7 @@ export async function mount(root, { params }) {
         <button class="btn-roll js-roll" id="roll">${esc(t('roll'))}</button>
         <div class="dock-info">
           <span class="pool-line" id="pool-line"></span>
-          <span class="side-links"><button class="link-btn" id="reset">${esc(t('reset'))}</button><button class="link-btn" id="sound"></button><button class="link-btn" id="winter" hidden></button></span>
+          <span class="side-links"><button class="link-btn" id="reset">${esc(t('reset'))}</button><button class="link-btn" id="sound"></button><button class="link-btn" id="map" aria-haspopup="dialog"></button></span>
         </div>
       </div>
       <p class="roles-hint" id="roles-hint" hidden></p>
@@ -234,16 +235,13 @@ export async function mount(root, { params }) {
     roleChip.setAttribute('aria-pressed', String(roleOnly && mode === 'solo'));
     $('#sound', root).textContent = `${t('sound')}: ${sfx.soundOn() ? t('on') : t('off')}`;
     $('#sound', root).setAttribute('aria-pressed', String(sfx.soundOn()));
-    // The map that is up besides the classic one (winter in its season, or a themed map): offered while it is up.
-    const winter = $('#winter', root);
-    winter.hidden = !themeChoice(serverTheme);
-    const other = themeOffered(serverTheme);
-    // (a themed map's name is too long for the bar: the button says "Map", the name is in its tooltip and label)
-    const state = mapTheme(serverTheme) === other ? t('on') : t('off');
-    winter.textContent = `${{ winter: '❄', bloodmoon: '☾', highnoon: '☀' }[other]} ${t(other === 'winter' ? 'theme.winter' : 'theme.map')}: ${state}`;
-    winter.title = other === 'winter' ? '' : t(`theme.${other}`);
-    winter.setAttribute('aria-label', `${t(`theme.${other}`)}: ${state}`);
-    winter.setAttribute('aria-pressed', String(mapTheme(serverTheme) === other));
+    // The map picker. (A map's name is too long for the bar: the button says "Map" with the sign of the map that is
+    // showing; the name is in its tooltip and label.)
+    const mapBtn = $('#map', root);
+    const showing = mapTheme(serverTheme);
+    mapBtn.textContent = `${MAP_ICON[showing]} ${t('theme.map')}`;
+    mapBtn.title = t(`theme.${showing}`);
+    mapBtn.setAttribute('aria-label', `${t('map.title')} (${t(`theme.${showing}`)})`);
     // Role choice: solo, local team, or the host of a room (members only watch).
     const pick = canPick();
     const all = pools.size === POSITIONS.length;
@@ -1211,12 +1209,7 @@ export async function mount(root, { params }) {
   const closePlanInfo = (e) => { if (planGroup.classList.contains('open') && (!planGroup.contains(e.target) || planPop.contains(e.target))) planInfo(false); };
   document.addEventListener('click', closePlanInfo);
   $('#sound', root).addEventListener('click', () => { sfx.setSound(!sfx.soundOn()); syncControls(); });
-  $('#winter', root).addEventListener('click', () => {
-    const other = themeOffered(serverTheme);
-    setMapTheme(mapTheme(serverTheme) === other ? 'classic' : other, serverTheme);
-    stage.setTheme(mapTheme(serverTheme));
-    syncControls();
-  });
+  $('#map', root).addEventListener('click', () => mapPicker(serverTheme));
   $('#reset', root).addEventListener('click', () => {
     if (animating) return;
     shift(() => {
@@ -1335,6 +1328,7 @@ export async function mount(root, { params }) {
   });
 
   const offSound = on('sound', () => syncControls()); // (the volume slider in the settings turned the sound on)
+  const offMap = on('map', () => { stage.setTheme(mapTheme(serverTheme)); syncControls(); }); // (a map was picked)
   const offMe = on('me', () => {
     // The roll's own challenge stands in until the account data knows it. Once the account says that another
     // challenge is open, or none (it was decided, given up, or the player signed out), the roll's copy is out of
@@ -1359,6 +1353,7 @@ export async function mount(root, { params }) {
     for (const type of TOUCHES) window.removeEventListener(type, roomTouched, { capture: true });
     offMe();
     offSound();
+    offMap();
     offHome();
     endArrival();
     sfx.stopRoll();

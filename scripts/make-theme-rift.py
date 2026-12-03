@@ -1,11 +1,12 @@
-"""Blood Moon and High Noon: the classic stage picture (rift.jpg, Riot's client artwork) regraded, with details drawn
-onto it. Same proportions and geometry as rift.jpg, so everything on the stage keeps its place (positions.js).
+"""Blood Moon, High Noon and Katarina (in Bilgewater): the classic stage picture (rift.jpg, Riot's client artwork)
+regraded, with details drawn onto it. Same proportions and geometry as rift.jpg, so everything on the stage keeps
+its place (positions.js).
 Usage (needs numpy and Pillow): python3 scripts/make-theme-rift.py public/assets/rift/rift.jpg public/assets/rift
-Writes rift-bloodmoon.jpg and rift-highnoon.jpg (1920 x 1080). After a change raise their ?v= in public/js/stage.js.
+Writes rift-bloodmoon.jpg, rift-highnoon.jpg and rift-katarina.jpg (1920 x 1080). After a change raise their ?v= in public/js/stage.js.
 
 How it works: hue, saturation and brightness say what a pixel is (forest, lane, river, the red crystal, the blue beam);
 each class gets the theme's colours while the painting's own shading stays. The sky, what stands around the island and
-the details on the field (lanterns, rails, a small train) are drawn in the picture's own 1280 x 720 coordinates; K
+the details on the field (lanterns, rails, a small train, blades) are drawn in the picture's own 1280 x 720 coordinates; K
 scales them up. The field's corners (QUAD) give map coordinates, so lines can follow the lanes in perspective.
 Everything is seeded: the same input gives the same picture."""
 import random, sys
@@ -119,7 +120,7 @@ def scatter(rng, n, cols, size, region=None, y0=0, y1=None, streak=0):
 def rgb_glow(L, r, k): return np.clip(np.stack([blur(L[..., i], r) for i in range(3)], -1) * k, 0, 1)
 
 
-# ---- the two themes
+# ---- the themes
 TOP = chaikin([(.07, .8), (.05, .2), (.075, .09), (.2, .06), (.8, .062)])
 BOT = chaikin([(.3, .945), (.82, .945), (.92, .92), (.955, .82), (.95, .25)])
 MID = [(.2, .845), (.82, .225)]
@@ -136,6 +137,10 @@ def paint(o, mask, stops, gain=1.2):
     m = np.clip(mask, 0, 1)[..., None]; return o * (1 - m) + ramp(np.clip(Vs * gain, 0, 1), stops) * m
 def rim(o, lx, ly, col, reach=900, k=.6):
     fall = np.clip(1 - np.hypot(xx - lx, yy - ly) / reach, 0, 1) ** 1.4; return screen(o, (ROCK * fall * k)[..., None] * hexc(col))
+def on_lane(u, v):
+    x, y = P(u, v); return ONLANE[int(min(H - 1, max(0, y * K))), int(min(W - 1, max(0, x * K)))] > .5
+def soft(im, r=.3): return arr(im.filter(ImageFilter.GaussianBlur(r * K)))
+def circ(cu, cv, r, n=40): return [P(cu + r * np.cos(a), cv + r * np.sin(a)) for a in np.linspace(0, 2 * np.pi, n + 1)[:-1]]
 
 def blood_moon():
     rng = random.Random(3); cx, cy, r = 985, 190, 140
@@ -235,10 +240,288 @@ def high_noon():
     emb = scatter(rng, 420, ['#ffb347', '#ff7a1a', '#ffe08a'], 1.2); o = screen(o, emb + rgb_glow(emb, 2.5, 1.1))
     return o
 
-for name, fn in (('bloodmoon', blood_moon), ('highnoon', high_noon)):
-    o = np.clip(fn(), 0, 1)
-    vig = np.clip(1 - ((xx - VW / 2) ** 2 / (VW * .8) ** 2 + (yy - VH / 2) ** 2 / (VH * .9) ** 2), .3, 1)[..., None]
-    im = Image.fromarray((np.clip(o, 0, 1) ** .95 * (.8 + .2 * vig) * 255).astype(np.uint8)).filter(ImageFilter.UnsharpMask(radius=1.2, percent=40, threshold=3))
+def katarina():
+    """Katarina in Bilgewater: a harbour at night. A town piled up a headland with a light at its end, a ship before the
+    moon, fog on the sea; the lanes are board walks, her blades stand in them, and a ship's wheel of blades lies where
+    the middle lane crosses the river. No character, crest or skin artwork is drawn. Returns the finished picture."""
+    IP = [(215, 215), (420, 150), (760, 110), (900, 120), (960, 280), (1150, 420), (1220, 720), (110, 720), (130, 470), (230, 330)]
+    NEARISLE = np.clip(np.maximum(poly(IP, 40) * 1.7, np.exp(-((xx - 376) / 14) ** 2) * (yy < 480)), 0, 1)      # the wisps belong to the island, the beam to the base
+    GLOW = ENERGY * NEARISLE
+    LUMK = LUM * (1 - _far) + blur(LUM, 4) * _far
+    def base_k(sky, gain=1.4, gamma=.9): return ramp(np.clip(LUMK * gain + .01, 0, 1) ** gamma, sky)
+    def paint_k(o, mask, stops, gain=1.2, mul=None):
+        m = np.clip(mask, 0, 1)[..., None]; c = ramp(np.clip(Vs * gain * (1 if mul is None else mul), 0, 1), stops); return o * (1 - m) + c * m
+
+    HOR = 308                      # the horizon of the sea
+    MX, MY, MR = 1012, 190, 54     # the moon
+    FAR = np.clip(BACK * 1.6, 0, 1)
+    FB = fbm(46, (40, 90, 200), (.3, .4, .3))
+    BANK = smooth(.25, 1., (yy - HOR) / 150 + (FB - .5) * .7)      # the fog bank that takes the sea towards us
+    SEA = np.clip(BACK * 1.15, 0, 1) ** 1.3 * (1 - BANK)
+    WL = 350                       # where the headland on the left meets the water
+    C = dict(sky=['#020706', '#081a15', '#27523f', '#cfe8d6'], moon='#dff5e6', mist='#2c6b56', sil='#030a08', sil2='#0a2019', amber='#ffb45a', amber_hot='#fff0cf',
+             wood=['#0c0a09', '#30271f', '#66553f', '#b7a382'], trees=['#030806', '#0b2017', '#1c4d37', '#86c29a'], water=['#03100d', '#0c3b30', '#27997a', '#c8f6e0'],
+             cloth='#17683f', cloth2='#0b3320', wrap='#2f9a62', steel='#e9f1ee', accent='#3be89f', hot='#e6fff0', sail='#0d2a22', sail_hi='#2f6350')
+
+    def sky_and_sea(o, rng):
+        cloudy = smooth(.1, .3, LUMK)                                                   # where the painting already has cloud
+        near = np.clip(1 - np.hypot(xx - MX, yy - MY) / 620, 0, 1)
+        o = screen(o, (cloudy * BACK * near ** 1.6)[..., None] * hexc('#6fc79c') * .45)   # the moon lights the clouds around it
+        cl = fbm(71, (34, 70, 140, 260), (.15, .25, .3, .3)); wisps = smooth(.45, .95, cl) * np.clip((HOR + 20 - yy) / 200, 0, 1)
+        o = screen(o, (wisps * BACK * (.05 + .42 * near ** 2))[..., None] * hexc('#9fdcbc'))
+        o = screen(o, ((np.clip(1 - (HOR - yy) / 250, 0, 1) ** 2.2) * BACK * (yy < HOR + 2))[..., None] * hexc('#1c5140') * .9)
+        st = scatter(rng, 520, ['#ffffff', '#d4f0e0', '#9fdcbc'], .55, y1=HOR - 8); o = screen(o, st * (BACK * (1 - cloudy * .9) * (1 - wisps * .8))[..., None] * .85)
+        # the moon: seas on its face, darker towards the rim, a wide haze around it
+        moon = disc(MX, MY, MR, 1.2); rr = np.hypot(xx - MX, yy - MY) / MR
+        seas = smooth(.42, .7, fbm(5, (9, 18, 36), (.3, .35, .35))); fine = fbm(6, (2, 4, 8), (.3, .4, .3))
+        face = ramp(np.clip(.93 - seas * .3 - (fine - .5) * .12 - np.clip(rr, 0, 1) ** 3 * .22 - np.hypot(xx - MX + 20, yy - MY + 18) / 900, 0, 1), ['#3f7a62', '#9fd3b8', '#f1fdf3'])
+        o = screen(o, ((blur(moon, 16) * .75 + blur(moon, 70) * .95) * BACK)[..., None] * hexc('#56c391'))
+        o = over(o, moon * FAR, face, 1.)
+        o = over(o, moon * FAR * wisps, C['sky'][2], .3)                                   # a little cloud drifts across it
+        o = screen(o, (np.clip(1 - np.abs(rr - 2.1) / .3, 0, 1) ** 2 * BACK * .03)[..., None] * hexc('#bff5dc'))   # the faint ring of a damp night
+        # the sea: darker towards us, a road of moonlight on it, haze on the horizon
+        sea = smooth(HOR - 1, HOR + 1, yy) * SEA; depth = np.clip((yy - HOR) / (VH - HOR), 0, 1)
+        o = o * (1 - sea[..., None]) + ramp(depth ** .5, ['#1b6350', '#0a3329', '#041410']) * sea[..., None]
+        r2 = np.random.default_rng(81); waves = np.zeros((H, W), np.float32)
+        for rows, cols, lo, hi, wt in ((VH // 3, VW // 26, .68, .86, .5), (VH // 2, VW // 12, .72, .9, .45), (VH, VW // 7, .76, .92, .35)):      # long swells, short ripples
+            nz = np.asarray(Image.fromarray(r2.random((rows, cols)).astype(np.float32), 'F').resize((W, H), Image.BICUBIC)); waves += smooth(lo, hi, nz) * wt
+        waves *= sea * (.25 + .75 * (1 - depth) ** 1.5)
+        road = np.exp(-((xx - MX) / (22 + np.maximum(yy - HOR, 0) * .55)) ** 2) * sea
+        o = screen(o, (waves * (.1 + 1.8 * road))[..., None] * hexc('#c8f6dc') * .8); o = screen(o, (road * .18)[..., None] * hexc('#62c79a'))
+        o = screen(o, (np.exp(-((yy - HOR) / 11) ** 2) * BACK)[..., None] * hexc('#3a8d70') * .5)
+        return o
+
+    def harbour(o, rng):
+        """Left: a headland with a town piled up it and a light at its end. Right: a ship before the moon."""
+        sil = canvas(); d = ImageDraw.Draw(sil); lights = canvas(); dl = ImageDraw.Draw(lights); cloth = canvas(); dc = ImageDraw.Draw(cloth); thin = canvas(); dt = ImageDraw.Draw(thin)
+        sails = canvas(); ds = ImageDraw.Draw(sails); lamps = []
+        RX = [-10, 60, 120, 168, 200, 236, 284, 330, 384, 430]; RY = [324, 306, 288, 270, 258, 224, 198, 184, 180, 190]
+        ridge = lambda x: np.interp(x, RX, RY)
+        d.polygon(sp(list(zip(RX, RY)) + [(430, 480), (-10, 480)]), fill=255)
+        roofs = []
+        for i in range(48):
+            x = rng.uniform(218, 414); lvl = rng.choice([0, 0, 1, 1, 2, 3]); w = rng.uniform(22, 42); h = rng.uniform(15, 28); yb = ridge(x + w / 2) + 3 - lvl * rng.uniform(16, 22)
+            d.rectangle(sp([(x, yb - h), (x + w, yb)]), fill=255)
+            px = x + w * rng.uniform(.25, .75); ph = rng.uniform(6, 12); d.polygon(sp([(x - 3, yb - h), (x + w + 3, yb - h), (px, yb - h - ph)]), fill=255); roofs.append((px, yb - h - ph))
+            if rng.random() < .3: d.rectangle(sp([(x + w * .7, yb - h - ph - 3), (x + w * .7 + 3, yb - h)]), fill=255)            # a chimney
+            if lvl:
+                for sx in (x + 2, x + w - 2): dt.line(sp([(sx, yb), (sx + rng.uniform(-2, 2), ridge(sx) + 6)]), fill=255, width=K)
+                dt.line(sp([(x + 2, yb + 5), (x + w - 2, yb + 12)]), fill=255, width=K)
+            for _ in range(rng.choice([1, 1, 2, 3])):
+                if rng.random() < .78:
+                    wx_, wy_ = rng.uniform(x + 3, x + w - 6), rng.uniform(yb - h + 3, yb - 6); dl.rectangle(sp([(wx_, wy_), (wx_ + rng.uniform(2, 3.4), wy_ + rng.uniform(2.6, 4))]), fill=255)
+        for x, hgt in ((258, 80), (312, 72), (392, 64)):                               # masts of ships laid up among the houses
+            b = ridge(x) - 8; dt.line(sp([(x, b), (x, b - hgt)]), fill=255, width=K + 1)
+            for f, wd in ((.45, 15), (.75, 10)): dt.line(sp([(x - wd, b - hgt * f), (x + wd, b - hgt * f + 1.5)]), fill=255, width=K)
+            dt.line(sp([(x, b - hgt), (x - 16, b - hgt * .2)]), fill=255, width=1); dt.line(sp([(x, b - hgt), (x + 16, b - hgt * .2)]), fill=255, width=1)
+            dc.polygon(sp([(x, b - hgt), (x + 15, b - hgt + 2.5), (x, b - hgt + 5.5)]), fill=255)
+        cx_ = 346; b = ridge(cx_) - 20                                                 # a crane with its load
+        dt.line(sp([(cx_, b + 14), (cx_, b - 52)]), fill=255, width=K + 2); dt.line(sp([(cx_ - 14, b - 40), (cx_ + 46, b - 68)]), fill=255, width=K + 1)
+        dt.line(sp([(cx_, b - 52), (cx_ + 46, b - 68)]), fill=255, width=1); dt.line(sp([(cx_ + 46, b - 68), (cx_ + 46, b - 30)]), fill=255, width=1)
+        d.rectangle(sp([(cx_ + 40, b - 30), (cx_ + 52, b - 20)]), fill=255)
+        roofs.sort()
+        for a, b_ in zip(roofs[::2], roofs[2::2]):                                      # strings of lanterns from roof to roof
+            if not 20 < b_[0] - a[0] < 90: continue
+            pts = [(a[0] + (b_[0] - a[0]) * s, a[1] + (b_[1] - a[1]) * s + 9 * 4 * s * (1 - s)) for s in np.linspace(0, 1, 13)]
+            dt.line(sp(pts), fill=200, width=1); lamps += pts[2:-1:3]
+        # the light at the end of the headland
+        lx = 194; lb = ridge(lx) + 2
+        d.polygon(sp([(lx - 7.5, lb), (lx + 7.5, lb), (lx + 4.6, lb - 60), (lx - 4.6, lb - 60)]), fill=255); d.rectangle(sp([(lx - 7, lb - 62), (lx + 7, lb - 60)]), fill=255)
+        d.rectangle(sp([(lx - 4.4, lb - 69), (lx + 4.4, lb - 62)]), fill=255); d.polygon(sp([(lx - 6.5, lb - 69), (lx + 6.5, lb - 69), (lx, lb - 79)]), fill=255); lamps_far = [(lx, lb - 65.5)]
+        d.rectangle(sp([(lx + 8, lb - 13), (lx + 24, lb)]), fill=255); d.polygon(sp([(lx + 6, lb - 13), (lx + 26, lb - 13), (lx + 16, lb - 20)]), fill=255); dl.rectangle(sp([(lx + 13, lb - 9), (lx + 16, lb - 5.5)]), fill=255)
+        # a low cape far right
+        CX = [1118, 1140, 1162, 1186, 1206, 1228, 1252, 1290]; CY = [306, 298, 292, 282, 276, 278, 286, 292]
+        cape = canvas(); ImageDraw.Draw(cape).polygon(sp(list(zip(CX, CY)) + [(1290, 312), (1118, 312)]), fill=255)
+        # the ship before the moon
+        def ship(cx, wl, s, lit_=True):
+            d.polygon(sp([(cx - 61 * s, wl - 25 * s), (cx - 55 * s, wl - 4 * s), (cx - 46 * s, wl + 1 * s), (cx + 40 * s, wl + 1 * s), (cx + 54 * s, wl - 8 * s), (cx + 67 * s, wl - 20 * s), (cx + 48 * s, wl - 15 * s),
+                          (cx + 40 * s, wl - 12 * s), (cx - 30 * s, wl - 12 * s), (cx - 34 * s, wl - 22 * s), (cx - 45 * s, wl - 23 * s)]), fill=255)
+            dt.line(sp([(cx + 60 * s, wl - 18 * s), (cx + 96 * s, wl - 31 * s)]), fill=255, width=max(1, int(K * s)))
+            tops = []; deck = wl - 12 * s
+            for mxo, mh, widths in ((-24, 82, (26, 20, 13)), (6, 108, (30, 24, 16)), (34, 78, (24, 18, 12))):
+                x = cx + mxo * s; top = deck - mh * s; tops.append((x, top))
+                dt.line(sp([(x, deck), (x, top)]), fill=255, width=max(2, int(1.6 * K * s)))
+                ys = [deck - mh * s * f for f in (.38, .64, .86)]
+                for yv, wd in zip(ys, widths): dt.line(sp([(x - wd * s, yv), (x + wd * s, yv)]), fill=255, width=max(1, int(1.2 * K * s)))
+                for i, (yv, wd) in enumerate(zip(ys, widths)):                          # a sail under every yard, its foot arched
+                    fy = (deck - mh * s * .09) if i == 0 else ys[i - 1] - 2.2 * s; fw = wd * .9 if i == 0 else widths[i - 1] * .96
+                    foot = [(x + fw * s * f, fy - 3.2 * s * (1 - f * f)) for f in np.linspace(1, -1, 9)]
+                    ds.polygon(sp([(x - wd * s, yv + 1 * s), (x + wd * s, yv + 1 * s)] + foot), fill=255)
+            (mzx, mzt), (mnx, mnt), (fx, ft) = tops
+            ds.polygon(sp([(fx + 3 * s, ft + 12 * s), (cx + 93 * s, wl - 30 * s), (fx + 6 * s, deck - 14 * s)]), fill=255)              # the jib
+            ds.polygon(sp([(fx + 3 * s, ft + 34 * s), (cx + 72 * s, wl - 23 * s), (fx + 6 * s, deck - 9 * s)]), fill=255)
+            ds.polygon(sp([(mzx - 2 * s, mzt + 34 * s), (mzx - 31 * s, mzt + 26 * s), (mzx - 35 * s, wl - 30 * s), (mzx - 2 * s, wl - 27 * s)]), fill=255)   # the spanker
+            for (x, top) in tops: dt.line(sp([(x, top), (cx - 58 * s, wl - 25 * s)]), fill=255, width=1); dt.line(sp([(x, top), (cx + 94 * s, wl - 30 * s)]), fill=255, width=1)
+            dt.line(sp([tops[0], tops[1], tops[2]]), fill=255, width=1)
+            dc.polygon(sp([(mnx, mnt - 9 * s), (mnx + 20 * s, mnt - 6 * s), (mnx + 9 * s, mnt - 4 * s), (mnx + 19 * s, mnt - 1 * s), (mnx, mnt - 1 * s)]), fill=255); dt.line(sp([(mnx, mnt), (mnx, mnt - 10 * s)]), fill=255, width=1)
+            if lit_:
+                for k in range(4): dl.rectangle(sp([(cx - 56 * s + k * 4.6 * s, wl - 18 * s), (cx - 53.4 * s + k * 4.6 * s, wl - 14.6 * s)]), fill=255)
+                lamps.append((cx - 62 * s, wl - 29 * s)); lamps.append((cx + 62 * s, wl - 24 * s))
+            return (cx, wl, s)
+        ships = [ship(968, HOR + 17, 1.12)]
+        foot = 1 - smooth(WL - 8, WL + 14, yy + (FB - .5) * 22)                          # the headland stands in the water
+        town = np.maximum(soft(sil, .4), soft(thin, .28)) * FAR * np.where(xx < 600, foot, 1)
+        solid = np.maximum(town, soft(cape, .5) * FAR)
+        grainy = fbm(27, (3, 8, 20, 50), (.2, .3, .3, .2))
+        shade = ramp(np.clip((yy - 80) / 300 + (grainy - .5) * .16, 0, 1), [C['sil2'], C['sil']])
+        for cx, wl, s in ships:                                                         # the ships lie dark on the water
+            o = over(o, blur(disc(cx - 4 * s, wl + 5 * s, 46 * s) * (np.abs(yy - wl - 6 * s) < 7 * s), 3) * FAR, '#020806', .7)
+        o = over(o, blur(np.clip(1 - np.abs(yy - WL - 16) / 22, 0, 1) * (xx < 330), 4) * SEA, '#020806', .32)            # and so does the headland
+        sm = soft(sails, .35) * FAR
+        o = over(o, sm, ramp(np.clip(.2 + (yy - 200) / -260 + fbm(33) * .5, 0, 1), [C['sail'], C['sail_hi']]), .97)            # sails dark against the bright night
+        o = over(o, solid, shade, .97)
+        def rim(m, k): return np.clip(m - np.roll(m, (K, -2 * K), (0, 1)), 0, 1) * k                                          # the moon catches upper right edges
+        falloff = np.clip(1 - np.hypot(xx - MX, yy - MY) / 1000, .12, 1)
+        o = screen(o, ((rim(solid, .6) + rim(sm, .8)) * falloff)[..., None] * hexc('#a6e8c6') * .8)
+        cm = soft(cloth, .3) * FAR; o = over(o, cm, C['cloth'], .95)
+        L = arr(lights) * FAR; o = screen(o, (blur(L, 26) * 2.2)[..., None] * hexc('#7a4a22') * .6); o = screen(o, lit(L, C['amber'], 1.3, 5, 1.5, .9)); o = screen(o, L[..., None] * hexc(C['amber_hot']) * .7)
+        lm = canvas(); dm = ImageDraw.Draw(lm)
+        for x, y in lamps: dm.ellipse(sp([(x - 1.3, y - 1.3), (x + 1.3, y + 1.3)]), fill=255)
+        LM = arr(lm) * FAR; o = screen(o, lit(LM, C['amber'], 2, 8, 2.0, 1.2)); o = screen(o, LM[..., None] * hexc(C['amber_hot']))
+        for cx, wl, s in ships[:1]:                                                     # their lamps and windows on the water, broken by the waves
+            ref = np.zeros((H, W), np.float32)
+            for x0 in (cx - 62 * s, cx - 50 * s, cx + 62 * s):
+                ref = np.maximum(ref, np.exp(-((xx - x0) / 2.2) ** 2) * np.clip(1 - (yy - wl) / 46, 0, 1) * (yy > wl + 2) * (np.sin(yy * 1.7 + x0) > -.2))
+            o = screen(o, (blur(ref, .8) * FAR)[..., None] * hexc(C['amber']) * .7)
+        for x, y in lamps_far:                                                          # the beams sweep out over the bay
+            beam = np.clip(1 - np.abs(yy - y - np.abs(xx - x) * .05) / (1.2 + np.abs(xx - x) * .075), 0, 1) * np.clip(1 - np.abs(xx - x) / 180, 0, 1)
+            glint = np.exp(-((xx - x) / 2.6) ** 2) * np.clip(1 - (yy - WL) / 60, 0, 1) * (yy > WL + 4) * (np.sin(yy * 1.9) > -.3)
+            o = screen(o, (blur(glint, .9) * SEA)[..., None] * hexc('#fff3c4') * .55)
+            o = screen(o, ((beam * .26 + disc(x, y, 2.6) + blur(disc(x, y, 5), 9) * 1.7) * FAR)[..., None] * hexc('#fff3c4'))
+        gulls = canvas(); dg = ImageDraw.Draw(gulls)
+        for _ in range(12):
+            x, y = rng.choice([rng.uniform(140, 420), rng.uniform(900, 1160)]), rng.uniform(60, 190); q = rng.uniform(2.6, 5); a = rng.uniform(-.3, .3)
+            dg.line(sp([(x - q, y - q * .4 + a * q), (x - q * .4, y - q * .15), (x, y), (x + q * .4, y - q * .2), (x + q, y - q * .45 - a * q)]), fill=255, width=K)
+        o = over(o, soft(gulls, .3) * BACK, '#061310', .85)
+        below = smooth(HOR - 4, HOR + 30, yy)
+        o = screen(o, (BANK * BACK * below * (.3 + .7 * FB))[..., None] * hexc(C['mist']) * .5)                               # the fog bank, lit a little by the moon
+        fog = (np.exp(-((yy - HOR - 8) / 26) ** 2) * (.45 + .8 * fbm(44, (30, 70, 160), (.3, .4, .3))) * BACK)[..., None] * hexc(C['mist']); o = screen(o, fog * .5)
+        edge = poly(IP, 34); o = screen(o, (np.clip(edge * (1 - edge) * 4, 0, 1) * below * (.2 + .8 * fbm(63)))[..., None] * hexc(C['mist']) * .28)      # mist where the rock stands in the sea
+        o = screen(o, (smooth(500, 720, yy) * (.25 + .75 * fbm(65, (30, 70, 150), (.3, .4, .3))))[..., None] * hexc(C['mist']) * .42)                 # mist climbs the foot of the rock
+        fall = np.clip(1 - np.hypot(xx - MX, yy - MY) / 900, 0, 1) ** 1.4; o = screen(o, (ROCK * fall * .5)[..., None] * hexc('#86dab4'))      # moonlight on the rock faces
+        return o
+
+    def field(o, rng):
+        # the lanes are board walks: planks across the way, each a little lighter or darker than the next
+        midr = np.abs(U + V - 1.05) < .13; horr = (V < .15) | (V > .85)
+        along_ = np.where(midr, (U - V) * 34, np.where(horr, U * 46, V * 46))
+        tone = .86 + .28 * ((np.sin(np.floor(along_) * 12.9898) * 43758.5453) % 1)
+        o = paint_k(o, SAND, C['wood'], 1.1, tone)
+        joints = (np.abs(along_ % 1 - .5) > .43) * SAND; o = over(o, blur(joints, .25), C['wood'][0], .42)
+        o = paint_k(o, TREES, C['trees'], 1.3)
+        o = paint_k(o, WATER, C['water'], 1.08)
+        o = screen(o, (WATER * smooth(.5, .8, fbm(64, (3, 7, 16), (.4, .35, .25))))[..., None] * hexc(C['hot']) * .34)
+        stone = poly([(357, 398), (470, 390), (522, 455), (522, 482), (500, 502), (440, 528), (348, 528), (335, 470), (343, 410)], 2.5) * (1 - np.clip((SAND + TREES + WATER) * 2, 0, 1))
+        o = over(o, stone, ramp(np.clip(Vs * 1.08, 0, 1), ['#040a08', '#12291f', '#3f725a', '#c4e8d2']), .72)             # our own base: old stone gone green
+        o = screen(o, (FIELD * np.clip(1.15 - np.hypot(U - 1.05, V + .1) / 1.25, 0, 1))[..., None] * hexc('#2c7c5c') * .2)      # the moon lies on the field from the upper right
+        o = screen(o, (GLOW[..., None] * hexc('#8ff2c8')) * .5)
+        # the wall behind the field: poles with small pennants and strings of lanterns between them; long cloths on the wall in front
+        cloth = canvas(); dc = ImageDraw.Draw(cloth); fold = canvas(); dfo = ImageDraw.Draw(fold); poles = canvas(); dp = ImageDraw.Draw(poles); mark = canvas(); dmk = ImageDraw.Draw(mark); lamps = []
+        tops = []
+        for x in range(446, 700, 36):
+            y = 187 - (x - 446) * .012; dp.line(sp([(x, y), (x, y - 31)]), fill=255, width=K + 1); tops.append((x, y - 30))
+            dc.polygon(sp([(x + 1, y - 30), (x + 13, y - 26.5), (x + 1, y - 22)]), fill=255)
+        for a, b in zip(tops, tops[1:]):
+            pts = [(a[0] + (b[0] - a[0]) * s, a[1] + 3 + (b[1] - a[1]) * s + 8 * 4 * s * (1 - s)) for s in np.linspace(0, 1, 13)]
+            dp.line(sp(pts), fill=170, width=1); lamps += pts[3:-1:3]
+        for x in (501, 556, 611, 666):
+            dc.polygon(sp([(x - 7, 489), (x + 7, 489), (x + 7, 546), (x + 3.5, 541), (x, 547), (x - 3.5, 541), (x - 7, 546)]), fill=255); dfo.rectangle(sp([(x + 1, 489), (x + 7, 544)]), fill=255)
+            dfo.rectangle(sp([(x - 7, 497), (x + 7, 499.5)]), fill=255); dfo.rectangle(sp([(x - 7, 532), (x + 7, 534.5)]), fill=255)
+            dmk.polygon(sp([(x, 526), (x - 1.6, 512), (x, 508), (x + 1.6, 512)]), fill=255); dmk.line(sp([(x - 3.4, 511), (x + 3.4, 511)]), fill=255, width=K); dmk.line(sp([(x, 511), (x, 505)]), fill=255, width=K)   # a plain blade, point down
+        cl = soft(cloth); o = over(o, arr(poles), '#0c0a08', .9); o = over(o, cl, C['cloth'], .96); o = over(o, arr(fold) * cl, C['cloth2'], .55); o = over(o, soft(mark, .25), '#cfe9d6', .8)
+        # where the middle lane crosses the river: a ship's wheel whose spokes are blades; the Mid badge sits on its hub
+        cu, cv = .508, .538; cx, cy = P(cu, cv)
+        o = screen(o, (blur(disc(cx, cy, 36), 28) * FIELD)[..., None] * hexc(C['accent']) * .2)
+        lightm = np.zeros((H, W), np.float32); darkm = np.zeros((H, W), np.float32)
+        for a in np.linspace(0, 2 * np.pi, 9)[:-1] + .2:
+            ca, sa = np.cos(a), np.sin(a); nx, ny = -sa, ca; q = lambda r, w: P(cu + r * ca + w * nx, cv + r * sa + w * ny)
+            g = 1 if nx - ny > 0 else -1                                                                       # the half that faces the moon
+            lightm = np.maximum(lightm, poly([q(.03, 0), q(.03, .0078 * g), q(.094, .0108 * g), q(.114, .006 * g), q(.148, 0)], .22))
+            darkm = np.maximum(darkm, poly([q(.03, 0), q(.03, -.0078 * g), q(.094, -.0108 * g), q(.114, -.006 * g), q(.148, 0)], .22))
+        blades = np.maximum(lightm, darkm) * FIELD; rgrad = np.clip(np.hypot(U - cu, V - cv) / .148, 0, 1)
+        o = over(o, np.roll(blades, (2 * K, -2 * K), (0, 1)), '#020605', .5)                                    # their shadow, away from the moon
+        o = over(o, darkm * FIELD, ramp(rgrad, ['#2f403a', '#5d7068']), .97); o = over(o, lightm * FIELD, ramp(rgrad, ['#7d928a', '#dfeae4']), .97)
+        ringpts = [(cu + .09 * np.cos(a), cv + .09 * np.sin(a)) for a in np.linspace(0, 6.3, 60)]
+        o = over(o, np.roll(stroke(ringpts, 4.4, .5), (2 * K, -K), (0, 1)), '#020605', .45)
+        o = over(o, stroke(ringpts, 4.4, .35), ramp(np.clip(.5 + (U - cu) * 5 - (V - cv) * 4, 0, 1), ['#1e150e', '#553f2a', '#a3835a']), .98)
+        o = over(o, stroke([(cu + .0935 * np.cos(a), cv + .0935 * np.sin(a)) for a in np.linspace(3.5, 6.1, 30)], .8, .3), '#e3cb9c', .55)
+        hub = poly(circ(cu, cv, .027), .3) * FIELD; o = over(o, hub, '#34271a', .98); o = over(o, poly(circ(cu, cv, .012), .3) * FIELD, '#c2a56d', .92)
+        studs = dots([(cu + .09 * np.cos(a), cv + .09 * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 9)[:-1] + .2], 1.25); o = over(o, studs, '#f3e6c4', .95)
+        swirl = np.zeros((H, W), np.float32)
+        for r_, a0, ln in ((.162, .3, 1.2), (.174, 2.5, 1.0), (.162, 3.5, 1.2), (.174, 5.6, 1.0)):
+            swirl = np.maximum(swirl, stroke([(cu + r_ * np.cos(a), cv + r_ * np.sin(a)) for a in np.linspace(a0, a0 + ln, 26)], 1.0, .45))
+        o = screen(o, lit(swirl, C['accent'], 2.5, 9, 1.0, .7) * .7)
+        # cuts in the boards: quick crescents along the lanes
+        for (u, v), a, ln in (((.36, .69), -.75, .075), ((.665, .375), -.8, .07), ((.055, .47), 1.4, .07), ((.46, .062), .1, .075), ((.6, .945), .05, .075), ((.953, .56), 1.5, .07)):
+            p0 = (u - np.cos(a) * ln / 2, v - np.sin(a) * ln / 2); p2 = (u + np.cos(a) * ln / 2, v + np.sin(a) * ln / 2); pc = (u - np.sin(a) * ln * .32, v + np.cos(a) * ln * .32)
+            arc = [((1 - s) ** 2 * p0[0] + 2 * s * (1 - s) * pc[0] + s * s * p2[0], (1 - s) ** 2 * p0[1] + 2 * s * (1 - s) * pc[1] + s * s * p2[1]) for s in np.linspace(0, 1, 22)]
+            cut = np.maximum(stroke(arc, .8, .35), np.maximum(stroke(arc[4:18], 1.6, .4), stroke(arc[8:14], 2.4, .45)))
+            o = screen(o, lit(cut, C['accent'], 2.5, 9, 1.1, .6) * .75); o = screen(o, (stroke(arc[5:17], .7, .3))[..., None] * hexc(C['hot']) * .8)
+        # lantern posts beside the lanes, each with its pool of warm light on the boards
+        post = canvas(); dpo = ImageDraw.Draw(post); glass = canvas(); dgl = ImageDraw.Draw(glass); pool = np.zeros((H, W), np.float32); n_posts = 0
+        for u, v in ((.03, .34), (.03, .62), (.3, .025), (.62, .025), (.975, .4), (.975, .7), (.45, .975), (.72, .975), (.29, .71), (.43, .66), (.6, .41), (.74, .36)):
+            x, y = P(u, v); s = .95 + .45 * v; n_posts += 1
+            dpo.line(sp([(x, y), (x, y - 14 * s)]), fill=255, width=max(2, int(1.3 * s * K))); dpo.line(sp([(x, y - 14 * s), (x + 4 * s, y - 14 * s)]), fill=255, width=K)
+            dpo.line(sp([(x, y - 10.5 * s), (x + 2.6 * s, y - 14 * s)]), fill=255, width=1)
+            dgl.rectangle(sp([(x + 2.6 * s, y - 13.2 * s), (x + 5.6 * s, y - 8.8 * s)]), fill=255); lamps.append((x + 4.1 * s, y - 11 * s))
+            pool = np.maximum(pool, poly(circ(u + .012, v, .042, 20), 3.2))
+        o = screen(o, (pool * FIELD * np.clip(SAND * 1.2 + .06, 0, 1))[..., None] * hexc(C['amber']) * .3)
+        o = over(o, soft(post, .25), '#0c0a08', .95)
+        G = soft(glass, .25); o = screen(o, lit(G, C['amber'], 2.5, 10, 1.8, 1.2)); o = over(o, G, C['amber_hot'], .95)
+        lm = canvas(); dm = ImageDraw.Draw(lm)
+        for x, y in lamps[:len(lamps) - n_posts]: dm.ellipse(sp([(x - 1.2, y - 1.2), (x + 1.2, y + 1.2)]), fill=255)
+        LM = arr(lm); o = screen(o, lit(LM, C['amber'], 2, 8, 2.0, 1.1)); o = screen(o, LM[..., None] * hexc(C['amber_hot']))
+        # a boat with a lamp on the upper water
+        wy, wx = np.nonzero((WATER > .6) & (U < .45) & (V < .5))
+        if len(wx):
+            bx, by = float(np.median(wx)) / K + 6, float(np.median(wy)) / K
+            boat = canvas(); dbo = ImageDraw.Draw(boat); dbo.polygon(sp([(bx - 9, by - 1.5), (bx + 9, by - 1.5), (bx + 6.5, by + 2.6), (bx - 6.5, by + 2.6)]), fill=255)
+            o = over(o, soft(boat, .3), '#1a120c', .96); o = over(o, soft(boat, .3) * (yy < by - .4), '#8a6a44', .8)
+            o = screen(o, (disc(bx + 6, by - 4.5, 1.3) + blur(disc(bx + 6, by - 4.5, 3), 6) * 1.6)[..., None] * hexc(C['amber']))
+            o = screen(o, (np.exp(-((xx - bx - 6) / 1.6) ** 2) * np.clip(1 - (yy - by - 3) / 16, 0, 1) * (yy > by + 3) * WATER)[..., None] * hexc(C['amber']) * .6)
+        # her blades, thrown and left standing in the boards: a long shadow, a curved blade lit on the side of the moon, a brass guard, a wrapped grip
+        lite = canvas(); dli = ImageDraw.Draw(lite); dark = canvas(); dda = ImageDraw.Draw(dark); grip = canvas(); dg = ImageDraw.Draw(grip); shade = canvas(); dsh = ImageDraw.Draw(shade); brass = canvas(); dbr = ImageDraw.Draw(brass); spots = []
+        for lane, step, first in ((TOP, .23, .12), (BOT, .23, .16), (MID, .2, .1)):
+            for u, v, *_ in along(lane, step)[1:]:
+                if not on_lane(u, v) or np.hypot(u - cu, v - cv) < .21: continue
+                x, y = P(u, v); s = 1.45 + .7 * v; lean = rng.uniform(-.3, .3); dx, dy = np.sin(lean), -np.cos(lean); nx, ny = -dy, dx; bend = rng.choice([-1, 1]) * 1.3
+                cen = lambda tt: (x + dx * 11 * s * tt + nx * bend * s * np.sin(np.pi * tt * .9), y + dy * 11 * s * tt + ny * bend * s * np.sin(np.pi * tt * .9))
+                wid = lambda tt: (.45 + 1.25 * tt) * s
+                ts = np.linspace(0, 1, 9); mid_ = [cen(tt) for tt in ts]
+                left = [(cen(tt)[0] - nx * wid(tt), cen(tt)[1] - ny * wid(tt)) for tt in ts]; right = [(cen(tt)[0] + nx * wid(tt), cen(tt)[1] + ny * wid(tt)) for tt in ts]
+                dda.polygon(sp(left + mid_[::-1]), fill=255); dli.polygon(sp(mid_ + right[::-1]), fill=255); g = cen(1); e = (g[0] + dx * 5.2 * s, g[1] + dy * 5.2 * s)
+                dsh.line(sp([(x, y), (x - 13 * s, y + 3.2 * s)]), fill=255, width=max(2, int(1.8 * s * K)))
+                dbr.line(sp([(g[0] - nx * 3.3 * s, g[1] - ny * 3.3 * s), (g[0] + nx * 3.3 * s, g[1] + ny * 3.3 * s)]), fill=255, width=max(2, int(1.5 * s * K)))
+                dbr.ellipse(sp([(e[0] - 1.25 * s, e[1] - 1.25 * s), (e[0] + 1.25 * s, e[1] + 1.25 * s)]), fill=255)
+                dg.line(sp([g, e]), fill=255, width=max(2, int(1.7 * s * K))); spots.append((u, v))
+        o = over(o, soft(shade, 1.1) * FIELD, '#030403', .5)
+        o = screen(o, lit(dots(spots, 2.), C['accent'], 2.5, 8, .4, .25) * .35)
+        o = over(o, soft(dark, .22) * FIELD, '#55695f', .98); o = over(o, soft(lite, .22) * FIELD, '#d6e2db', .98)
+        o = over(o, soft(brass, .25) * FIELD, '#b8964e', .98); o = over(o, soft(grip, .25) * FIELD, C['wrap'], .98)
+        o = screen(o, lit(CRYSTAL, '#ff2a2a', 4, 14, .8, .7) * .6)
+        return o
+
+    def finish(o, rng):
+        o = np.nan_to_num(np.clip(o, 0, 1))
+        lum = o @ np.array([.299, .587, .114], np.float32)
+        bright = np.clip((lum - .62) / .38, 0, 1)[..., None] * o; o = screen(o, rgb_glow(bright, 9, .45))            # a soft bloom on what shines
+        sh = np.clip(1 - lum * 2.2, 0, 1)[..., None]; hi = np.clip(lum * 1.6 - .6, 0, 1)[..., None]
+        o = o * (1 - sh * .1) + hexc('#06201a') * sh * .1; o = o * (1 - hi * .06) + hexc('#fff0d8') * hi * .06        # cool shadows, warm lights
+        o = np.clip((o - .5) * 1.06 + .5, 0, 1)
+        vig = np.clip(1 - ((xx - VW / 2) ** 2 / (VW * .82) ** 2 + (yy - VH / 2) ** 2 / (VH * .92) ** 2), .3, 1)[..., None]
+        o = np.clip(o, 0, 1) ** .96 * (.8 + .2 * vig)
+        grain = np.random.default_rng(9).normal(0, .009, (H, W)).astype(np.float32)[..., None]; o = np.clip(np.nan_to_num(o + grain * (.4 + lum[..., None])), 0, 1)
+        return Image.fromarray((o * 255).astype(np.uint8)).filter(ImageFilter.UnsharpMask(radius=1.2, percent=45, threshold=3))
+    rng = random.Random(77)
+    return finish(field(harbour(sky_and_sea(base_k(C['sky']), rng), rng), rng), rng)
+
+for name, fn in (('bloodmoon', blood_moon), ('highnoon', high_noon), ('katarina', katarina)):
+    o = fn()
+    if isinstance(o, Image.Image): im = o                      # a theme that does its own finish
+    else:
+        o = np.clip(o, 0, 1)
+        vig = np.clip(1 - ((xx - VW / 2) ** 2 / (VW * .8) ** 2 + (yy - VH / 2) ** 2 / (VH * .9) ** 2), .3, 1)[..., None]
+        im = Image.fromarray((np.clip(o, 0, 1) ** .95 * (.8 + .2 * vig) * 255).astype(np.uint8)).filter(ImageFilter.UnsharpMask(radius=1.2, percent=40, threshold=3))
     out = f'{sys.argv[2].rstrip("/")}/rift-{name}.jpg'
     im.resize((1920, 1080), Image.LANCZOS).save(out, 'JPEG', quality=86, optimize=True, progressive=True)
     print(out)

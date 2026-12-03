@@ -20,6 +20,9 @@ export const store = {
   set(key, value) {
     try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode */ }
   },
+  remove(key) {
+    try { localStorage.removeItem(key); } catch { /* private mode */ }
+  },
 };
 
 export const fmtNum = (n, lang) => new Intl.NumberFormat(lang).format(n || 0);

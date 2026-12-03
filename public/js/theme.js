@@ -1,10 +1,10 @@
-// Map theme. The server says which map is up: the winter map while it is winter on the Rift (it follows League's
-// own winter map, see lib/maptheme.js), or a themed map the operator has put up (Blood Moon, High Noon). While a
-// map other than the classic one is up, players can switch back to the classic map, and that choice holds for as
-// long as that map stays (for winter: the season).
+// Map theme. Every player chooses the map the stage shows (the map picker, mappicker.js); the choice is kept in this
+// browser. Without a choice the map is "automatic": what the server says is up, which is the winter map while it is
+// winter on the Rift (it follows League's own winter map, see lib/maptheme.js) or a themed map the operator has put
+// up, and the classic map otherwise.
 import { store } from './util.js';
 
-export const THEMES = ['classic', 'winter', 'bloodmoon', 'highnoon'];
+export const THEMES = ['classic', 'winter', 'bloodmoon', 'highnoon', 'katarina'];
 
 // Fallback only, if the server did not say: 1 December – 6 January.
 function winterByDate(now = new Date()) {
@@ -14,8 +14,7 @@ function winterByDate(now = new Date()) {
 // The winter of 2026/27 is season "2026".
 const seasonId = (now = new Date()) => String(now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1);
 
-// ?map=winter, ?map=bloodmoon, ?map=highnoon or ?map=classic shows a theme regardless of what is up and of the
-// saved choice (for previews).
+// ?map=<theme> shows a theme regardless of what is up and of the saved choice (for previews).
 const forced = () => {
   const q = new URLSearchParams(location.search).get('map');
   return THEMES.includes(q) ? q : null;
@@ -26,32 +25,35 @@ const special = (server) => {
   if (!server) return winterByDate() ? 'winter' : null;
   return THEMES.includes(server) && server !== 'classic' ? server : null;
 };
-// What a saved "classic, please" belongs to: this winter, or this themed map.
+// What an earlier "classic, please" belonged to: that winter, or that themed map (from before the map picker).
 const choiceKey = (theme) => (theme === 'winter' ? seasonId() : theme);
 
-// Whether there is a choice to offer right now, and between the classic map and which other.
-export const themeChoice = (server) => Boolean((forced() && forced() !== 'classic') || special(server));
-export const themeOffered = (server) => (forced() && forced() !== 'classic' ? forced() : special(server) || 'winter');
+// What "automatic" shows right now. server: the theme from /api/config (undefined if unknown).
+export const autoTheme = (server) => special(server) || 'classic';
 
-// server: the theme from /api/config (undefined if unknown).
-export function mapTheme(server) {
-  const f = forced();
-  if (f) return f;
+// The player's choice: 'auto', or one of THEMES.
+export function mapPick(server) {
+  const pick = store.get('ls_map_pick', null);
+  if (THEMES.includes(pick)) return pick;
   const up = special(server);
-  if (!up) return 'classic';
-  const pref = store.get('ls_map', null);
-  return pref && pref.s === choiceKey(up) && pref.v === 'classic' ? 'classic' : up;
+  const old = store.get('ls_map', null);
+  return up && old && old.s === choiceKey(up) && old.v === 'classic' ? 'classic' : 'auto';
 }
 
-export function setMapTheme(value, server) {
-  const v = THEMES.includes(value) ? value : 'classic';
-  const up = special(server);
+// The map to show.
+export function mapTheme(server) {
+  const pick = forced() || mapPick(server);
+  return pick === 'auto' ? autoTheme(server) : pick;
+}
+
+// value: 'auto' or one of THEMES. A choice also ends a preview from the address.
+export function setMapPick(value) {
+  if (THEMES.includes(value)) store.set('ls_map_pick', value);
+  else store.remove('ls_map_pick');
+  store.remove('ls_map');
   const url = new URL(location.href);
-  if (up && (v === 'classic' || v === up)) {
-    store.set('ls_map', { v: v === 'classic' ? 'classic' : up, s: choiceKey(up) });
+  if (url.searchParams.has('map')) {
     url.searchParams.delete('map');
-  } else {
-    url.searchParams.set('map', v); // a preview of a map that is not up lives in the address only
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
   }
-  history.replaceState(history.state, '', url.pathname + url.search);
 }
