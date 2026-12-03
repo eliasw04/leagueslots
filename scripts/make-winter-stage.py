@@ -68,6 +68,7 @@ BADGES = {'TOP': [1040, 270], 'JUNGLE': [1330, 760], 'MIDDLE': [1950, 870], 'UTI
 EDGE_SHADOW = 0.18
 BASE_TINT = 1.0                      # how far the two painted bases take on the colours of the field (their shapes stay)
 BASE_KEEP_SAT = 0.14                 # ... but what is clearly coloured (the beam, the nexus, the crystal) keeps its colour
+BEAM = (374.5, 150, 462, 110, 190)    # the beam of the nexus: its x, where it is drawn again (y from, to), where it is measured in the sky (y from, to)
 RECOLOUR = 0.0                       # 0 = the field keeps the colours of the aerial picture (dusky blue snow, dark firs), 1 = the painting's palette
 SNOW_LO, SNOW_GAMMA = 0.22, 1.0     # where the darkest snow of the real map starts on the painting's snow ramp, and its curve
 
@@ -193,6 +194,21 @@ sat = b.max(-1) - b.min(-1)
 w = (bm * BASE_TINT * (1 - np.clip((sat - BASE_KEEP_SAT) * 6, 0, 1)))[..., None]
 base = Image.fromarray((np.clip(b * (1 - w) + col * w, 0, 1) * 255 + 0.5).astype(np.uint8))
 out = Image.composite(warped, base, field)
+# --- the beam of the nexus: over the field and the recoloured base it would be cut, so its light is measured in
+# the sky (what it adds to the rows there, around its centre) and drawn down again to the nexus over all that ---
+src = np.asarray(Image.open(base_path).convert('RGB').resize((W, H), Image.LANCZOS)).astype(np.float32) / 255
+bx, by0, by1, sky0, sky1 = (int(round(v * K)) for v in BEAM)
+r = int(12 * K)
+rows = src[sky0:sky1, bx - 3 * r:bx + 3 * r + 1]
+edge_bg = (rows[:, :r].mean(1, keepdims=True) + rows[:, -r:].mean(1, keepdims=True)) / 2
+prof = np.clip(rows - edge_bg, 0, 1).mean(0)[2 * r:-2 * r]                        # (2r+1, 3): the beam across its width
+o = np.asarray(out).astype(np.float32) / 255
+covered = np.clip(np.asarray(field).astype(np.float32) / 255 + bm, 0, 1)
+for y in range(by0, by1):
+    k = covered[y, bx - r:bx + r + 1, None] * 1.15
+    seg = o[y, bx - r:bx + r + 1]
+    o[y, bx - r:bx + r + 1] = 1 - (1 - seg) * (1 - np.clip(prof * k, 0, 1))
+out = Image.fromarray((np.clip(o, 0, 1) * 255 + 0.5).astype(np.uint8))
 out.save(out_path, 'JPEG', quality=86, optimize=True, progressive=True)
 print(out_path, out.size)
 
