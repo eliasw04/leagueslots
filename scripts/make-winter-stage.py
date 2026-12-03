@@ -1,6 +1,11 @@
-# Builds the winter stage: an aerial picture of the real winter map, laid in perspective on the top of the floating
-# island of the stage artwork. The walls, the cliffs, the sky and the crystal of the red base stay from the artwork
-# (in its winter grade, with its snow tinted like the snow on the field); the field with its lanes, jungle and bases, the blue nexus included, is the real map.
+# Builds the winter stage: the real winter map drawn into the top of the floating island of the stage artwork. An
+# aerial picture of it is laid in perspective on the island and painted over (its colours flattened into brush-like
+# patches, its edges kept), so it reads as part of the painting, not as a photo on top. Both bases (BASES: the blue
+# plaza with its tower, nexus and beam, the walls and crystal of the red base; its plaza is the real map's) keep the drawing of the artwork but take the
+# colours of the field (BASE_TINT), as does the painted rim of the field, so the whole island is one palette; the walls, the cliffs and the sky stay as in
+# the artwork's winter grade. Everything else on the field is the real map in the colours of the aerial
+# picture (dusky blue snow, dark firs, warm fires); RECOLOUR = 1 would paint it in the artwork's palette instead.
+# The mark a third party put into the picture (a logo at the bottom of the field) is painted out first (LOGO).
 #
 # Usage (needs numpy and Pillow):
 #   python3 scripts/make-winter-rift.py map-south.png winter-base.jpg      # the artwork under snow: the surroundings
@@ -11,12 +16,12 @@
 # The script also prints where the lanes, the jungle and the role badges end up on the stage: that is the WINTER
 # geometry in public/js/positions.js. With another picture of the map, measure REAL (and, if the camera is another
 # one, the lanes) anew, run the script and copy the printed geometry over.
-import sys
+import importlib.util, os, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 base_path, real_path, out_path = sys.argv[1:4]
-K = 1.25                             # the stage picture is 1600×900; coordinates on the artwork are in its 1280×720
+K = 2.0                              # the stage picture is 2560×1440 (sharp on high-density screens); coordinates on the artwork are in its 1280×720
 W, H = int(1280 * K), int(720 * K)
 SS = 2                               # the warp is rendered at twice that and scaled down, so nothing shimmers
 
@@ -33,16 +38,24 @@ ART = [[408, 197], [835, 196], [885, 472], [324, 478]]
 SURFACE = [[440, 197], [700, 195], [838, 196], [842, 236], [878, 432], [877, 458], [866, 476], [700, 481], [520, 484], [432, 487], [336, 488], [350, 400], [396, 240], [420, 208]]
 # What stays from the artwork inside that: the crystal of the red base.
 KEEP = [[[786, 190], [788, 212], [800, 221], [822, 221], [836, 212], [838, 190]]]
+# The two bases stay as the artwork paints them (in its winter grade): the blue one with its plaza, its low wall, the
+# tower with the nexus and the beam; the red one with its plaza and the crystal. The real map fills the rest.
+BASES = [[(390, 372), (436, 382), (474, 394), (494, 408), (506, 440), (518, 464), (526, 482), (520, 490), (440, 530), (340, 530), (330, 470), (345, 410), (370, 380)],
+         [(702, 182), (856, 180), (856, 266), (802, 285), (712, 272), (698, 238)]]
+# Around the blue base: its tower and walls. They take the blue of the field too (with their own brightness, fading
+# out), as the walls of the red base do, so the colour runs off the island the same way on both sides.
+BASE_WALLS = [[(300, 380), (390, 372), (520, 490), (470, 545), (383, 575), (300, 556), (290, 470)]]
 # The wall around the real field (its corners at the top left and bottom right are cut); along the bottom the wall
 # itself is part of it. In the picture's pixels.
 FIELD = [[1140, 95], [2962, 70], [3010, 440], [3140, 770], [3245, 1459], [3215, 1640], [3100, 1800], [2930, 1990], [2890, 2085], [2000, 2105], [505, 2125], [575, 1650], [650, 1210], [700, 1000], [880, 260]]
-# The painted tower under the blue corner of the island (it carries the corner; the real base is on top). It is
-# taken back into the dark: as pale snow it looked like a piece cut out next to the real map.
-TOWER = [[282, 404], [346, 404], [340, 480], [452, 480], [452, 566], [282, 566]]
-TOWER_TINT = [0.26, 0.3, 0.34]
-# The nexus of the blue base in the picture.
-NEXUS = [720, 1810]
-BEAM_TOP = 196                       # above this line of the artwork the painted beam of light goes on
+# The logo a leaks channel put into the picture (bottom centre of the field), in the picture's pixels: the ring of
+# its D, the stem and foot of its L and the word written downwards next to it. It is painted out from its
+# surroundings before anything else happens.
+LOGO_BOX = (1815, 1880, 2030, 2024)
+LOGO_RING = (1900, 1953, 66, 62, 66, 44, 47)       # centre, outer left/right/vertical radius, inner radii
+LOGO_RECTS = [(1856, 1893, 1897, 2018), (1980, 1892, 2008, 2021)]
+LOGO_FOOT = [(1850, 1990), (1955, 1990), (1945, 2020), (1850, 2020)]
+PAINT = 0.4                          # how much the field is painted over (0 = the photo as it is)
 # The middle of the lanes from the blue base to the red one, the two jungle areas between them, and the places of
 # the role badges. In the picture's pixels.
 LANES = {
@@ -55,9 +68,12 @@ JUNGLE = [
     [[1500, 1290], [1700, 1150], [1980, 950], [2260, 740], [2470, 600], [2850, 640], [2870, 900], [2930, 1200], [2970, 1500], [2920, 1700], [2700, 1790], [2000, 1800], [1560, 1790], [1500, 1740], [1470, 1400]],
 ]
 BADGES = {'TOP': [1040, 270], 'JUNGLE': [1330, 760], 'MIDDLE': [1950, 870], 'UTILITY': [2480, 1900], 'BOTTOM': [3040, 1760]}
-# The grade of the field, so it sits in the night scene: less blue glare, a touch more contrast.
-SATURATION, CONTRAST, LIFT, EDGE_SHADOW = 0.74, 1.08, -0.025, 0.34
-SURROUND_SNOW = 0.9                 # the snow of the surroundings, compared with the snow on the field (1 = as bright)
+EDGE_SHADOW = 0.18
+BASE_TINT = 1.0                      # how far the two painted bases take on the colours of the field (their shapes stay)
+BASE_KEEP_SAT = 0.14                 # ... but what is clearly coloured (the beam, the nexus, the crystal) keeps its colour
+BEAM = (374.5, 150, 462, 110, 190)    # the beam of the nexus: its x, where it is drawn again (y from, to), where it is measured in the sky (y from, to)
+RECOLOUR = 0.0                       # 0 = the field keeps the colours of the aerial picture (dusky blue snow, dark firs), 1 = the painting's palette
+SNOW_LO, SNOW_GAMMA = 0.22, 1.0     # where the darkest snow of the real map starts on the painting's snow ramp, and its curve
 
 
 def homography(src, dst):
@@ -86,76 +102,129 @@ def mask(polys, blur, cut=()):
     return m.resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(blur * K))
 
 
+def paint_out_logo(im):
+    x0, y0, x1, y1 = LOGO_BOX
+    box = np.asarray(im.crop(LOGO_BOX)).astype(np.float32) / 255
+    mi = Image.new('L', (x1 - x0, y1 - y0), 0); d = ImageDraw.Draw(mi); o = lambda x, y: (x - x0, y - y0)
+    cx, cy, ol, orr, ov, il, iv = LOGO_RING
+    d.ellipse([o(cx - ol, cy - ov), o(cx + orr, cy + ov)], fill=255); d.ellipse([o(cx - il, cy - iv), o(cx + il, cy + iv)], fill=0)
+    for a, b, c, e in LOGO_RECTS: d.rectangle([o(a, b), o(c, e)], fill=255)
+    d.polygon([o(x, y) for x, y in LOGO_FOOT], fill=255)
+    mi = mi.filter(ImageFilter.MaxFilter(5)); m = np.asarray(mi) > 0; known = ~m
+    def gblur(x, r):
+        return np.stack([np.asarray(Image.fromarray((np.clip(x[..., i], 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r))).astype(np.float32) / 255 for i in range(x.shape[-1])], -1)
+    k3 = known[..., None].astype(np.float32)
+    fill = np.where(known[..., None], box, gblur(box * k3, 10) / np.maximum(gblur(k3, 10), 1e-3))
+    for _ in range(250):                                                   # the surroundings flow into the hole
+        p = np.pad(fill, ((1, 1), (1, 1), (0, 0)), mode='edge')
+        fill = np.where(known[..., None], box, (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:]) / 4)
+    fill = np.where(m[..., None], np.clip(fill + np.random.default_rng(1).normal(0, .025, fill.shape), 0, 1), box)
+    soft = np.asarray(mi.filter(ImageFilter.GaussianBlur(2))).astype(np.float32)[..., None] / 255
+    out = im.copy(); out.paste(Image.fromarray(((box * (1 - soft) + fill * soft) * 255 + .5).astype(np.uint8)), (x0, y0))
+    return out
+
+
 # --- the real map in the perspective of the island (PIL wants the map from output pixels to input pixels) ---
-real = Image.open(real_path).convert('RGB')
+real = paint_out_logo(Image.open(real_path).convert('RGB'))
 Hinv = homography([(x * K * SS, y * K * SS) for x, y in ART], REAL)
 coeffs = (Hinv / Hinv[2, 2]).flatten()[:8]
 warped = real.transform((W * SS, H * SS), Image.PERSPECTIVE, tuple(coeffs), Image.BICUBIC).resize((W, H), Image.LANCZOS)
 
 base = Image.open(base_path).convert('RGB').resize((W, H), Image.LANCZOS)
+# The artwork is a 1280×720 JPEG: its flat dark parts (sky, clouds) show the 8×8 blocks of the compression once it is
+# scaled up. Those are smoothed (only where there is no edge), then the edges are made crisp again.
+_b = np.asarray(base).astype(np.float32)
+_s = np.asarray(base.filter(ImageFilter.GaussianBlur(1.6 * K))).astype(np.float32)
+_e = np.asarray(base.convert('L').filter(ImageFilter.FIND_EDGES).filter(ImageFilter.GaussianBlur(1.5 * K))).astype(np.float32)
+_keep = np.clip((_e - 3) / 10, 0, 1)[..., None]                    # 0 on flat parts, 1 on edges
+base = Image.fromarray(np.clip(_b * _keep + _s * (1 - _keep), 0, 255).astype(np.uint8))
+base = base.filter(ImageFilter.UnsharpMask(radius=1.4 * K, percent=60, threshold=5))
 surface = mask([SURFACE], 0.8, KEEP)
 
-# --- its grade ---
+# --- its colours: the palette of the painted winter artwork ---
+# The bases stay the painting's own, so the field between them takes the painting's colours: its snow, its firs and
+# its ice (the ramps of make-winter-rift.py), read from the brightness of the real map. The fires of the turrets and
+# the camps keep their warm light.
+spec = importlib.util.spec_from_file_location('winter_rift', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'make-winter-rift.py'))
+wr = importlib.util.module_from_spec(spec); spec.loader.exec_module(wr)
 a = np.asarray(warped).astype(np.float32) / 255
-L = (0.299 * a[..., 0] + 0.587 * a[..., 1] + 0.114 * a[..., 2])[..., None]
-warm = np.clip((a[..., 0] - a[..., 2]) * 3, 0, 1)[..., None]            # torches and fires keep their colour
-g = L + (a - L) * (SATURATION + (1.15 - SATURATION) * warm)
-g = np.clip((g - 0.42) * CONTRAST + 0.42 + LIFT, 0, 1)
+inside = np.asarray(mask([[art(p) for p in FIELD]], 1.6)).astype(np.float32) / 255
+on = (np.asarray(mask([SURFACE], 0.8)).astype(np.float32) / 255 > 0.95) & (inside > 0.95)
+L = 0.299 * a[..., 0] + 0.587 * a[..., 1] + 0.114 * a[..., 2]
+lo, hi = np.percentile(L[on], 2), np.percentile(L[on], 99)
+t = np.clip((L - lo) / (hi - lo), 0, 1)
+mx, mn = a.max(-1), a.min(-1)
+green = np.clip((a[..., 1] - a[..., 0]) * 6, 0, 1) * np.clip((0.55 - t) * 3, 0, 1)    # the firs: green-teal and dark
+snow = wr.ramp(np.clip(SNOW_LO + t * (1 - SNOW_LO), 0, 1) ** SNOW_GAMMA, wr.SNOW)
+pine = wr.ramp(np.clip(t * 1.6, 0, 1), wr.PINE)
+g = snow * (1 - green[..., None]) + pine * green[..., None]
+warm = np.clip((a[..., 0] - a[..., 2]) * 3, 0, 1)[..., None]                            # fires keep their colour
+g = g * (1 - warm) + np.clip(a * 1.25, 0, 1) * warm
+g = a * (1 - RECOLOUR) + g * RECOLOUR
 # the walls of the island cast a soft shadow on the edge of the field
 edge = np.asarray(mask([SURFACE], 5.5)).astype(np.float32) / 255
 shade = 1 - EDGE_SHADOW * (1 - np.clip((edge - 0.5) * 2, 0, 1)) ** 1.5
 g = g * shade[..., None]
-# what lies outside the wall of the real field (beyond its cut corners) is rock in the dark
-inside = np.asarray(mask([[art(p) for p in FIELD]], 1.6)).astype(np.float32)[..., None] / 255
-rock = (g.mean(-1, keepdims=True) * 0.34) * np.array([0.8, 0.9, 1.05], np.float32)
-g = g * inside + rock * (1 - inside)
-warped = Image.fromarray((g * 255 + 0.5).astype(np.uint8))
+warped = Image.fromarray((np.clip(g, 0, 1) * 255 + 0.5).astype(np.uint8))
+# --- painted over: colours flattened into small brush-like patches, edges sharpened again, so the field has the
+# hand of the artwork around it instead of the grain of a screenshot ---
+brush = warped.filter(ImageFilter.ModeFilter(5)).filter(ImageFilter.MedianFilter(3)).filter(ImageFilter.SMOOTH_MORE)
+brush = brush.filter(ImageFilter.UnsharpMask(radius=2, percent=80, threshold=2))
+warped = Image.blend(warped, brush, PAINT)
+warped = warped.filter(ImageFilter.UnsharpMask(radius=1.2 * K, percent=55, threshold=3))   # the aerial is a video frame: a little crisper
 
-# --- the surroundings take the colours of the field ---
-# The artwork under snow is white, the real map is a blue night: next to it the white wall tops and the tower look
-# cut out. So the snow of the surroundings gets the colour the snow has on the field (measured, not guessed): the
-# brighter a spot (the more snow), the more; dark rock stays as it is, and so does the red of the crystal.
-b0 = np.asarray(base).astype(np.float32) / 255
-Lb = 0.299 * b0[..., 0] + 0.587 * b0[..., 1] + 0.114 * b0[..., 2]
-on = (np.asarray(surface).astype(np.float32) / 255 > 0.95) & (inside[..., 0] > 0.95)
-Lf = 0.299 * g[..., 0] + 0.587 * g[..., 1] + 0.114 * g[..., 2]
-field_snow = g[on & (Lf > np.percentile(Lf[on], 85))].mean(0)            # the snow on the field
-base_snow = b0[(Lb > 0.72) & ~on].mean(0)                                 # the snow on the walls
-tint = np.clip(field_snow / base_snow * SURROUND_SNOW, 0, 1.05)
-snowy = np.clip((Lb - 0.16) / (0.56 - 0.16), 0, 1)
-snowy = (snowy * snowy * (3 - 2 * snowy))[..., None]
-red = np.clip((b0[..., 0] - np.maximum(b0[..., 1], b0[..., 2])) * 5, 0, 1)[..., None]
-b0 = b0 * (1 - snowy * (1 - red)) + b0 * tint * snowy * (1 - red)
-print('snow on the field', np.round(field_snow, 2), '| snow on the walls', np.round(base_snow, 2), '| tint', np.round(tint, 2), file=sys.stderr)
-
-# --- the painted tower under the corner stands in the dark, so the real base carries the eye ---
-dim = np.asarray(mask([TOWER], 3)).astype(np.float32)[..., None] / 255
-base = Image.fromarray((np.clip(b0 * (1 - dim) + b0 * np.array(TOWER_TINT, np.float32) * dim, 0, 1) * 255 + 0.5).astype(np.uint8))
-out = Image.composite(warped, base, surface)
-
-# --- the real nexus of the blue base glows, and the beam of light of the artwork rises from it ---
-nx, ny = (v * K for v in art(NEXUS))
-yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-on_field = np.asarray(surface).astype(np.float32)[..., None] / 255
-r2 = ((xx - nx) / (19 * K)) ** 2 + ((yy - ny) / (10 * K)) ** 2          # flat on the ground: wider than high
-light = (np.exp(-r2 * 1.6) * 0.5 + np.exp(-r2 * 9) * 0.5)[..., None]
-# The painted beam goes on above the island; over the field it is drawn anew, from the nexus up to where the
-# painted one takes over (found in the artwork: the brightest blue column just above the island).
-b0 = np.asarray(base).astype(np.float32) / 255
-top = int(BEAM_TOP * K)
-row = b0[top - int(6 * K):top, int(nx - 30 * K):int(nx + 30 * K)].mean(0)
-bx = int(nx - 30 * K) + float(np.argmax(row[:, 2] - row[:, 0] * 0.5))
-t = np.clip((ny - yy) / max(1.0, ny - top), 0, 1)                         # 0 at the nexus, 1 at the top of the island
-cx = nx + (bx - nx) * t
-column = ((yy <= ny) & (yy >= top - 2 * K)).astype(np.float32)
-d = (xx - cx) / K
-beam = (np.exp(-(d / 1.5) ** 2) * 0.62 + np.exp(-(d / 5.5) ** 2) * 0.2) * (0.95 - 0.3 * t) * column
-light = np.clip(light + beam[..., None], 0, 1) * on_field
+# --- into the island: everything inside the walls but the two bases, which stay the painting's own ---
+field = mask([SURFACE], 0.8, KEEP + BASES[:1])      # the red plaza is the stone floor of the real map (the painted one is too small to hold up)
+field = Image.fromarray((np.asarray(field).astype(np.float32) * np.clip(inside * 1.2, 0, 1)).astype(np.uint8))
+# --- the bases in the colours of the field: their light and dark are matched to the field's, then each brightness
+# takes the colour the field has at that brightness. Their drawing stays; only the palette changes ---
+lum = lambda x: x @ np.array([0.299, 0.587, 0.114], np.float32)
+fa = np.asarray(warped).astype(np.float32) / 255
+on_field = np.asarray(field) > 250
+bm = np.asarray(mask(BASES + [SURFACE], 2.0)).astype(np.float32) / 255    # the bases and the painted rim of the field
+bm = np.maximum(bm, np.asarray(mask(BASE_WALLS, 9.0)).astype(np.float32) / 255)
+# the artwork is a small JPEG: smooth its blocks inside the bases before they are recoloured
+soft = np.asarray(base.filter(ImageFilter.GaussianBlur(0.45 * K))).astype(np.float32) / 255
+b = np.asarray(base).astype(np.float32) / 255
+b = b * (1 - bm[..., None]) + soft * bm[..., None]
+cool = (fa[..., 0] - fa[..., 2] < 0.02) & on_field              # the field without its fires: the palette of snow and firs
+Lf, Lb = lum(fa)[cool], lum(b)
+qs = np.linspace(0, 100, 101)
+Lm = Lb.copy()
+for poly in [SURFACE] + BASES:                                  # the rim, then each base matched on its own: light plaza, dark plaza
+    one = np.asarray(mask([poly], 2.0)).astype(np.float32) / 255
+    Lm = np.where(one > 0.5, np.interp(Lb, np.percentile(Lb[one > 0.95], qs), np.percentile(Lf, qs)), Lm)
+Lm = 0.95 * Lm + 0.05 * Lb
+edges = np.linspace(0, 1, 49); centres = (edges[:-1] + edges[1:]) / 2
+which = np.digitize(Lf, edges) - 1; cols = fa[cool]
+lut, ok = np.zeros((48, 3), np.float32), np.zeros(48, bool)
+for i in range(48):
+    sel = which == i
+    if sel.sum() > 80: lut[i], ok[i] = np.median(cols[sel], axis=0), True
+col = np.stack([np.interp(Lm, centres[ok], lut[ok, c]) for c in range(3)], -1)
+sat = b.max(-1) - b.min(-1)
+w = (bm * BASE_TINT * (1 - np.clip((sat - BASE_KEEP_SAT) * 6, 0, 1)))[..., None]
+base = Image.fromarray((np.clip(b * (1 - w) + col * w, 0, 1) * 255 + 0.5).astype(np.uint8))
+out = Image.composite(warped, base, field)
+# --- the beam of the nexus: over the field and the recoloured base it would be cut, so its light is measured in
+# the sky (what it adds to the rows there, around its centre) and drawn down again to the nexus over all that ---
+src = np.asarray(Image.open(base_path).convert('RGB').resize((W, H), Image.LANCZOS)).astype(np.float32) / 255
+bx, by0, by1, sky0, sky1 = (int(round(v * K)) for v in BEAM)
+r = int(12 * K)
+rows = src[sky0:sky1, bx - 3 * r:bx + 3 * r + 1]
+edge_bg = (rows[:, :r].mean(1, keepdims=True) + rows[:, -r:].mean(1, keepdims=True)) / 2
+prof = np.clip(rows - edge_bg, 0, 1).mean(0)[2 * r:-2 * r]                        # (2r+1, 3): the beam across its width
 o = np.asarray(out).astype(np.float32) / 255
-o = 1 - (1 - o) * (1 - light * np.array([0.6, 0.92, 1.0], np.float32))   # screen: light is added, nothing is covered
+covered = np.clip(np.asarray(field).astype(np.float32) / 255 + bm, 0, 1)
+for y in range(by0, by1):
+    k = covered[y, bx - r:bx + r + 1, None] * 1.15
+    seg = o[y, bx - r:bx + r + 1]
+    o[y, bx - r:bx + r + 1] = 1 - (1 - seg) * (1 - np.clip(prof * k, 0, 1))
 out = Image.fromarray((np.clip(o, 0, 1) * 255 + 0.5).astype(np.uint8))
-
-out.save(out_path, 'JPEG', quality=84, optimize=True, progressive=True)
+# a fine grain over everything, so the dark gradients of the sky do not band
+o = np.asarray(out).astype(np.float32) + np.random.default_rng(7).normal(0, 1.1, (H, W, 1)).astype(np.float32)
+out = Image.fromarray(np.clip(o + 0.5, 0, 255).astype(np.uint8))
+out.save(out_path, 'JPEG', quality=86, subsampling=0, optimize=True, progressive=True)   # full colour resolution: sharp fires and beam
 print(out_path, out.size)
 
 # --- the geometry for public/js/positions.js (WINTER): badges in % of the artwork, paths in artwork pixels / 8 ---

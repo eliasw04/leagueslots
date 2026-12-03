@@ -9,8 +9,8 @@ export const ICON = {
   UTILITY: '/assets/icons/Support_icon.png',
 };
 
-// Where things are on the stage artwork. The classic map and the winter map are different pictures, so each has
-// its own geometry:
+// Where things are on the stage artwork. The classic map and the winter map are different pictures (on the winter
+// map the real map is drawn into the island), so each has its own geometry:
 //   ANCHOR         role badges, in % of the artwork
 //   LANE           the ground that lights up when a position is rolled: the middle of the lane's path from the blue
 //                  base to the red one, in units of the artwork / 8 (viewBox 0 0 160 90)
@@ -36,7 +36,7 @@ const CLASSIC = {
   ],
   laneWidth: 3.4,
 };
-// The winter map is an aerial picture of the real map laid on the island (scripts/make-winter-stage.py prints these).
+// The winter map: the real map drawn into the island (scripts/make-winter-stage.py prints these).
 const WINTER = {
   ANCHOR: {
     TOP: [33.9, 31.1],
@@ -57,7 +57,7 @@ const WINTER = {
   ],
   laneWidth: 4.2,
 };
-// (Blood Moon and High Noon are the classic picture in other colours: everything sits where it sits there)
+// (Blood Moon, High Noon and Katarina are the classic picture in other colours: everything sits where it sits there)
 const GEOMETRY = { classic: CLASSIC, winter: WINTER, bloodmoon: CLASSIC, highnoon: CLASSIC, katarina: CLASSIC };
 export const geometry = (theme) => GEOMETRY[theme] || CLASSIC;
 
