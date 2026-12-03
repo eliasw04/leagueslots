@@ -378,7 +378,11 @@ Winrate hat. Nach größeren Meta-Änderungen die Pools mit denselben Kriterien 
 
 - Der Riot-Hinweis („LeagueSlots isn’t endorsed by Riot Games …“) steht im Footer jeder Seite. Er ist für Produkte
   mit Riot-API Pflicht. Grundlage ist Riots „Legal Jibber Jabber“-Richtlinie.
-- Logo und goldenes L sind eigene Entwürfe; das offizielle League-Logo wird nicht verwendet.
+- Das Logo ist ein eigener Entwurf des Betreibers (ein goldener und ein silberner Winkel, darüber ein heller Balken);
+  das offizielle League-Logo wird nicht verwendet. Die Formen stehen in `public/assets/logo.svg`; die Symbole für
+  Browser und Handy und das Bild für geteilte Links erzeugt `python3 scripts/make-logo.py`. Nach einer Änderung das
+  `?v=` an den Logo-Adressen erhöhen (`index.html`, `404.html`, `site.webmanifest`, `app.js`, `result.js`), weil
+  Bilder eine Woche im Zwischenspeicher der Browser liegen.
 - Champion-, Item- und Runenbilder werden zur Laufzeit von Riots Data Dragon geladen.
 - Die Karte ist das Summoner's-Rift-Artwork aus dem League-Client (`public/assets/rift/`, Quelle in `SOURCE.md`).
   Riots „Legal Jibber Jabber“ erlaubt kostenlosen Fan-Projekten die Nutzung von Riot-Grafiken mit dem Hinweis im

@@ -46,7 +46,7 @@ export function cardHtml(spin, { reveal = false } = {}) {
     </div></div>`;
   if (!reveal) return front;
   return `<div class="cflip ${gold ? 'gold' : ''}"><div class="cflip-in">${front}
-      <div class="cc-back" aria-hidden="true"><img src="/assets/logo.svg" alt=""><span>LeagueSlots</span></div></div></div>`;
+      <div class="cc-back" aria-hidden="true"><img src="/assets/logo.svg?v=2" alt=""><span>LeagueSlots</span></div></div></div>`;
 }
 
 const lab = (label, note = '') => `<div class="r-lab"><span>${esc(label)}</span>${note ? `<i>${esc(note)}</i>` : ''}</div>`;

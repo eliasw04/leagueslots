@@ -77,7 +77,7 @@ export function renderNav() {
   if (skipLink) skipLink.textContent = t('skip.content');
   $('#nav').innerHTML = `
     <a class="brand" href="/play" data-link aria-label="LeagueSlots">
-      <img src="/assets/logo.svg" alt="" width="38" height="38"><span class="brand-word">League<b>Slots</b></span>
+      <img src="/assets/logo.svg?v=2" alt="" width="38" height="38"><span class="brand-word">League<b>Slots</b></span>
       ${state.config && state.config.env !== 'production' ? `<span class="dev-pill" title="${esc(t('test'))}">DEV</span>` : ''}
     </a>
     <nav class="nav-links" aria-label="Main">${navLinks(route.view)}</nav>
