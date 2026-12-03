@@ -25,6 +25,9 @@ const DE = (contact) => `
   <h2>Freunde</h2>
   <p>Andere angemeldete Spieler können dir über deine Riot-ID eine Freundschaftsanfrage schicken. Wir speichern die offene Anfrage (wer, an wen, wann) und nach deiner Annahme die Freundschaft. Erst wenn du annimmst, seht ihr euch gegenseitig in der Freundes-Rangliste und könnt eure Profile öffnen – auch wenn eines davon nicht öffentlich ist. Abgelehnte Anfragen werden sofort gelöscht, Freundschaften kannst du jederzeit beenden. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.</p>
 
+  <h2>Streamer-Modus</h2>
+  <p>Wenn du den Streamer-Modus einschaltest, erzeugen wir einen geheimen Link für eine Einblendung in deinem Stream. Wir speichern davon nur eine Prüfsumme. Solange die Einblendung geöffnet ist, rufen wir über die offizielle Riot-API deinen Rang und deine Ligapunkte (Solo/Duo) sowie die Spiele der laufenden Session ab und speichern Champion, Ergebnis, Zeitpunkt und die Veränderung der Ligapunkte. Wer den Link kennt, sieht in der Einblendung deine Riot-ID, dein Profilsymbol, deinen Rang und diese Spiele. Du kannst den Link jederzeit ersetzen oder den Modus ausschalten; beim Ausschalten löschen wir den Link und die dafür gespeicherten Spiele.</p>
+
   <h2>Cookies und lokaler Speicher</h2>
   <ul>
     <li><code>ls_session</code> – hält dich angemeldet (30 Tage, HttpOnly). Auf dem Server liegt nur ein Hash davon.</li>
@@ -70,6 +73,9 @@ const EN = (contact) => `
 
   <h2>Friends</h2>
   <p>Other signed-in players can send you a friend request using your Riot ID. We store the open request (who, to whom, when) and, once you accept, the friendship. Only after you accept do you see each other in the friends ranking and can open each other’s profiles — even if one of them is not public. Declined requests are deleted immediately, and you can end a friendship at any time. Legal basis: Art. 6(1)(b) GDPR.</p>
+
+  <h2>Streamer mode</h2>
+  <p>If you turn on streamer mode, we create a secret link for an overlay in your stream. We store only a hash of it. While the overlay is open, we use the official Riot API to read your rank and league points (Solo/Duo) and the games of the running session, and we store champion, result, time and the change in league points. Anyone who knows the link sees your Riot ID, profile icon, rank and these games in the overlay. You can replace the link or turn the mode off at any time; turning it off deletes the link and the games stored for it.</p>
 
   <h2>Cookies and local storage</h2>
   <ul>

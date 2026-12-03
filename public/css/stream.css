@@ -1,0 +1,60 @@
+/* The stream overlay: one bar on a transparent page (OBS browser source). Colours and fonts are the site's. */
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body { font-family: "Barlow Condensed", "Arial Narrow", sans-serif; color: #f0e6d2; -webkit-font-smoothing: antialiased; overflow: hidden; }
+small, em, i, b { font-style: normal; }
+/* room above and to the left: the wings reach out of the bar */
+#overlay { padding: 66px 16px 16px 30px; width: max-content; }
+
+.bar { position: relative; display: flex; align-items: stretch; gap: 6px; padding: 0 0 0 4px; width: max-content; height: 122px;
+  background: linear-gradient(180deg, rgba(9, 24, 29, .93), rgba(5, 14, 17, .93)); border: 1px solid rgba(200, 155, 60, .5); border-radius: 16px;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 240, 184, .08); }
+.up { color: #5fe08f; } .down { color: #ff7a6b; }
+
+/* the rank wings (the game's own picture) with the Riot profile picture in their ring */
+.crest { position: relative; width: 168px; flex: none; color: #a5b5ad; }
+.crest .me { position: absolute; left: 50%; top: 50px; width: 74px; height: 74px; margin: -37px 0 0 -37px; border-radius: 50%; object-fit: cover; background: #0b1c22; }
+.crest .me.none { display: grid; place-items: center; font: 700 30px/1 "Cinzel", serif; color: #a5b5ad; }
+/* the ring sits at 50 % / 60 % of the picture and is a third of its width */
+.crest .wings { position: absolute; left: 50%; top: 50px; width: 216px; margin-left: -108px; margin-top: -168px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .55)); }
+/* a tier without its picture, or no rank yet: a plain ring in the tier's colour */
+.crest.plain .me { box-shadow: 0 0 0 3px #06141a, 0 0 0 5px currentColor, 0 0 18px rgba(0, 0, 0, .6); }
+.crest b { position: absolute; left: 50%; bottom: 7px; transform: translateX(-50%); white-space: nowrap; padding: 4px 10px 3px; border-radius: 6px;
+  background: rgba(3, 9, 11, .88); border: 1px solid currentColor; font: 700 13px/1 "Cinzel", "Barlow Condensed", serif; letter-spacing: .14em; text-transform: uppercase; }
+
+.mid { display: grid; align-content: center; gap: 8px; padding: 0 16px 0 2px; }
+.id { display: flex; align-items: baseline; justify-content: space-between; gap: 22px; }
+.id span { display: block; max-width: 250px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.id span b { font: 700 21px/1.1 "Cinzel", "Barlow Condensed", serif; letter-spacing: .03em; }
+.id span small { margin-left: 7px; font: 600 15px/1 "Barlow Condensed", sans-serif; letter-spacing: .08em; color: #a5b5ad; }
+.id em { font: 800 25px/1 "Barlow Condensed", sans-serif; letter-spacing: .02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.games { display: flex; gap: 10px; }
+.g { display: grid; justify-items: center; gap: 4px; }
+.pic { position: relative; display: block; width: 46px; height: 46px; border-radius: 9px; border: 2px solid; }
+.pic img { display: block; width: 100%; height: 100%; border-radius: 6px; object-fit: cover; }
+.g.win .pic { border-color: #45d483; box-shadow: 0 0 10px rgba(69, 212, 131, .35); }
+.g.loss .pic { border-color: #f0604f; }
+.g.loss .pic img { filter: saturate(.55) brightness(.8); }
+.g em { font: 800 15px/1 "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums; min-height: 15px; }
+.g.win em { color: #5fe08f; } .g.loss em { color: #ff7a6b; }
+.g em.none { color: #5d6f6a; }
+/* a game not played yet */
+.g.empty .pic { border: 1px dashed rgba(165, 181, 173, .28); background: rgba(3, 9, 11, .35); }
+/* the small LeagueSlots signs: a Gold challenge / a normal challenge won with this game */
+.ls { position: absolute; right: -7px; top: -7px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
+  font: 800 10px/1 "Barlow Condensed", sans-serif; color: #06141a; box-shadow: 0 2px 6px rgba(0, 0, 0, .6); }
+.ls.gold { background: linear-gradient(180deg, #fff0b8, #c89b3c); } .ls.normal { background: #5ccfe0; }
+
+.session { display: grid; align-content: center; justify-items: center; gap: 7px; padding: 0 22px; border-left: 1px solid rgba(200, 155, 60, .45);
+  border-radius: 0 15px 15px 0; background: rgba(3, 9, 11, .45); min-width: 150px; }
+.session small { font: 700 13px/1 "Barlow Condensed", sans-serif; letter-spacing: .22em; text-transform: uppercase; color: #a5b5ad; }
+.session b { font: 800 27px/1 "Barlow Condensed", sans-serif; letter-spacing: .02em; color: #a5b5ad; white-space: nowrap; }
+.session em { font: 800 21px/1 "Barlow Condensed", sans-serif; min-height: 21px; }
+.session em.none { color: #5d6f6a; }
+
+/* development test data says so, on the bar itself */
+.stamp { position: absolute; right: 10px; bottom: -13px; font: 700 12px/1 "Barlow Condensed", sans-serif; letter-spacing: .18em; text-transform: uppercase;
+  color: #5ccfe0; background: #06141a; border: 1px dashed #5ccfe0; padding: 5px 9px 4px; border-radius: 6px; }
+.notice { display: inline-block; padding: 12px 16px; border-radius: 12px; background: rgba(5, 14, 17, .93); border: 1px solid rgba(240, 96, 79, .6);
+  font: 600 18px/1.3 "Barlow Condensed", sans-serif; color: #f0e6d2; }

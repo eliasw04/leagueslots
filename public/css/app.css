@@ -151,6 +151,11 @@ a { color: var(--gold-2); text-underline-offset: 3px; }
 .set-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 20px; height: 20px; border-radius: 50%; background: var(--gold-2); border: 2px solid #06141a; box-shadow: 0 0 10px rgba(240, 199, 102, .55); }
 .set-range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--gold-2); border: 2px solid #06141a; box-shadow: 0 0 10px rgba(240, 199, 102, .55); }
 .set-range::-moz-range-track { background: transparent; }
+/* more behind the gear: streamer mode (signed-in players) */
+.set-more { margin-top: 10px; border-top: 1px solid var(--line) !important; border-radius: 0 0 8px 8px !important; padding-top: 12px !important; }
+.stream-link { display: flex; gap: 8px; align-items: center; }
+.stream-link .input { flex: 1; min-width: 0; font-size: 14px; }
+.stream-note { color: var(--muted); font-size: 15px; margin: 8px 0 0; }
 
 /* mobile tab bar */
 .tabbar { display: none; }

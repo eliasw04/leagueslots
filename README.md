@@ -42,7 +42,7 @@ Voraussetzung: Node.js 22 oder neuer.
 npm install
 cp .env.example .env.local     # Werte optional, lokal läuft alles ohne
 npm run dev                    # http://localhost:3000
-npm test                       # 35 Tests, laufen offline
+npm test                       # 107 Tests, laufen offline
 ```
 
 Ohne `DATABASE_URL` nutzt die Entwicklungsumgebung eine eingebettete Datenbank in `.data/pglite`.
@@ -227,6 +227,34 @@ klassentypische Build aus (z. B. kein Crit für Schützen, kein Lethality für A
 Spieler jede Bedingung mit ✓/✗ und Begründung.
 
 ---
+
+## Streamer-Modus (OBS)
+
+Angemeldete Spieler können im Zahnrad-Menü unter **Streamer-Modus** einen geheimen Link erzeugen und ihn in OBS als
+Browser-Quelle einbinden (Größe 900 × 210). Die Einblendung zeigt die Rang-Flügel mit dem Riot-Profilbild, Riot-ID und
+Ligapunkte (Solo/Duo), die letzten sechs Spiele der Session mit Sieg oder Niederlage und den Ligapunkten dazu, sowie
+die Bilanz der Session. Ein goldener Stern steht an einem Spiel, mit dem eine Gold-Challenge geschafft wurde, ein
+blauer Haken an einem mit einer normalen Challenge.
+
+- **Link:** OBS kann sich nicht anmelden, deshalb ist der Link der Schlüssel. Gespeichert wird nur seine Prüfsumme;
+  er wird einmal angezeigt, lässt sich ersetzen (der alte ist dann tot) und ausschalten (Link und notierte Spiele
+  werden gelöscht).
+- **Session:** beginnt, wenn die Einblendung geladen wird, und endet, wenn sie länger als zwei Stunden geschlossen war
+  (`STREAM_SESSION_GAP_HOURS`). Ein kurzes Neuladen in OBS setzt sie nicht zurück.
+- **Ligapunkte pro Spiel:** Riot nennt nur den aktuellen Stand. Der Server merkt sich den Stand und vergleicht ihn
+  nach jedem Spiel; die Differenz gehört dem einen Solo/Duo-Spiel, das dazwischen endete. Lässt sich das nicht
+  zuordnen (zwei Spiele zwischen zwei Abfragen), bleibt das Spiel ohne Zahl; die Summe der Session stimmt trotzdem,
+  weil sie der Unterschied zwischen jetzt und dem Beginn der Session ist. Spiele aus anderen Warteschlangen zählen
+  für Siege und Niederlagen, haben aber keine Ligapunkte.
+- **Sparsam:** Die Einblendung fragt alle 30 Sekunden, der Server fragt Riot höchstens einmal pro Minute und Spieler.
+- **Ohne Riot-Freigabe** gibt es keine echten Daten. In der Entwicklung legt `POST /api/dev/stream-game` für
+  Testspieler ein erfundenes Spiel an; die Einblendung trägt dann den Stempel „Testdaten“. Testspieler werden im
+  Echtbetrieb nie gezeigt.
+- **Rang-Flügel:** liegen verkleinert in `public/assets/ranks/` (bisher Gold, Smaragd, Master). Die übrigen erzeugt
+  `scripts/make-rank-wings.py`; bis dahin zeigt die Einblendung für diese Ränge einen schlichten Ring in der Rangfarbe.
+
+Programm: `lib/stream.js`, `lib/schema-4.sql`, `public/stream.html`, `public/js/stream.js`, `public/css/stream.css`,
+Tests in `test/stream.test.js`.
 
 ## Pflege bei jedem League-Patch
 

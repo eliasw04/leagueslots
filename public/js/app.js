@@ -113,6 +113,7 @@ function settingsMenu(btn) {
       <div class="set-langs" role="group" aria-labelledby="set-lang">${LANGS.map((l) => `<button role="menuitemradio" aria-checked="${l.code === getLang()}" data-lang="${l.code}"><span class="flag">${l.flag}</span>${esc(l.name)}</button>`).join('')}</div>
       <label class="set-lab" for="set-vol">${esc(t('set.volume'))} <b id="set-vol-val"></b></label>
       <input class="set-range" id="set-vol" type="range" min="0" max="100" step="5" value="${sfx.getVolume()}">
+      ${state.me?.user ? `<button class="set-more" data-act="stream" role="menuitem">${CAST}${esc(t('stream.menu'))}</button>` : ''}
     </div>`);
   const range = menu.querySelector('#set-vol');
   const show = () => {
@@ -129,7 +130,49 @@ function settingsMenu(btn) {
   menu.addEventListener('click', (e) => {
     const b = e.target.closest('[data-lang]');
     if (b) { menu.remove(); changeLang(b.dataset.lang); }
+    if (e.target.closest('[data-act="stream"]')) { menu.remove(); streamDialog(); }
   });
+}
+
+const CAST = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/><circle cx="12" cy="11" r="2.2"/></svg>';
+
+// Streamer mode: the player's secret link for the stream overlay (an OBS browser source). The server keeps only
+// the link's hash, so the link itself can be shown once, right after it was made (see lib/stream.js).
+export async function streamDialog() {
+  const u = state.me?.user;
+  if (!u) { connectFlow(); return; }
+  const dlg = modal(`
+    <h2>${esc(t('stream.title'))}</h2>
+    ${u.isTest ? `<p class="dev-banner">${esc(t('test'))}</p>` : ''}
+    <p style="color:var(--fg-2);margin:0 0 14px">${esc(t('stream.body'))}</p>
+    <div id="stream-body"><p style="color:var(--muted)">${esc(t('loading'))}</p></div>`, { label: t('stream.title') });
+  const body = dlg.el.querySelector('#stream-body');
+  const show = (st) => {
+    const link = st.token ? `${location.origin}/stream/${st.token}?lang=${getLang()}` : null;
+    body.innerHTML = `
+      ${link ? `<div class="stream-link"><input class="input" id="stream-url" readonly value="${esc(link)}" aria-label="Link"><button class="btn btn-gold btn-sm" id="stream-copy">${esc(t('stream.copy'))}</button></div>
+        <p class="stream-note">${esc(t('stream.once'))}</p><p class="stream-note">${esc(t('stream.how'))}</p>` : ''}
+      ${st.active && !link ? `<p style="color:var(--fg-2);margin:0 0 6px">${esc(t('stream.active', { date: new Date(st.createdAt).toLocaleDateString(getLang()) }))}</p>` : ''}
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px">
+        ${link ? '' : `<button class="btn btn-gold btn-sm" id="stream-new">${esc(t(st.active ? 'stream.rotate' : 'stream.create'))}</button>`}
+        ${st.active ? `<button class="btn btn-ghost btn-sm" id="stream-off">${esc(t('stream.off'))}</button>` : ''}
+        ${st.active && !link ? `<span class="stream-note" style="margin:0">${esc(t('stream.rotateHint'))}</span>` : ''}
+      </div>`;
+    const input = body.querySelector('#stream-url');
+    input?.addEventListener('focus', () => input.select());
+    body.querySelector('#stream-copy')?.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(input.value); toast({ title: t('toast.copied') }); } catch { input.select(); }
+    });
+    body.querySelector('#stream-new')?.addEventListener('click', async (e) => {
+      e.currentTarget.disabled = true;
+      try { show(await api('me/stream', { method: 'POST' })); } catch (err) { errorToast(err); e.currentTarget.disabled = false; }
+    });
+    body.querySelector('#stream-off')?.addEventListener('click', async (e) => {
+      e.currentTarget.disabled = true;
+      try { show(await api('me/stream', { method: 'DELETE' })); toast({ title: t('stream.offDone') }); } catch (err) { errorToast(err); e.currentTarget.disabled = false; }
+    });
+  };
+  try { show(await api('me/stream')); } catch (err) { errorToast(err); closeModal(); }
 }
 
 function bindNav() {

@@ -50,6 +50,10 @@
     {
       "source": "/room/:code",
       "destination": "/index.html"
+    },
+    {
+      "source": "/stream/:token",
+      "destination": "/stream.html"
     }
   ],
   "crons": [
@@ -103,6 +107,19 @@
         {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/stream/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
         }
       ]
     }

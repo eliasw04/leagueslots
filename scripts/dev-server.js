@@ -25,6 +25,7 @@ http.createServer(async (req, res) => {
   if (url.pathname.startsWith('/api/')) return handler(req, res);
   let path = decodeURIComponent(url.pathname);
   if (SPA.some((r) => r.test(path))) path = '/index.html';
+  if (/^\/stream\/[^/]+$/.test(path)) path = '/stream.html'; // the stream overlay (see vercel.json)
   const file = normalize(join(publicDir, path));
   if (!file.startsWith(publicDir)) { res.statusCode = 403; return res.end(); }
   try {

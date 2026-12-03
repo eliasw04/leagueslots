@@ -174,6 +174,8 @@ const en = {
   'ach.showAll': 'Show all {n} badges',
   'err.retry': 'Try again',
   // settings (language, volume); rolling a role only
+  // streamer mode (the gear menu): the secret link for the stream overlay
+  'stream.menu': 'Streamer mode', 'stream.title': 'Streamer mode for OBS', 'stream.body': 'Shows your rank, this stream’s games and your LP as an overlay in your stream.', 'stream.how': 'In OBS: add a “Browser” source, paste the link and set the size to 900 × 210.', 'stream.create': 'Create link', 'stream.rotate': 'Create new link', 'stream.rotateHint': 'The old link stops working.', 'stream.off': 'Turn off', 'stream.copy': 'Copy', 'stream.once': 'The link is shown only now. Treat it like a password: whoever has it can open your overlay.', 'stream.active': 'Your link is active (created {date}).', 'stream.offDone': 'Streamer mode turned off',
   'set.title': 'Settings', 'set.volume': 'Volume', 'roleonly.toggle': 'Role only', 'roleonly.info': 'Rolls a random role only – no champion.', 'roleonly.yours': 'Your role', 'roleonly.on': 'Role only on', 'roleonly.off': 'Role only off', 'plan.only': 'Solo and Duo only',
   // 2nd Role (solo; "Plan B" in the code): a second role and reserve champions
   'plan.toggle': '2nd Role', 'plan.a': '1st Role', 'plan.b': '2nd Role', 'plan.reserve': 'Reserve', 'plan.on': '2nd Role on', 'plan.off': '2nd Role off',
@@ -384,6 +386,8 @@ const de = {
   'ach.showAll': 'Alle {n} Abzeichen anzeigen',
   'err.retry': 'Nochmal versuchen',
   // settings (language, volume); rolling a role only
+  // streamer mode (the gear menu): the secret link for the stream overlay
+  'stream.menu': 'Streamer-Modus', 'stream.title': 'Streamer-Modus für OBS', 'stream.body': 'Zeigt deinen Rang, die Spiele dieses Streams und deine LP als Einblendung im Stream.', 'stream.how': 'In OBS: Quelle „Browser“ hinzufügen, den Link einfügen und die Größe auf 900 × 210 stellen.', 'stream.create': 'Link erzeugen', 'stream.rotate': 'Neuen Link erzeugen', 'stream.rotateHint': 'Der alte Link funktioniert dann nicht mehr.', 'stream.off': 'Ausschalten', 'stream.copy': 'Kopieren', 'stream.once': 'Der Link wird nur jetzt angezeigt. Behandle ihn wie ein Passwort: Wer ihn hat, kann deine Einblendung öffnen.', 'stream.active': 'Dein Link ist aktiv (erzeugt am {date}).', 'stream.offDone': 'Streamer-Modus ausgeschaltet',
   'set.title': 'Einstellungen', 'set.volume': 'Lautstärke', 'roleonly.toggle': 'Nur Rolle', 'roleonly.info': 'Lost nur eine zufällige Rolle aus – ohne Champion.', 'roleonly.yours': 'Deine Rolle', 'roleonly.on': 'Nur Rolle an', 'roleonly.off': 'Nur Rolle aus', 'plan.only': 'Nur für Solo und Duo',
   // 2nd Role (solo; "Plan B" in the code): a second role and reserve champions
   'plan.toggle': '2nd Role', 'plan.a': '1st Role', 'plan.b': '2nd Role', 'plan.reserve': 'Ersatz', 'plan.on': '2nd Role an', 'plan.off': '2nd Role aus', 'plan.info': 'Du bekommst zusätzlich eine zweite Rolle mit eigenem Champion – plus je einen Ersatz, falls dein Champion gebannt oder vergeben ist.',
@@ -548,6 +552,8 @@ const es = {
   'ach.showAll': 'Ver las {n} insignias',
   'err.retry': 'Reintentar',
   // settings (language, volume); rolling a role only
+  // streamer mode (the gear menu): the secret link for the stream overlay
+  'stream.menu': 'Modo streamer', 'stream.title': 'Modo streamer para OBS', 'stream.body': 'Muestra tu rango, las partidas de este directo y tus PL como overlay en tu directo.', 'stream.how': 'En OBS: añade una fuente «Navegador», pega el enlace y pon el tamaño 900 × 210.', 'stream.create': 'Crear enlace', 'stream.rotate': 'Crear enlace nuevo', 'stream.rotateHint': 'El enlace anterior deja de funcionar.', 'stream.off': 'Desactivar', 'stream.copy': 'Copiar', 'stream.once': 'El enlace solo se muestra ahora. Trátalo como una contraseña: quien lo tenga puede abrir tu overlay.', 'stream.active': 'Tu enlace está activo (creado el {date}).', 'stream.offDone': 'Modo streamer desactivado',
   'set.title': 'Ajustes', 'set.volume': 'Volumen', 'roleonly.toggle': 'Solo rol', 'roleonly.info': 'Sortea solo un rol al azar, sin campeón.', 'roleonly.yours': 'Tu rol', 'roleonly.on': 'Solo rol activado', 'roleonly.off': 'Solo rol desactivado', 'plan.only': 'Solo para Solo y Dúo',
   // 2nd Role (solo; "Plan B" in the code): a second role and reserve champions
   'plan.toggle': '2nd Role', 'plan.a': '1st Role', 'plan.b': '2nd Role', 'plan.reserve': 'Reserva', 'plan.on': '2nd Role activada', 'plan.off': '2nd Role desactivada',
@@ -691,6 +697,8 @@ const fr = {
   'ach.showAll': 'Voir les {n} badges',
   'err.retry': 'Réessayer',
   // settings (language, volume); rolling a role only
+  // streamer mode (the gear menu): the secret link for the stream overlay
+  'stream.menu': 'Mode streamer', 'stream.title': 'Mode streamer pour OBS', 'stream.body': 'Affiche ton rang, les parties de ce live et tes LP en overlay dans ton stream.', 'stream.how': 'Dans OBS : ajoute une source « Navigateur », colle le lien et règle la taille sur 900 × 210.', 'stream.create': 'Créer le lien', 'stream.rotate': 'Créer un nouveau lien', 'stream.rotateHint': 'L’ancien lien ne fonctionnera plus.', 'stream.off': 'Désactiver', 'stream.copy': 'Copier', 'stream.once': 'Le lien n’est affiché que maintenant. Traite-le comme un mot de passe : quiconque l’a peut ouvrir ton overlay.', 'stream.active': 'Ton lien est actif (créé le {date}).', 'stream.offDone': 'Mode streamer désactivé',
   'set.title': 'Réglages', 'set.volume': 'Volume', 'roleonly.toggle': 'Rôle seul', 'roleonly.info': 'Tire seulement un rôle au hasard, sans champion.', 'roleonly.yours': 'Ton rôle', 'roleonly.on': 'Rôle seul activé', 'roleonly.off': 'Rôle seul désactivé', 'plan.only': 'Seulement en Solo et Duo',
   // 2nd Role (solo; "Plan B" in the code): a second role and reserve champions
   'plan.toggle': '2nd Role', 'plan.a': '1st Role', 'plan.b': '2nd Role', 'plan.reserve': 'Réserve', 'plan.on': '2nd Role activée', 'plan.off': '2nd Role désactivée',
@@ -823,6 +831,8 @@ const zh = {
   'ach.showAll': '显示全部 {n} 个徽章',
   'err.retry': '重试',
   // settings (language, volume); rolling a role only
+  // streamer mode (the gear menu): the secret link for the stream overlay
+  'stream.menu': '主播模式', 'stream.title': 'OBS 主播模式', 'stream.body': '在直播画面中显示你的段位、本场直播的对局和胜点变化。', 'stream.how': '在 OBS 中：添加“浏览器”来源，粘贴链接，并将尺寸设为 900 × 210。', 'stream.create': '生成链接', 'stream.rotate': '生成新链接', 'stream.rotateHint': '旧链接将失效。', 'stream.off': '关闭', 'stream.copy': '复制', 'stream.once': '链接只在此刻显示。请像对待密码一样保管：拿到它的人都能打开你的叠加层。', 'stream.active': '你的链接已启用（生成于 {date}）。', 'stream.offDone': '主播模式已关闭',
   'set.title': '设置', 'set.volume': '音量', 'roleonly.toggle': '只抽位置', 'roleonly.info': '只随机抽取位置，不抽英雄。', 'roleonly.yours': '你的位置', 'roleonly.on': '只抽位置已开启', 'roleonly.off': '只抽位置已关闭', 'plan.only': '仅限单人和双人',
   // 2nd Role (solo; "Plan B" in the code): a second role and reserve champions
   'plan.toggle': '第二位置', 'plan.a': '第一位置', 'plan.b': '第二位置', 'plan.reserve': '替补', 'plan.on': '第二位置已开启', 'plan.off': '第二位置已关闭', 'plan.info': '你还会得到带英雄的第二位置，每个位置另有一名替补，以防英雄被禁用或被选走。',
@@ -953,6 +963,8 @@ const ja = {
   'ach.showAll': 'すべてのバッジ（{n}）を表示',
   'err.retry': '再試行',
   // settings (language, volume); rolling a role only
+  // streamer mode (the gear menu): the secret link for the stream overlay
+  'stream.menu': '配信者モード', 'stream.title': 'OBS 用の配信者モード', 'stream.body': 'ランク、この配信での試合、LP の増減を配信画面にオーバーレイ表示します。', 'stream.how': 'OBS で「ブラウザ」ソースを追加し、リンクを貼り付けて、サイズを 900 × 210 にします。', 'stream.create': 'リンクを作成', 'stream.rotate': '新しいリンクを作成', 'stream.rotateHint': '古いリンクは使えなくなります。', 'stream.off': 'オフにする', 'stream.copy': 'コピー', 'stream.once': 'リンクが表示されるのは今だけです。パスワードと同じように扱ってください。持っている人は誰でもオーバーレイを開けます。', 'stream.active': 'リンクは有効です（作成日：{date}）。', 'stream.offDone': '配信者モードをオフにしました',
   'set.title': '設定', 'set.volume': '音量', 'roleonly.toggle': 'ロールのみ', 'roleonly.info': 'ランダムなロールだけを抽選します（チャンピオンなし）。', 'roleonly.yours': 'あなたのロール', 'roleonly.on': 'ロールのみ オン', 'roleonly.off': 'ロールのみ オフ', 'plan.only': 'ソロとデュオのみ',
   // 2nd Role (solo; "Plan B" in the code): a second role and reserve champions
   'plan.toggle': 'セカンドロール', 'plan.a': 'ファーストロール', 'plan.b': 'セカンドロール', 'plan.reserve': '控え', 'plan.on': 'セカンドロール オン', 'plan.off': 'セカンドロール オフ', 'plan.info': 'セカンドロールと専用チャンピオンも付きます。バンやピックに備えて、各ロールに控えが1体ずつ。',
@@ -1083,6 +1095,8 @@ const ko = {
   'ach.showAll': '배지 {n}개 모두 보기',
   'err.retry': '다시 시도',
   // settings (language, volume); rolling a role only
+  // streamer mode (the gear menu): the secret link for the stream overlay
+  'stream.menu': '스트리머 모드', 'stream.title': 'OBS용 스트리머 모드', 'stream.body': '랭크, 이번 방송의 게임, LP 변화를 방송 화면에 오버레이로 보여 줍니다.', 'stream.how': 'OBS에서 “브라우저” 소스를 추가하고 링크를 붙여 넣은 뒤 크기를 900 × 210으로 설정하세요.', 'stream.create': '링크 만들기', 'stream.rotate': '새 링크 만들기', 'stream.rotateHint': '이전 링크는 더 이상 작동하지 않습니다.', 'stream.off': '끄기', 'stream.copy': '복사', 'stream.once': '링크는 지금만 표시됩니다. 비밀번호처럼 다루세요. 링크가 있으면 누구나 오버레이를 열 수 있습니다.', 'stream.active': '링크가 활성화되어 있습니다(생성일: {date}).', 'stream.offDone': '스트리머 모드를 껐습니다',
   'set.title': '설정', 'set.volume': '음량', 'roleonly.toggle': '역할만', 'roleonly.info': '무작위 역할만 뽑습니다. 챔피언은 뽑지 않습니다.', 'roleonly.yours': '내 역할', 'roleonly.on': '역할만 켜짐', 'roleonly.off': '역할만 꺼짐', 'plan.only': '솔로와 듀오 전용',
   // 2nd Role (solo; "Plan B" in the code): a second role and reserve champions
   'plan.toggle': '두 번째 역할', 'plan.a': '첫 번째 역할', 'plan.b': '두 번째 역할', 'plan.reserve': '예비', 'plan.on': '두 번째 역할 켜짐', 'plan.off': '두 번째 역할 꺼짐', 'plan.info': '전용 챔피언이 있는 두 번째 역할도 받습니다. 밴이나 선택에 대비해 역할마다 예비 챔피언이 하나씩 있습니다.',
