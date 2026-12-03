@@ -1082,15 +1082,23 @@ export async function mount(root, { params }) {
   async function pollRoom(fromHostSpin = false) {
     if (!room || disposed) return;
     let arrived = false; // this poll has just shown a roll of the room
-    const prev = room.data;
+    // Two requests may be under way at once (the timer's, and one made right after the player did something).
+    // Each answer is compared with what is on screen when it arrives, not with what was there when it was asked
+    // for, and an older answer that arrives after a newer one is dropped. So a change is announced once.
+    const mine = room;
+    const asked = (mine.asked = (mine.asked || 0) + 1);
     roomSeen.full = Date.now();
+    let answer;
     try {
-      room.data = await api(`rooms/${room.code}`, { roomToken: room.token });
+      answer = await api(`rooms/${mine.code}`, { roomToken: mine.token });
     } catch (err) {
-      if (err.status === 404) exitRoom({ title: t('team.notFound'), kind: 'error', icon: '!' });
+      if (err.status === 404 && room === mine) exitRoom({ title: t('team.notFound'), kind: 'error', icon: '!' });
       return;
     }
-    if (disposed || !room) return;
+    if (disposed || room !== mine || asked < (mine.applied || 0)) return;
+    mine.applied = asked;
+    const prev = room.data;
+    room.data = answer;
     const d = room.data;
     // A member who is suddenly none: the host has taken this player out of the room.
     if (prev?.you && !d.you) { exitRoom({ title: t('team.kicked'), kind: 'error', icon: '!' }); return; }
