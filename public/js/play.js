@@ -850,6 +850,7 @@ export async function mount(root, { params }) {
   async function animateTeam(slots) {
     const columns = slots.map((s) => ({ pool: poolFor(s.position), winner: { id: s.champion.id, img: s.champion.img, gold: s.spinType === 'gold' } }));
     const cards = prepareSlots({ columns, goldRate }); // their pictures load during the role roulette
+    slots.forEach((s) => stage.prime(s.champion.img));  // … and the large portraits of the five that go onto the map
     resetStage();
     for (let i = 0; i < slots.length; i++) {
       await stage.rollRole(slots[i].position, { duration: skip?.skipped ? 0 : 1500, skip, allowed: slots.slice(i).map((x) => x.position) });

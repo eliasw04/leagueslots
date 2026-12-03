@@ -1,9 +1,12 @@
 // Collection album: every champion, grey → coloured (normal) → gold (Fun Build). Status is never lost.
 import { api } from './api.js';
 import { t, getLang } from './i18n.js';
-import { $, esc, store, fmtNum, fmtDate, on } from './util.js';
+import { $, esc, store, fmtNum, fmtDate, on, picSet, dropSrcset } from './util.js';
 import { modal, errorToast, spinPill, positionPill, statusPill } from './ui.js';
 import { state, connectFlow } from './app.js';
+
+// a champion's larger picture that is missing: its square one shows (errors of pictures do not bubble, hence capture)
+document.addEventListener('error', dropSrcset, true);
 
 const FILTERS = ['all', 'open', 'done', 'gold'];
 const MATCH = {
@@ -78,7 +81,7 @@ export async function mount(root) {
     const mark = c.state === 'gold' ? `★${times ? `<b>${fmtNum(times, getLang())}</b>` : ''}` : c.state === 'normal' ? '✓' : '';
     const label = `${c.name} — ${t(`col.state.${c.state}`)}${times ? ` — ${t('col.goldTimes', { n: fmtNum(times, getLang()) })}` : ''}`;
     return `<button class="tile ${c.state === 'none' ? '' : c.state}" data-id="${esc(c.id)}" aria-label="${esc(label)}">
-      <span class="frame"><img src="${c.img}" alt="" loading="lazy" decoding="async" width="120" height="120">${mark ? `<span class="mark ${times ? 'n' : ''}" aria-hidden="true">${mark}</span>` : ''}</span>
+      <span class="frame"><img src="${c.img}"${picSet(c.img)} alt="" loading="lazy" decoding="async" width="120" height="120">${mark ? `<span class="mark ${times ? 'n' : ''}" aria-hidden="true">${mark}</span>` : ''}</span>
       <span class="nm">${esc(c.name)}</span>
     </button>`;
   }
@@ -100,7 +103,7 @@ export async function mount(root) {
     if (!c) return;
     const lang = getLang();
     const head = (s) => `<div class="detail-head">
-        <img src="${c.img}" alt="" class="${s === 'gold' ? 'gold-frame' : s === 'none' ? 'grey' : ''}">
+        <img src="${c.img}"${picSet(c.img)} alt="" class="${s === 'gold' ? 'gold-frame' : s === 'none' ? 'grey' : ''}">
         <div><h2>${esc(c.name)}</h2><span class="pill ${s === 'gold' ? 'gold' : s === 'normal' ? 'cyan' : ''}">${s === 'gold' ? '★ ' : s === 'normal' ? '✓ ' : ''}${esc(t(`col.state.${s}`))}</span></div>
       </div>`;
     if (data.guest) {

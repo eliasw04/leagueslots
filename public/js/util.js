@@ -120,6 +120,19 @@ export const bus = new EventTarget();
 export const emit = (type, detail) => bus.dispatchEvent(new CustomEvent(type, { detail }));
 export const on = (type, fn) => { bus.addEventListener(type, fn); return () => bus.removeEventListener(type, fn); };
 
+// Riot's image server has every champion's picture as a 128 px square (made for small sizes) and as a 380 px one.
+// The address of the larger, from the address of the square one (null for anything else).
+const TILE_FILE = { Fiddlesticks: 'FiddleSticks' }; // (Riot still keeps this one picture under the old spelling)
+export const tileFile = (id) => TILE_FILE[id] || id;
+export const largePic = (src) => {
+  const m = /^(https:\/\/[^/]+\/cdn\/)[^/]+\/img\/champion\/(\w+)\.png$/.exec(src || '');
+  return m ? `${m[1]}img/champion/tiles/${tileFile(m[2])}_0.jpg` : null;
+};
+// For an <img> drawn at about 100 CSS px: the square picture, and the larger one on dense screens (phones, where
+// 100 px are 200 to 300 device pixels). Should the larger one be missing, dropSrcset() goes back to the square one.
+export const picSet = (src) => { const big = largePic(src); return big ? ` srcset="${esc(src)} 1x, ${esc(big)} 2x"` : ''; };
+export const dropSrcset = (e) => { const el = e.target; if (el?.tagName === 'IMG' && el.hasAttribute('srcset')) el.removeAttribute('srcset'); };
+
 export function preload(src) {
   return new Promise((resolve) => {
     const img = new Image();

@@ -407,18 +407,32 @@ Winrate hat. Nach größeren Meta-Änderungen die Pools mit denselben Kriterien 
   mit Riot-API Pflicht. Grundlage ist Riots „Legal Jibber Jabber“-Richtlinie.
 - Das Logo ist ein eigener Entwurf des Betreibers (ein goldener und ein silberner Winkel, darüber ein heller Balken);
   das offizielle League-Logo wird nicht verwendet. Die Formen stehen in `public/assets/logo.svg`; die Symbole für
-  Browser und Handy und das Bild für geteilte Links erzeugt `python3 scripts/make-logo.py`. Nach einer Änderung das
+  Browser und Handy und das Bild für geteilte Links erzeugt `python3 scripts/make-logo.py`. Das kleine Symbol im
+  Browser-Tab (`favicon.svg`, `favicon.ico`, `favicon-32.png`) ist eine eigene Fassung auf einem 16×16-Raster: jede
+  gerade Kante liegt auf einer Pixelgrenze, damit es bei 16 px nicht verschwimmt. Nach einer Änderung das
   `?v=` an den Logo-Adressen erhöhen (`index.html`, `404.html`, `site.webmanifest`, `app.js`, `result.js`), weil
   Bilder eine Woche im Zwischenspeicher der Browser liegen.
 - Champion-, Item- und Runenbilder werden zur Laufzeit von Riots Data Dragon geladen.
 - Die Karte ist das Summoner's-Rift-Artwork aus dem League-Client (`public/assets/rift/`, Quelle in `SOURCE.md`).
   Riots „Legal Jibber Jabber“ erlaubt kostenlosen Fan-Projekten die Nutzung von Riot-Grafiken mit dem Hinweis im
   Footer. Champion-Artworks (Ladebildschirm, Splash) kommen zur Laufzeit von Data Dragon.
+- **Schärfe der Karte:** Das Artwork gibt es nur in 1280×720. Die Bühne wird am Rechner aber 2400 bis 5000 Pixel
+  breit gezeichnet. Deshalb liegt jede Karte in zwei Größen vor (2560×1440 und 3840×2160), mit einem
+  Bild-Vergrößerer hochgerechnet (`scripts/upscale-art.py`, Real-ESRGAN). Der zeichnet Kanten und Pinselstriche in
+  der größeren Größe nach; Details, die das Original nicht hat, kann er nur schätzen. `stage.js` nimmt die größere
+  Datei, sobald die Bühne breiter als 2800 Gerätepixel gezeichnet wird (z. B. 1440p-Monitor, dichte Laptop-Bildschirme),
+  bei der „leichteren Darstellung“ immer die kleinere.
+- **Schärfe der Champion-Bilder:** Riots Server hat je Champion ein Quadrat mit 128 px (für kleine Größen), ein Bild
+  mit 380 px, das Hochformat mit 308×560 und das Splash-Art mit 1215×717; größere gibt es dort nicht. Wo ein Bild
+  größer gezeichnet wird, als das Quadrat hergibt, nimmt die Seite das mit 380 px: bei den Porträts auf der Karte
+  (ab 80 px, also den Team-Ringen am Rechner) und in der Sammlung auf dichten Bildschirmen (Handy). Fehlt es,
+  bleibt das Quadrat. Die Karten des Team-Rollens bleiben Quadrate (dort laufen rund 180 Bilder gleichzeitig durch;
+  große Bilder würden das Rollen ausbremsen). Das Hochformat der Ergebniskarte ist Riots größte Fassung.
 - **Winterkarte:** die echte Winter-Kluft, in die schwebende Insel eingezeichnet (`rift-winter.jpg`, erzeugt mit
   `scripts/make-winter-stage.py`; die Umgebung ist das Artwork unter Schnee aus `scripts/make-winter-rift.py`). Das
   Luftbild der Karte wird perspektivisch eingesetzt und in seinen eigenen Farben (bläulicher Schnee, dunkle Tannen) übermalt; beide
   Basen (blaue mit Turm, Nexus und Strahl, rote mit Kristall; ihr Platz kommt aus dem Luftbild) behalten die Zeichnung des Artworks, bekommen aber die
-  Farben des Feldes; die Mauern bleiben aus dem Artwork. Das Bild hat 2560×1440 Pixel. Das Logo des Leak-Kanals im Luftbild malt das
+  Farben des Feldes; die Mauern bleiben aus dem Artwork. Das Bild gibt es in 2560×1440 und in 3840×2160 Pixeln (`rift-winter-3840.jpg`). Das Logo des Leak-Kanals im Luftbild malt das
   Skript heraus. Rollen-Symbole und Lanes haben dort eigene Positionen (`WINTER` in `public/js/positions.js`).
   Die Bühne folgt Leagues eigener Winterkarte (`lib/maptheme.js`): Riot nennt nirgends offiziell, welche Karte
   aktiv ist, aber jeder Patch liefert die Liste der Karten-Varianten in den Spieldateien mit. In den Winterwochen

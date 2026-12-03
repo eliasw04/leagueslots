@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- the mark of logo.svg on its dark tile (same shapes, scaled to fill a browser tab's small square) -->
-  <rect width="32" height="32" rx="7" fill="#050c17"/>
-  <g transform="translate(16 16) scale(.182) translate(-138 -132)">
-    <rect x="99" y="64" width="62" height="8" fill="#7eb4cd"/>
-    <path d="M82 80H166L146 100H102V180L82 200Z" fill="#fdf3ba"/>
-    <path d="M194 92L174 112V172H114L94 192H174L194 172Z" fill="#c1c8d6"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- The mark of logo.svg for a browser tab, where it is 16 px small: redrawn on a 16 x 16 grid with every straight
+       edge on a pixel boundary and strokes two pixels wide, so it is crisp at 16 px and at every whole multiple.
+       (scripts/make-logo.py draws favicon.ico and favicon-32.png from the same shapes) -->
+  <rect width="16" height="16" rx="3.5" fill="#050c17"/>
+  <rect x="4" y="1" width="6" height="1" fill="#7eb4cd"/>
+  <path d="M2 3H11L9 5H4V13L2 15Z" fill="#fdf3ba"/>
+  <path d="M14 4L12 6V12H6L4 14H12L14 12Z" fill="#c1c8d6"/>
 </svg>

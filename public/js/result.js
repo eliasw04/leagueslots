@@ -2,18 +2,17 @@
 // next to the loadout (spells, runes, skill to max, core items as numbered slots). Used on the play page, in team
 // rows, in the roll history and on shared build links.
 import { t, getLang } from './i18n.js';
-import { esc } from './util.js';
+import { esc, tileFile } from './util.js';
 import { ICON } from './positions.js';
 import { buildLinks, toast } from './ui.js';
 import { state } from './app.js';
 import { itemSet } from './itemset.js';
 
 const DD = 'https://ddragon.leagueoflegends.com/cdn';
-const TILE_FILE = { Fiddlesticks: 'FiddleSticks' }; // (Riot still keeps this one picture under the old spelling)
 export const art = {
   loading: (id) => `${DD}/img/champion/loading/${id}_0.jpg`,
   splash: (id) => `${DD}/img/champion/splash/${id}_0.jpg`,
-  tile: (id) => `${DD}/img/champion/tiles/${TILE_FILE[id] || id}_0.jpg`, // square, 380 px: the cards of the solo reel
+  tile: (id) => `${DD}/img/champion/tiles/${tileFile(id)}_0.jpg`, // square, 380 px: the cards of the solo reel
 };
 const meta = (id) => state.champs.get(id) || {};
 const keysOf = (skill) => String(skill || '').match(/[QWER]/g) || [];

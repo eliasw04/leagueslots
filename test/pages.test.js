@@ -65,3 +65,32 @@ test('translations: one file per language, no text without an English one, the s
     }
   }
 });
+
+test('sharper pictures: the large champion picture from the square one, and the stage pictures the page asks for exist', async () => {
+  const { largePic, picSet } = await import('../public/js/util.js');
+  const square = (id) => `https://ddragon.leagueoflegends.com/cdn/16.23.1/img/champion/${id}.png`;
+  assert.equal(largePic(square('Ahri')), 'https://ddragon.leagueoflegends.com/cdn/img/champion/tiles/Ahri_0.jpg');
+  // Riot keeps this one picture under its old spelling
+  assert.equal(largePic(square('Fiddlesticks')), 'https://ddragon.leagueoflegends.com/cdn/img/champion/tiles/FiddleSticks_0.jpg');
+  // anything that is not a champion's square picture has no larger one, and gets no second address
+  for (const other of ['/assets/logo.svg', 'https://ddragon.leagueoflegends.com/cdn/16.23.1/img/item/1001.png', '', null]) {
+    assert.equal(largePic(other), null);
+    assert.equal(picSet(other), '');
+  }
+  assert.match(picSet(square('Ahri')), /^ srcset="[^"]+Ahri\.png 1x, [^"]+tiles\/Ahri_0\.jpg 2x"$/);
+  // every stage picture named in stage.js is a file, in the size its name says
+  const stage = readFileSync(new URL('../public/js/stage.js', import.meta.url), 'utf8');
+  const files = [...stage.matchAll(/'(\/assets\/rift\/[\w-]+\.jpg)\?v=\d+'/g)].map((m) => m[1]);
+  assert.equal(files.length, 4);
+  for (const file of files) {
+    const bytes = readFileSync(new URL(`../public${file}`, import.meta.url));
+    // a JPEG's size stands in its frame header (marker FFC0 or FFC2: height, then width)
+    let at = 2; let size = null;
+    while (at < bytes.length && !size) {
+      const marker = bytes[at + 1]; const len = bytes.readUInt16BE(at + 2);
+      if (marker === 0xc0 || marker === 0xc2) size = [bytes.readUInt16BE(at + 7), bytes.readUInt16BE(at + 5)];
+      at += 2 + len;
+    }
+    assert.deepEqual(size, /3840/.test(file) ? [3840, 2160] : [2560, 1440], file);
+  }
+});

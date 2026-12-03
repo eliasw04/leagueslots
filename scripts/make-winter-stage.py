@@ -7,11 +7,15 @@
 # picture (dusky blue snow, dark firs, warm fires); RECOLOUR = 1 would paint it in the artwork's palette instead.
 # The mark a third party put into the picture (a logo at the bottom of the field) is painted out first (LOGO).
 #
-# Usage (needs numpy and Pillow):
-#   python3 scripts/make-winter-rift.py map-south.png winter-base.jpg      # the artwork under snow: the surroundings
-#   python3 scripts/make-winter-stage.py winter-base.jpg winter-map.png public/assets/rift/rift-winter.jpg
-# where winter-map.png is the aerial picture (see public/assets/rift/SOURCE.md). Then raise the ?v= of the picture
-# in public/js/stage.js (ART).
+# Usage (needs numpy and Pillow; the middle step PyTorch, see scripts/upscale-art.py):
+#   python3 scripts/make-winter-rift.py map-south.png winter-base.png      # the artwork under snow: the surroundings
+#   python3 scripts/upscale-art.py RealESRGAN_x4plus.pth 4 winter-base.png winter-base-x4.png
+#   (winter-base-x4.png scaled down to 2560 × 1440 and to 3840 × 2160: winter-base-2560.png, winter-base-3840.png)
+#   python3 scripts/make-winter-stage.py winter-base-2560.png winter-map.png public/assets/rift/rift-winter.jpg
+#   python3 scripts/make-winter-stage.py winter-base-3840.png winter-map.png public/assets/rift/rift-winter-3840.jpg 3
+# where winter-map.png is the aerial picture (see public/assets/rift/SOURCE.md) and the last number the size of the
+# stage picture (2, the default: 2560 × 1440; 3: 3840 × 2160). Then raise the ?v= of the pictures in
+# public/js/stage.js (ART). A base of 1280 × 720 (winter-base.jpg, as before) still works: it is enlarged here.
 #
 # The script also prints where the lanes, the jungle and the role badges end up on the stage: that is the WINTER
 # geometry in public/js/positions.js. With another picture of the map, measure REAL (and, if the camera is another
@@ -21,7 +25,9 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 base_path, real_path, out_path = sys.argv[1:4]
-K = 2.0                              # the stage picture is 2560×1440 (sharp on high-density screens); coordinates on the artwork are in its 1280×720
+# the stage picture is 1280×720 times K: 2 → 2560×1440, 3 → 3840×2160 (for large and dense screens); coordinates on
+# the artwork are in its 1280×720
+K = float(sys.argv[4]) if len(sys.argv) > 4 else 2.0
 W, H = int(1280 * K), int(720 * K)
 SS = 2                               # the warp is rendered at twice that and scaled down, so nothing shimmers
 
@@ -130,15 +136,19 @@ Hinv = homography([(x * K * SS, y * K * SS) for x, y in ART], REAL)
 coeffs = (Hinv / Hinv[2, 2]).flatten()[:8]
 warped = real.transform((W * SS, H * SS), Image.PERSPECTIVE, tuple(coeffs), Image.BICUBIC).resize((W, H), Image.LANCZOS)
 
-base = Image.open(base_path).convert('RGB').resize((W, H), Image.LANCZOS)
-# The artwork is a 1280×720 JPEG: its flat dark parts (sky, clouds) show the 8×8 blocks of the compression once it is
-# scaled up. Those are smoothed (only where there is no edge), then the edges are made crisp again.
-_b = np.asarray(base).astype(np.float32)
-_s = np.asarray(base.filter(ImageFilter.GaussianBlur(1.6 * K))).astype(np.float32)
-_e = np.asarray(base.convert('L').filter(ImageFilter.FIND_EDGES).filter(ImageFilter.GaussianBlur(1.5 * K))).astype(np.float32)
-_keep = np.clip((_e - 3) / 10, 0, 1)[..., None]                    # 0 on flat parts, 1 on edges
-base = Image.fromarray(np.clip(_b * _keep + _s * (1 - _keep), 0, 255).astype(np.uint8))
-base = base.filter(ImageFilter.UnsharpMask(radius=1.4 * K, percent=60, threshold=5))
+_raw = Image.open(base_path).convert('RGB')
+base = _raw.resize((W, H), Image.LANCZOS)
+if _raw.size[0] < W:
+    # A base that is scaled up here (the 1280×720 JPEG of make-winter-rift.py): its flat dark parts (sky, clouds) show
+    # the 8×8 blocks of the compression once it is enlarged. Those are smoothed (only where there is no edge), then
+    # the edges are made crisp again. A base that comes in at full size (enlarged with scripts/upscale-art.py, see
+    # assets/rift/SOURCE.md) is sharp already and stays as it is.
+    _b = np.asarray(base).astype(np.float32)
+    _s = np.asarray(base.filter(ImageFilter.GaussianBlur(1.6 * K))).astype(np.float32)
+    _e = np.asarray(base.convert('L').filter(ImageFilter.FIND_EDGES).filter(ImageFilter.GaussianBlur(1.5 * K))).astype(np.float32)
+    _keep = np.clip((_e - 3) / 10, 0, 1)[..., None]                    # 0 on flat parts, 1 on edges
+    base = Image.fromarray(np.clip(_b * _keep + _s * (1 - _keep), 0, 255).astype(np.uint8))
+    base = base.filter(ImageFilter.UnsharpMask(radius=1.4 * K, percent=60, threshold=5))
 surface = mask([SURFACE], 0.8, KEEP)
 
 # --- its colours: the palette of the painted winter artwork ---

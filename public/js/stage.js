@@ -7,12 +7,17 @@ import { ICON, POSITIONS, geometry } from './positions.js';
 import { laneLight, laneShade } from './lanes.js';
 import { t } from './i18n.js';
 import * as sfx from './sound.js';
-import { esc, reduceMotion, sleep, on, isLite, watchFrames } from './util.js';
+import { esc, reduceMotion, sleep, on, isLite, watchFrames, largePic } from './util.js';
 
+// The stage pictures, each in two sizes: 2560 × 1440, and 3840 × 2160 for a stage drawn wider than that in device
+// pixels (a 1440p monitor draws the map 3300 px wide, a dense laptop screen 4000). See assets/rift/SOURCE.md.
 // (assets are cached for a week: a changed picture needs a new ?v= to show up at once)
 const ART = {
-  classic: '/assets/rift/rift.jpg', winter: '/assets/rift/rift-winter.jpg?v=14',
+  classic: ['/assets/rift/rift-2560.jpg?v=1', '/assets/rift/rift-3840.jpg?v=1'],
+  winter: ['/assets/rift/rift-winter.jpg?v=15', '/assets/rift/rift-winter-3840.jpg?v=1'],
 };
+const LARGE_FROM = 2800; // device pixels: from here on the larger picture is the sharper one
+const RING_LARGE = 80; // CSS pixels: a portrait drawn this large or larger takes the 380 px picture
 export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
   // where the badges, lanes and jungle are on the map that is showing (it changes with the theme, see setTheme)
   let G = geometry(theme);
@@ -20,7 +25,7 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
   board.classList.add('rift3d');
   board.innerHTML = `
     <div class="world">
-      <img class="rift-art" src="${ART[theme] || ART.classic}" alt="" draggable="false">
+      <img class="rift-art" alt="" draggable="false">
       <div class="veil" aria-hidden="true"></div>
       <div class="laneshade" aria-hidden="true"></div>
       <div class="lanes" aria-hidden="true"></div>
@@ -42,6 +47,13 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     <div class="slots-layer"></div>
     <div class="show-layer"></div>`;
   const world = board.querySelector('.world');
+  // which of the two sizes of a stage picture this screen needs (measured, as the world is larger than the window
+  // on most screens; the lighter drawing stays with the smaller picture)
+  const artOf = (name) => {
+    const px = (world.offsetWidth || window.innerWidth) * (window.devicePixelRatio || 1);
+    return ART[name][px > LARGE_FROM && !isLite() ? 1 : 0];
+  };
+  board.querySelector('.rift-art').src = artOf(ART[theme] ? theme : 'classic');
   const show = board.querySelector('.show-layer');
   const snow = board.querySelector('.snow');
   const reels = [board.querySelector('.reel-layer'), board.querySelector('.slots-layer')];
@@ -143,7 +155,14 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     world.style.transform = transform;
   }
   // The page switched to the lighter drawing in the middle of something: a camera move under way ends.
-  const offLite = on('lite', () => { if (world.isConnected) camera('none', 0); else offLite(); });
+  const offLite = on('lite', () => {
+    if (!world.isConnected) { offLite(); return; }
+    camera('none', 0);
+    // the lighter drawing stays with the smaller stage picture (the large one costs a slow device pictures per second)
+    const art = board.querySelector('.rift-art');
+    const want = artOf(board.classList.contains('winter') ? 'winter' : 'classic');
+    if (!art.src.endsWith(want)) art.src = want;
+  });
 
   function bolt(position, power) {
     for (const el of [pillar(position), laneFlash(position)]) {
@@ -286,9 +305,31 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     return el;
   }
 
+  // Portraits on the map. The square champion picture is 128 px and made for small sizes; in a ring drawn at 80 px
+  // or more (the team's rings on a desktop screen: up to 200 px) the champion's 380 px picture is the sharp one. It
+  // is shown once it has loaded (prime() fetches it ahead of the show); until then, and should it be missing, the
+  // square one stands in.
+  const large = new Map(); // square picture → { url, ready, wait }
+  function prime(src) {
+    const url = largePic(src);
+    if (!url || large.has(src)) return;
+    const entry = { url, ready: false, wait: [] };
+    large.set(src, entry);
+    const pic = new Image();
+    pic.onload = () => { entry.ready = true; entry.wait.splice(0).forEach((fn) => fn()); };
+    pic.onerror = () => { entry.wait.length = 0; };
+    pic.src = url;
+  }
+  const sharp = (src, px) => (px >= RING_LARGE && large.get(src)?.ready ? large.get(src).url : src);
   function setPortrait(el, src) {
     const disc = el.querySelector('.disc');
-    disc.innerHTML = `<img class="portrait" src="${src}" alt="">`;
+    const px = disc.offsetWidth;
+    disc.innerHTML = `<img class="portrait" src="${sharp(src, px)}" alt="">`;
+    if (px < RING_LARGE) return;
+    prime(src);
+    const entry = large.get(src);
+    const img = disc.firstElementChild;
+    if (entry && !entry.ready) entry.wait.push(() => { if (img.isConnected) img.src = entry.url; });
   }
 
   // Animate a portrait from a reel cell into a ring.
@@ -298,7 +339,7 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     const a = fromEl.getBoundingClientRect();
     const b = disc.getBoundingClientRect();
     const img = document.createElement('img');
-    img.src = src;
+    img.src = sharp(src, disc.offsetWidth); // the picture the ring will show, so nothing changes on landing
     img.alt = '';
     Object.assign(img.style, {
       position: 'fixed', left: `${a.left}px`, top: `${a.top}px`, width: `${a.width}px`, height: `${a.height}px`,
@@ -449,7 +490,8 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     if (lit.length) setLanes(lit);
     board.classList.toggle('winter', name === 'winter');
     const art = board.querySelector('.rift-art');
-    if (!art.src.endsWith(ART[name])) art.src = ART[name];
+    const want = artOf(name);
+    if (!art.src.endsWith(want)) art.src = want;
     snowRun++; // stops a running snowfall
     snow.getContext('2d').clearRect(0, 0, snow.width, snow.height);
     if (name === 'winter') snowfall();
@@ -537,7 +579,7 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
   }
 
   return {
-    board, setPools, reset, drawLane, addLane, setLanes, rollRole, ring, setPortrait, fly, lift, burst, shockwave, shake, intro, setTheme, banner,
+    board, setPools, reset, drawLane, addLane, setLanes, rollRole, ring, setPortrait, prime, fly, lift, burst, shockwave, shake, intro, setTheme, banner,
     reelLayer: board.querySelector('.reel-layer'),
     slotsLayer: board.querySelector('.slots-layer'),
   };

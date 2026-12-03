@@ -1,6 +1,7 @@
 # Winter grade of the Summoner's Rift client artwork: snow on the ground and trees, a frozen river, a cold sky.
-# Usage (needs numpy and Pillow): python3 scripts/make-winter-rift.py public/assets/rift/rift.jpg winter-base.jpg
-# (rift.jpg is the client artwork, see public/assets/rift/SOURCE.md). winter-base.jpg is the input of
+# Usage (needs numpy and Pillow): python3 scripts/make-winter-rift.py map-south.png winter-base.png
+# (map-south.png is the client artwork, 1280 × 720; public/assets/rift/rift.jpg is the same as a JPEG, see
+# public/assets/rift/SOURCE.md). winter-base.png, enlarged with scripts/upscale-art.py, is the input of
 # scripts/make-winter-stage.py, which draws the real winter map into the island. grade() is the same as a function.
 # Works from hue/saturation/brightness classes with soft transitions, so the painting's shading stays. What decides
 # where snow lies is read from a slightly blurred copy, so the snow forms calm patches instead of single bright dots.
@@ -110,5 +111,7 @@ if __name__ == '__main__':
     res = grade(Image.open(src).convert('RGB'))
     outim = Image.fromarray((res * 255 + 0.5).astype(np.uint8))
     outim = outim.filter(ImageFilter.UnsharpMask(radius=1.0, percent=45, threshold=3))
-    outim.save(out, 'JPEG', quality=88, optimize=True, progressive=True)
+    # (a .png keeps every pixel: the input for scripts/upscale-art.py, which would redraw a JPEG's blocks as detail)
+    if out.lower().endswith('.png'): outim.save(out)
+    else: outim.save(out, 'JPEG', quality=88, optimize=True, progressive=True)
     print(out, outim.size)

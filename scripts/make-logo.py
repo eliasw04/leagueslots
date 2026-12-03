@@ -4,9 +4,10 @@ The mark is the operator's own: a golden bracket, a silver bracket and a light b
 90 x 90 px picture; the shapes below are that picture redrawn on its own grid (three times its size), checked
 against it pixel by pixel. public/assets/logo.svg and favicon.svg hold the same shapes by hand.
 
-    python3 scripts/make-logo.py        (needs Pillow; writes into public/)
+    python3 scripts/make-logo.py        (needs Pillow and numpy; writes into public/)
 """
 from pathlib import Path
+import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,6 +32,40 @@ def mark(height, k=8):
     d.polygon([at(*p) for p in GOLD], fill=COLOR['gold'])
     d.polygon([at(*p) for p in SILVER], fill=COLOR['silver'])
     return big.resize((round(w / k), round(h / k)), Image.LANCZOS)
+
+
+# The same mark for the smallest icons (a browser tab shows 16 px): redrawn on a 16 × 16 grid, every straight edge on
+# a pixel boundary, strokes two pixels wide. Scaled by a whole number it stays that crisp (32 px, 48 px).
+# public/assets/favicon.svg holds these shapes.
+SMALL_GOLD = [(2, 3), (11, 3), (9, 5), (4, 5), (4, 13), (2, 15)]
+SMALL_SILVER = [(14, 4), (12, 6), (12, 12), (6, 12), (4, 14), (12, 14), (14, 12)]
+SMALL_BAR = (4, 1, 10, 2)
+SMALL_RADIUS = 3.5
+
+
+def small(n, k=8):
+    """The icon for 16 × n px (n a whole number), corners clear. Every pixel gets the share of it that a shape
+    covers (k × k samples), so only slanted edges and the round corners have in-between tones."""
+    size = 16 * n
+    c = (np.arange(size * k) + .5) / (k * n)                       # sample points, in the 16 × 16 grid
+    X, Y = np.meshgrid(c, c)
+    share = lambda inside: inside.reshape(size, k, size, k).mean((1, 3))[..., None]
+
+    def poly(pts):
+        inside = np.zeros(X.shape, bool)
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]):
+            if y0 != y1:
+                inside ^= ((y0 <= Y) != (y1 <= Y)) & (X < x0 + (Y - y0) * (x1 - x0) / (y1 - y0))
+        return share(inside)
+
+    r = SMALL_RADIUS
+    cx, cy = np.clip(X, r, 16 - r), np.clip(Y, r, 16 - r)          # the nearest point of the tile's inner rectangle
+    alpha = share((X - cx) ** 2 + (Y - cy) ** 2 <= r * r)
+    rgb = np.broadcast_to(np.array(COLOR['tile'], float), (size, size, 3)).copy()
+    x0, y0, x1, y1 = SMALL_BAR
+    for cover, col in ((share((X >= x0) & (X < x1) & (Y >= y0) & (Y < y1)), 'bar'), (poly(SMALL_GOLD), 'gold'), (poly(SMALL_SILVER), 'silver')):
+        rgb = rgb * (1 - cover) + np.array(COLOR[col], float) * cover
+    return Image.fromarray(np.dstack([rgb, alpha * 255]).round().astype(np.uint8), 'RGBA')
 
 
 def tile(size, share):
@@ -91,12 +126,13 @@ def share_picture():
 
 
 if __name__ == '__main__':
-    tile(32, .78).save(ASSETS / 'favicon-32.png', optimize=True)
+    small(2).save(ASSETS / 'favicon-32.png', optimize=True)
     tile(180, .6).save(ASSETS / 'apple-touch-icon.png', optimize=True)
     tile(192, .6).save(ASSETS / 'icon-192.png', optimize=True)
     tile(512, .6).save(ASSETS / 'icon-512.png', optimize=True)
-    # favicon.ico for programs that ask for it by that name: 16, 32 and 48 px, each drawn at its own size
-    ico = [tile(s, .8 if s == 16 else .78) for s in (16, 32, 48)]
+    # favicon.ico for programs that ask for it by that name: 16, 32 and 48 px, the small mark at one, two and three
+    # times its grid
+    ico = [small(n) for n in (1, 2, 3)]
     ico[2].save(ROOT / 'public' / 'favicon.ico', format='ICO', append_images=ico[:2], sizes=[(48, 48), (16, 16), (32, 32)])
     share_picture().save(ASSETS / 'og.png', optimize=True)
     print('written: favicon-32.png, apple-touch-icon.png, icon-192.png, icon-512.png, favicon.ico, og.png')
