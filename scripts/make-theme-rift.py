@@ -1,16 +1,16 @@
-"""Winter, Blood Moon, High Noon and Katarina (in Bilgewater): the classic stage picture (rift.jpg, Riot's client
-artwork) regraded, with details drawn onto it. Same proportions and geometry as rift.jpg, so everything on the stage
-keeps its place (positions.js).
+"""Blood Moon, High Noon and Katarina (in Bilgewater): the classic stage picture (rift.jpg, Riot's client artwork)
+regraded, with details drawn onto it. Same proportions and geometry as rift.jpg, so everything on the stage keeps
+its place (positions.js). (The winter stage is made by make-winter-stage.py.)
 Usage (needs numpy and Pillow): python3 scripts/make-theme-rift.py public/assets/rift/rift.jpg public/assets/rift [theme ...]
-Writes rift-winter.jpg, rift-bloodmoon.jpg, rift-highnoon.jpg and rift-katarina.jpg (1920 x 1080), or only the themes
-named (winter, bloodmoon, highnoon, katarina). After a change raise their ?v= in public/js/stage.js.
+Writes rift-bloodmoon.jpg, rift-highnoon.jpg and rift-katarina.jpg (1920 x 1080), or only the themes named
+(bloodmoon, highnoon, katarina). After a change raise their ?v= in public/js/stage.js.
 
 How it works: hue, saturation and brightness say what a pixel is (forest, lane, river, the red crystal, the blue beam);
 each class gets the theme's colours while the painting's own shading stays. The sky, what stands around the island and
 the details on the field (lanterns, rails, a small train, blades) are drawn in the picture's own 1280 x 720 coordinates; K
 scales them up. The field's corners (QUAD) give map coordinates, so lines can follow the lanes in perspective.
 Everything is seeded: the same input gives the same picture."""
-import importlib.util, os, random, sys
+import random, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageChops
 
@@ -523,63 +523,8 @@ def katarina():
     rng = random.Random(77)
     return finish(field(harbour(sky_and_sea(base_k(C['sky']), rng), rng), rng), rng)
 
-def winter():
-    """The winter Rift at night: the artwork under snow (the grade of make-winter-rift.py) with what the real winter
-    map shows drawn onto it: the turrets along the three lanes with their fires, the inhibitors at the mouths of the
-    bases, the lanes as trodden paths through the snow, the river frozen with cracks in the ice and the two pits in it,
-    a cold sky with stars. The blue nexus with its beam and the red crystal are the artwork's own, so both bases match."""
-    spec = importlib.util.spec_from_file_location('winter_grade', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'make-winter-rift.py'))
-    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
-    g = mod.grade(SRC0)
-    o = arr(Image.fromarray((np.clip(g, 0, 1) * 255 + .5).astype(np.uint8)).resize((W, H), Image.LANCZOS))
-    rng = random.Random(12)
-    # night: the field is lit like the rest of the scene (the grade alone leaves it as bright as day)
-    night = FIELD[..., None]
-    o = o * (1 - night) + (o ** 1.12 * np.array([.78, .86, 1.0]) * .9) * night
-    # the sky: a few stars and a faint cold glow above the clouds
-    st = scatter(rng, 260, ['#ffffff', '#cfe6ff', '#9cc8ff'], .55, y1=330); o = screen(o, st * BACK[..., None] * .75)
-    o = screen(o, (blur(np.clip(1 - yy / 260, 0, 1) * BACK, 40) * .22)[..., None] * hexc('#2a5aa0'))
-    # the lanes: paths trodden into the snow, a little darker and greyer than the snow beside them, with ruts
-    lane = blur(np.maximum.reduce([stroke(TOP, 9, 2), stroke(BOT, 9, 2), stroke(MID, 8, 2)]), 1.5)
-    ruts = smooth(.55, .75, fbm(31, (2, 5, 12), (.5, .3, .2)))
-    o = o * (1 - (lane * (.26 + .12 * ruts))[..., None] * np.array([1.0, .9, .72]))
-    # the river: frozen, with cracks in the ice; the pits of Baron and the Dragon as dark stone rings in it
-    cr = np.abs(fbm(33, (3, 6, 14), (.45, .35, .2)) - .5) < .012
-    o = screen(o, (blur(cr.astype(np.float32), .35) * WATER * .35)[..., None] * hexc('#e8fbff'))
-    for cu, cv in ((.33, .29), (.69, .67)):
-        o = over(o, stroke(ring_uv(cu, cv, .055), 3.2, .7), '#1a2638', .85)
-        o = screen(o, stroke(ring_uv(cu, cv - .006, .055), 1.0, .5)[..., None] * hexc('#9fc4e6') * .5)
-    # turrets along every lane (blue side from the blue base, red side towards the red one) and the inhibitors
-    def turret(u, v, fire):
-        x, y = P(u, v); q = .7 + .5 * v                                       # nearer the bottom = nearer the camera
-        im = canvas(); d = ImageDraw.Draw(im); d.rounded_rectangle(sp([(x - 2.6 * q, y - 9 * q), (x + 2.6 * q, y)]), radius=1.2 * q * K, fill=255)
-        body = soft(im, .3)
-        cap = canvas(); ImageDraw.Draw(cap).ellipse(sp([(x - 3 * q, y - 10.6 * q), (x + 3 * q, y - 8 * q)]), fill=255)
-        light = canvas(); ImageDraw.Draw(light).ellipse(sp([(x - 1.5 * q, y - 13.5 * q), (x + 1.5 * q, y - 10.5 * q)]), fill=255)
-        return body, soft(cap, .3), soft(light, .3), fire
-    towers = []
-    for lane_uv in (TOP, BOT, MID):
-        pts = along(lane_uv, .004)
-        n = len(pts)
-        for f, fire in ((.07, '#7fd6ff'), (.2, '#ffb050'), (.34, '#ffb050'), (.66, '#ff8a3a'), (.8, '#ff8a3a'), (.93, '#ff6a4a')):
-            u, v, *_ = pts[min(n - 1, int(f * n))]; towers.append(turret(u, v, fire))
-    for body, cap, light, fire in towers:
-        o = over(o, body, '#141b27', .95)
-        o = over(o, cap, '#dfeaf8', .9)
-        o = screen(o, lit(light, fire, 3, 12, 1.8, 1.2))
-    # inhibitors: glowing rings where the lanes leave the bases (blue at the blue base, red at the red one)
-    for lane_uv in (TOP, BOT, MID):
-        pts = along(lane_uv, .004); n = len(pts)
-        for f, col in ((.02, '#5cc8ff'), (.985, '#ff5a5a')):
-            u, v, *_ = pts[min(n - 1, int(f * n))]
-            core = stroke(ring_uv(u, v, .009, 20), 1.2, .5, field=False)
-            o = screen(o, lit(core, col, 2.5, 9, 1.2, .8) * .65)
-    # the blue base's beam and nexus and the red crystal: the artwork's own, a little brighter at night
-    o = screen(o, lit(CRYSTAL, '#ff3a3a', 3, 12, .5, .4) * .2)
-    o = screen(o, (ENERGY * np.clip(1 - FIELD, 0, 1))[..., None] * hexc('#6ad0ff') * .25)
-    return o
 
-THEMES = (('winter', winter), ('bloodmoon', blood_moon), ('highnoon', high_noon), ('katarina', katarina))
+THEMES = (('bloodmoon', blood_moon), ('highnoon', high_noon), ('katarina', katarina))
 WANT = set(sys.argv[3:])
 for name, fn in THEMES:
     if WANT and name not in WANT: continue

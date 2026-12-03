@@ -1,8 +1,9 @@
 // Map stage on the floating Summoner's Rift (Riot's client artwork): position badges on the real lanes,
 // role roulette, rings, lit lanes, flying portraits and particles. Everything that sits on the map lives in a
 // 16:9 "world" that matches the artwork; on phones the world is larger than the frame, so the island is zoomed in.
-// Themes: 'classic', 'winter' (the same artwork under snow at night, with snow falling over the stage), and the themed
-// maps 'bloodmoon', 'highnoon' and 'katarina' (all the classic artwork regraded: same picture size, same geometry).
+// Themes: 'classic', 'winter' (the artwork under snow with the real winter map drawn into the island, and snow falling
+// over the stage), and the themed maps 'bloodmoon', 'highnoon' and 'katarina' (the classic artwork regraded: same
+// picture size, same geometry).
 import { ICON, POSITIONS, geometry } from './positions.js';
 import { laneLight, laneShade } from './lanes.js';
 import { t } from './i18n.js';
@@ -11,7 +12,7 @@ import { esc, reduceMotion, sleep } from './util.js';
 
 // (assets are cached for a week: a changed picture needs a new ?v= to show up at once)
 const ART = {
-  classic: '/assets/rift/rift.jpg', winter: '/assets/rift/rift-winter.jpg?v=5',
+  classic: '/assets/rift/rift.jpg', winter: '/assets/rift/rift-winter.jpg?v=6',
   bloodmoon: '/assets/rift/rift-bloodmoon.jpg?v=1', highnoon: '/assets/rift/rift-highnoon.jpg?v=1',
   katarina: '/assets/rift/rift-katarina.jpg?v=2',
 };

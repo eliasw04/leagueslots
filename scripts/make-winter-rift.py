@@ -1,7 +1,7 @@
 # Winter grade of the Summoner's Rift client artwork: snow on the ground and trees, a frozen river, a cold sky.
-# Usage (needs numpy and Pillow): python3 scripts/make-winter-rift.py public/assets/rift/rift.jpg out.jpg (a preview of the
-# grade alone). The winter stage itself is made by scripts/make-theme-rift.py, which starts from grade() and draws the
-# real map's details onto it (towers, inhibitors, the trodden lanes, the frozen river).
+# Usage (needs numpy and Pillow): python3 scripts/make-winter-rift.py public/assets/rift/rift.jpg winter-base.jpg
+# (rift.jpg is the client artwork, see public/assets/rift/SOURCE.md). winter-base.jpg is the input of
+# scripts/make-winter-stage.py, which draws the real winter map into the island. grade() is the same as a function.
 # Works from hue/saturation/brightness classes with soft transitions, so the painting's shading stays. What decides
 # where snow lies is read from a slightly blurred copy, so the snow forms calm patches instead of single bright dots.
 import sys
