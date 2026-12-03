@@ -2,7 +2,7 @@
 # aerial picture of it is laid in perspective on the island and painted over (its colours flattened into brush-like
 # patches, its edges kept), so it reads as part of the painting, not as a photo on top. Both bases (BASES: the blue
 # plaza with its tower, nexus and beam, the red plaza with its crystal) keep the drawing of the artwork but take the
-# colours of the field (BASE_TINT), so the whole island is one palette; the walls, the cliffs and the sky stay as in
+# colours of the field (BASE_TINT), as does the painted rim of the field, so the whole island is one palette; the walls, the cliffs and the sky stay as in
 # the artwork's winter grade. Everything else on the field is the real map in the colours of the aerial
 # picture (dusky blue snow, dark firs, warm fires); RECOLOUR = 1 would paint it in the artwork's palette instead.
 # The mark a third party put into the picture (a logo at the bottom of the field) is painted out first (LOGO).
@@ -66,7 +66,7 @@ JUNGLE = [
 ]
 BADGES = {'TOP': [1040, 270], 'JUNGLE': [1330, 760], 'MIDDLE': [1950, 870], 'UTILITY': [2480, 1900], 'BOTTOM': [3040, 1760]}
 EDGE_SHADOW = 0.18
-BASE_TINT = 0.85                     # how far the two painted bases take on the colours of the field (their shapes stay)
+BASE_TINT = 1.0                      # how far the two painted bases take on the colours of the field (their shapes stay)
 BASE_KEEP_SAT = 0.14                 # ... but what is clearly coloured (the beam, the nexus, the crystal) keeps its colour
 RECOLOUR = 0.0                       # 0 = the field keeps the colours of the aerial picture (dusky blue snow, dark firs), 1 = the painting's palette
 SNOW_LO, SNOW_GAMMA = 0.22, 1.0     # where the darkest snow of the real map starts on the painting's snow ramp, and its curve
@@ -169,7 +169,7 @@ field = Image.fromarray((np.asarray(field).astype(np.float32) * np.clip(inside *
 lum = lambda x: x @ np.array([0.299, 0.587, 0.114], np.float32)
 fa = np.asarray(warped).astype(np.float32) / 255
 on_field = np.asarray(field) > 250
-bm = np.asarray(mask(BASES, 2.0)).astype(np.float32) / 255
+bm = np.asarray(mask(BASES + [SURFACE], 2.0)).astype(np.float32) / 255    # the bases and the painted rim of the field
 # the artwork is a small JPEG: smooth its blocks inside the bases before they are recoloured
 soft = np.asarray(base.filter(ImageFilter.GaussianBlur(0.45 * K))).astype(np.float32) / 255
 b = np.asarray(base).astype(np.float32) / 255
@@ -178,10 +178,10 @@ cool = (fa[..., 0] - fa[..., 2] < 0.02) & on_field              # the field with
 Lf, Lb = lum(fa)[cool], lum(b)
 qs = np.linspace(0, 100, 101)
 Lm = Lb.copy()
-for poly in BASES:                                              # each base matched on its own: light plaza, dark plaza
+for poly in [SURFACE] + BASES:                                  # the rim, then each base matched on its own: light plaza, dark plaza
     one = np.asarray(mask([poly], 2.0)).astype(np.float32) / 255
     Lm = np.where(one > 0.5, np.interp(Lb, np.percentile(Lb[one > 0.95], qs), np.percentile(Lf, qs)), Lm)
-Lm = 0.75 * Lm + 0.25 * Lb
+Lm = 0.95 * Lm + 0.05 * Lb
 edges = np.linspace(0, 1, 49); centres = (edges[:-1] + edges[1:]) / 2
 which = np.digitize(Lf, edges) - 1; cols = fa[cool]
 lut, ok = np.zeros((48, 3), np.float32), np.zeros(48, bool)
