@@ -1,8 +1,9 @@
 # Builds the winter stage: the real winter map drawn into the top of the floating island of the stage artwork. An
 # aerial picture of it is laid in perspective on the island and painted over (its colours flattened into brush-like
 # patches, its edges kept), so it reads as part of the painting, not as a photo on top. Both bases (BASES: the blue
-# plaza with its tower, nexus and beam, the red plaza with its crystal), the walls, the cliffs and the sky stay
-# exactly as in the artwork's winter grade. Everything else on the field is the real map in the colours of the aerial
+# plaza with its tower, nexus and beam, the red plaza with its crystal) keep the drawing of the artwork but take the
+# colours of the field (BASE_TINT), so the whole island is one palette; the walls, the cliffs and the sky stay as in
+# the artwork's winter grade. Everything else on the field is the real map in the colours of the aerial
 # picture (dusky blue snow, dark firs, warm fires); RECOLOUR = 1 would paint it in the artwork's palette instead.
 # The mark a third party put into the picture (a logo at the bottom of the field) is painted out first (LOGO).
 #
@@ -20,7 +21,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 base_path, real_path, out_path = sys.argv[1:4]
-K = 1.25                             # the stage picture is 1600×900; coordinates on the artwork are in its 1280×720
+K = 2.0                              # the stage picture is 2560×1440 (sharp on high-density screens); coordinates on the artwork are in its 1280×720
 W, H = int(1280 * K), int(720 * K)
 SS = 2                               # the warp is rendered at twice that and scaled down, so nothing shimmers
 
@@ -65,6 +66,8 @@ JUNGLE = [
 ]
 BADGES = {'TOP': [1040, 270], 'JUNGLE': [1330, 760], 'MIDDLE': [1950, 870], 'UTILITY': [2480, 1900], 'BOTTOM': [3040, 1760]}
 EDGE_SHADOW = 0.18
+BASE_TINT = 0.85                     # how far the two painted bases take on the colours of the field (their shapes stay)
+BASE_KEEP_SAT = 0.14                 # ... but what is clearly coloured (the beam, the nexus, the crystal) keeps its colour
 RECOLOUR = 0.0                       # 0 = the field keeps the colours of the aerial picture (dusky blue snow, dark firs), 1 = the painting's palette
 SNOW_LO, SNOW_GAMMA = 0.22, 1.0     # where the darkest snow of the real map starts on the painting's snow ramp, and its curve
 
@@ -124,6 +127,7 @@ coeffs = (Hinv / Hinv[2, 2]).flatten()[:8]
 warped = real.transform((W * SS, H * SS), Image.PERSPECTIVE, tuple(coeffs), Image.BICUBIC).resize((W, H), Image.LANCZOS)
 
 base = Image.open(base_path).convert('RGB').resize((W, H), Image.LANCZOS)
+base = base.filter(ImageFilter.UnsharpMask(radius=1.6 * K, percent=70, threshold=2))   # the artwork is 1280×720: crisp again after scaling up
 surface = mask([SURFACE], 0.8, KEEP)
 
 # --- its colours: the palette of the painted winter artwork ---
@@ -160,8 +164,36 @@ warped = Image.blend(warped, brush, PAINT)
 # --- into the island: everything inside the walls but the two bases, which stay the painting's own ---
 field = mask([SURFACE], 0.8, KEEP + BASES)
 field = Image.fromarray((np.asarray(field).astype(np.float32) * np.clip(inside * 1.2, 0, 1)).astype(np.uint8))
+# --- the bases in the colours of the field: their light and dark are matched to the field's, then each brightness
+# takes the colour the field has at that brightness. Their drawing stays; only the palette changes ---
+lum = lambda x: x @ np.array([0.299, 0.587, 0.114], np.float32)
+fa = np.asarray(warped).astype(np.float32) / 255
+on_field = np.asarray(field) > 250
+bm = np.asarray(mask(BASES, 2.0)).astype(np.float32) / 255
+# the artwork is a small JPEG: smooth its blocks inside the bases before they are recoloured
+soft = np.asarray(base.filter(ImageFilter.GaussianBlur(0.45 * K))).astype(np.float32) / 255
+b = np.asarray(base).astype(np.float32) / 255
+b = b * (1 - bm[..., None]) + soft * bm[..., None]
+cool = (fa[..., 0] - fa[..., 2] < 0.02) & on_field              # the field without its fires: the palette of snow and firs
+Lf, Lb = lum(fa)[cool], lum(b)
+qs = np.linspace(0, 100, 101)
+Lm = Lb.copy()
+for poly in BASES:                                              # each base matched on its own: light plaza, dark plaza
+    one = np.asarray(mask([poly], 2.0)).astype(np.float32) / 255
+    Lm = np.where(one > 0.5, np.interp(Lb, np.percentile(Lb[one > 0.95], qs), np.percentile(Lf, qs)), Lm)
+Lm = 0.75 * Lm + 0.25 * Lb
+edges = np.linspace(0, 1, 49); centres = (edges[:-1] + edges[1:]) / 2
+which = np.digitize(Lf, edges) - 1; cols = fa[cool]
+lut, ok = np.zeros((48, 3), np.float32), np.zeros(48, bool)
+for i in range(48):
+    sel = which == i
+    if sel.sum() > 80: lut[i], ok[i] = np.median(cols[sel], axis=0), True
+col = np.stack([np.interp(Lm, centres[ok], lut[ok, c]) for c in range(3)], -1)
+sat = b.max(-1) - b.min(-1)
+w = (bm * BASE_TINT * (1 - np.clip((sat - BASE_KEEP_SAT) * 6, 0, 1)))[..., None]
+base = Image.fromarray((np.clip(b * (1 - w) + col * w, 0, 1) * 255 + 0.5).astype(np.uint8))
 out = Image.composite(warped, base, field)
-out.save(out_path, 'JPEG', quality=84, optimize=True, progressive=True)
+out.save(out_path, 'JPEG', quality=86, optimize=True, progressive=True)
 print(out_path, out.size)
 
 # --- the geometry for public/js/positions.js (WINTER): badges in % of the artwork, paths in artwork pixels / 8 ---
