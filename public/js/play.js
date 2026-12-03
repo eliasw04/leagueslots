@@ -56,7 +56,6 @@ export async function mount(root, { params }) {
   // Plan B (solo): the roll comes with a second role and reserve champions. The player's choice, kept in this browser.
   let planOn = store.get('ls_plan', true) !== false;
   let planSel = 'a';        // which pick of such a roll the result shows: 'a' (the roll itself), 'a2', 'b', 'b2'
-  let planToastAt = 0;
   const rowSel = new Map(); // the same choice per row of a duo's lineup (row → 'a' | 'a2' | 'b' | 'b2')
   // "Role only" (solo): the roll draws a role and nothing else. The player's choice, kept in this browser.
   let roleOnly = store.get('ls_role_only', false) === true;
@@ -1190,20 +1189,13 @@ export async function mount(root, { params }) {
     if (animating) return;
     planOn = !planOn;
     store.set('ls_plan', planOn);
-    syncControls();
-    // a short word that it took (not again while that toast is still up, should somebody flick the switch); what
-    // the switch is for stands behind the info point next to it
-    if (Date.now() - planToastAt > 4500) {
-      planToastAt = Date.now();
-      toast({ title: t(planOn ? 'plan.on' : 'plan.off'), icon: '2' });
-    }
+    syncControls(); // (the switch itself shows that it took; what it is for stands behind the info point next to it)
   });
   $('#roleonly', root).addEventListener('click', () => {
     if (animating) return;
     roleOnly = !roleOnly;
     store.set('ls_role_only', roleOnly);
-    syncControls();
-    toast({ title: t(roleOnly ? 'roleonly.on' : 'roleonly.off'), sub: roleOnly ? t('roleonly.info') : '', icon: '◎' });
+    syncControls(); // (no notice: the switch itself shows that it took)
   });
   // The info point next to the switch: one sentence on what "2nd Role" is. It shows while the pointer is on the
   // point, and stays open after a tap or click until the next one (anywhere).
