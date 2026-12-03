@@ -198,11 +198,13 @@ const en = {
   'class.Assassin': 'Assassin', 'class.Tank': 'Tank', 'class.Marksman': 'Marksman', 'class.Support': 'Support',
   'spin.goldShort': 'Gold',
   'theme.winter': 'Winter',
+  'theme.bloodmoon': 'Blood Moon', 'theme.highnoon': 'High Noon', 'theme.map': 'Map',
   'adm.map.title': 'Map',
   'adm.map.hint': 'The stage follows League’s winter map: every day during the holiday weeks LeagueSlots looks into the game files for a winter variant of Summoner’s Rift. Without a signal the calendar decides (1 December – 6 January).',
   'adm.map.now': 'Shown right now',
   'adm.map.winter': 'Winter map',
   'adm.map.classic': 'Classic map',
+  'adm.map.bloodmoon': '☾ Blood Moon map', 'adm.map.highnoon': '☀ High Noon map',
   'adm.map.why': 'Because',
   'adm.map.reason.manual': 'You set it',
   'adm.map.reason.game': 'The winter map is in the game',
@@ -218,6 +220,8 @@ const en = {
   'adm.map.mode.auto': 'Automatic',
   'adm.map.mode.winter': 'Winter',
   'adm.map.mode.classic': 'Classic',
+  'adm.map.mode.bloodmoon': 'Blood Moon', 'adm.map.mode.highnoon': 'High Noon',
+  'adm.map.themedHint': 'Blood Moon and High Noon stay up until you pick something else; visitors can switch back to the classic map.',
   'adm.map.modeHint': 'Riot gives no official signal. If the automatic choice is ever wrong, set the map here; it applies within a minute.',
 };
 
@@ -410,11 +414,13 @@ const de = {
   'class.Mage': 'Magier', 'class.Assassin': 'Assassine', 'class.Tank': 'Tank', 'class.Marksman': 'Schütze', 'class.Support': 'Unterstützer',
   'spin.goldShort': 'Gold',
   'theme.winter': 'Winter',
+  'theme.bloodmoon': 'Blood Moon', 'theme.highnoon': 'High Noon', 'theme.map': 'Karte',
   'adm.map.title': 'Karte',
   'adm.map.hint': 'Die Bühne folgt der Winterkarte in League: In den Winterwochen schaut LeagueSlots täglich in die Spieldateien, ob es dort eine Winter-Variante von Summoner’s Rift gibt. Ohne Signal entscheidet der Kalender (1. Dezember – 6. Januar).',
   'adm.map.now': 'Wird gerade gezeigt',
   'adm.map.winter': 'Winterkarte',
   'adm.map.classic': 'Normale Karte',
+  'adm.map.bloodmoon': '☾ Blood-Moon-Karte', 'adm.map.highnoon': '☀ High-Noon-Karte',
   'adm.map.why': 'Grund',
   'adm.map.reason.manual': 'Von dir festgelegt',
   'adm.map.reason.game': 'Winterkarte ist im Spiel',
@@ -430,6 +436,8 @@ const de = {
   'adm.map.mode.auto': 'Automatisch',
   'adm.map.mode.winter': 'Winter',
   'adm.map.mode.classic': 'Normal',
+  'adm.map.mode.bloodmoon': 'Blood Moon', 'adm.map.mode.highnoon': 'High Noon',
+  'adm.map.themedHint': 'Blood Moon und High Noon bleiben, bis du etwas anderes wählst; Besucher können zur normalen Karte zurückschalten.',
   'adm.map.modeHint': 'Riot gibt kein offizielles Signal. Sollte die Automatik einmal danebenliegen, stell die Karte hier fest ein; das gilt nach spätestens einer Minute.',
 };
 
@@ -576,6 +584,7 @@ const es = {
   'class.Mage': 'Mago', 'class.Assassin': 'Asesino', 'class.Tank': 'Tanque', 'class.Marksman': 'Tirador', 'class.Support': 'Apoyo',
   'spin.goldShort': 'Oro',
   'theme.winter': 'Invierno',
+  'theme.bloodmoon': 'Blood Moon', 'theme.highnoon': 'High Noon', 'theme.map': 'Mapa',
 };
 
 const fr = {
@@ -721,6 +730,7 @@ const fr = {
   'class.Mage': 'Mage', 'class.Assassin': 'Assassin', 'class.Tank': 'Tank', 'class.Marksman': 'Tireur', 'class.Support': 'Support',
   'spin.goldShort': 'Or',
   'theme.winter': 'Hiver',
+  'theme.bloodmoon': 'Blood Moon', 'theme.highnoon': 'High Noon', 'theme.map': 'Carte',
 };
 
 const zh = {
@@ -850,6 +860,7 @@ const zh = {
   'class.Support': '辅助',
   'spin.goldShort': '金色',
   'theme.winter': '冬季',
+  'theme.bloodmoon': 'Blood Moon', 'theme.highnoon': 'High Noon', 'theme.map': '地图',
 };
 
 const ja = {
@@ -983,6 +994,7 @@ const ja = {
   'class.Fighter': 'ファイター', 'class.Mage': 'メイジ', 'class.Assassin': 'アサシン', 'class.Tank': 'タンク', 'class.Marksman': 'マークスマン', 'class.Support': 'サポート',
   'spin.goldShort': 'ゴールド',
   'theme.winter': '冬',
+  'theme.bloodmoon': 'Blood Moon', 'theme.highnoon': 'High Noon', 'theme.map': 'マップ',
 };
 
 const ko = {
@@ -1115,6 +1127,7 @@ const ko = {
   'class.Fighter': '전사', 'class.Mage': '마법사', 'class.Assassin': '암살자', 'class.Tank': '탱커', 'class.Marksman': '원거리 딜러', 'class.Support': '서포터',
   'spin.goldShort': '골드',
   'theme.winter': '겨울',
+  'theme.bloodmoon': 'Blood Moon', 'theme.highnoon': 'High Noon', 'theme.map': '맵',
 };
 
 const DICT = { en, de, es, fr, zh, ja, ko };

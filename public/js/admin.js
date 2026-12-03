@@ -226,17 +226,17 @@ export async function mount(root) {
       <div class="eyebrow">${esc(t('adm.map.title'))}</div>
       <p class="sub">${esc(t('adm.map.hint'))}</p>
       <div class="adm-kv" style="margin-top:14px">
-        <div><span>${esc(t('adm.map.now'))}</span><b class="${m.theme === 'winter' ? 'ok' : ''}">${esc(m.theme === 'winter' ? `❄ ${t('adm.map.winter')}` : t('adm.map.classic'))}</b></div>
+        <div><span>${esc(t('adm.map.now'))}</span><b class="${m.theme !== 'classic' ? 'ok' : ''}">${esc(m.theme === 'winter' ? `❄ ${t('adm.map.winter')}` : t(`adm.map.${m.theme}`))}</b></div>
         <div><span>${esc(t('adm.map.why'))}</span><b>${esc(t(`adm.map.reason.${m.reason}`))}</b></div>
         <div><span>${esc(t('adm.map.inGame'))}</span><b>${esc(found)}</b></div>
         <div><span>${esc(t('adm.map.checked'))}</span><b class="${sig?.error ? 'warn' : ''}">${esc(sig?.checkedAt ? `${timeText(sig.checkedAt)}${sig.error ? ` · ${t('adm.map.failed')}` : ''}` : t('adm.never'))}</b></div>
       </div>
       ${sig?.added?.length || sig?.removed?.length ? `<p class="status-line"><span class="ico">ⓘ</span><span>${sig.added.length ? `${esc(t('adm.map.added'))} ${esc(sig.added.join(', '))}. ` : ''}${sig.removed.length ? `${esc(t('adm.map.removed'))} ${esc(sig.removed.join(', '))}.` : ''}</span></p>` : ''}
       <div class="ch-actions" style="margin-top:16px">
-        <div class="seg" id="adm-map" role="group" aria-label="${esc(t('adm.map.title'))}">
-          ${['auto', 'winter', 'classic'].map((mode) => `<button data-act="map-mode" data-mode="${mode}" aria-pressed="${m.mode === mode}">${esc(t(`adm.map.mode.${mode}`))}</button>`).join('')}
+        <div class="seg" id="adm-map" role="group" aria-label="${esc(t('adm.map.title'))}" style="flex-wrap:wrap">
+          ${['auto', 'winter', 'classic', 'bloodmoon', 'highnoon'].map((mode) => `<button data-act="map-mode" data-mode="${mode}" aria-pressed="${m.mode === mode}">${esc(t(`adm.map.mode.${mode}`))}</button>`).join('')}
         </div>
-        <span class="ch-timer">${esc(t('adm.map.modeHint'))}</span>
+        <span class="ch-timer">${esc(t('adm.map.modeHint'))} ${esc(t('adm.map.themedHint'))}</span>
       </div>
     </div>`;
   }

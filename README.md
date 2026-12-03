@@ -228,6 +228,17 @@ Spieler jede Bedingung mit ✓/✗ und Begründung.
 
 ---
 
+## Karten-Themes
+
+Die Bühne kennt vier Karten: die normale, die Winterkarte (kommt von selbst, siehe `lib/maptheme.js`) und die beiden
+Themes **Blood Moon** und **High Noon**. Die Themes kommen nie von selbst: Du stellst sie in der Verwaltung unter
+**Patch-Check → Karte** ein, und sie bleiben, bis du etwas anderes wählst. Besucher können über den Schalter in der
+Bedienleiste zur normalen Karte zurück. Zum Ansehen ohne Umstellen: `/play?map=bloodmoon` oder `/play?map=highnoon`.
+
+Beide Bilder sind das normale Kartenbild in anderen Farben (`scripts/make-theme-rift.py`), deshalb sitzen Symbole und
+Lane-Licht ohne eigene Geometrie. Das Licht auf der gerollten Lane ist bei Blood Moon rot, bei High Noon glutorange;
+ein Gold-Roll bleibt gold.
+
 ## Streamer-Modus (OBS)
 
 Angemeldete Spieler können im Zahnrad-Menü unter **Streamer-Modus** einen geheimen Link erzeugen und ihn in OBS als

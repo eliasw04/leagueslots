@@ -10,7 +10,7 @@ import * as sfx from './sound.js';
 import { toast, errorToast, modal, closeModal, statusPill, checksHtml, timeText } from './ui.js';
 import { headlineHtml, crumbHtml, layoutHtml, loadoutHtml, actionsHtml, copyShare, ambience, art } from './result.js';
 import { state, champImg, setMe, refreshMe, connectFlow, navigate, bumpTracker } from './app.js';
-import { mapTheme, setMapTheme, themeChoice } from './theme.js';
+import { mapTheme, setMapTheme, themeChoice, themeOffered } from './theme.js';
 
 const SIZES = [2, 3, 4, 5];
 // Why a team seat is not scored.
@@ -234,11 +234,16 @@ export async function mount(root, { params }) {
     roleChip.setAttribute('aria-pressed', String(roleOnly && mode === 'solo'));
     $('#sound', root).textContent = `${t('sound')}: ${sfx.soundOn() ? t('on') : t('off')}`;
     $('#sound', root).setAttribute('aria-pressed', String(sfx.soundOn()));
-    // Winter map: offered during the winter season only.
+    // The map that is up besides the classic one (winter in its season, or a themed map): offered while it is up.
     const winter = $('#winter', root);
     winter.hidden = !themeChoice(serverTheme);
-    winter.textContent = `❄ ${t('theme.winter')}: ${mapTheme(serverTheme) === 'winter' ? t('on') : t('off')}`;
-    winter.setAttribute('aria-pressed', String(mapTheme(serverTheme) === 'winter'));
+    const other = themeOffered(serverTheme);
+    // (a themed map's name is too long for the bar: the button says "Map", the name is in its tooltip and label)
+    const state = mapTheme(serverTheme) === other ? t('on') : t('off');
+    winter.textContent = `${{ winter: '❄', bloodmoon: '☾', highnoon: '☀' }[other]} ${t(other === 'winter' ? 'theme.winter' : 'theme.map')}: ${state}`;
+    winter.title = other === 'winter' ? '' : t(`theme.${other}`);
+    winter.setAttribute('aria-label', `${t(`theme.${other}`)}: ${state}`);
+    winter.setAttribute('aria-pressed', String(mapTheme(serverTheme) === other));
     // Role choice: solo, local team, or the host of a room (members only watch).
     const pick = canPick();
     const all = pools.size === POSITIONS.length;
@@ -1207,7 +1212,8 @@ export async function mount(root, { params }) {
   document.addEventListener('click', closePlanInfo);
   $('#sound', root).addEventListener('click', () => { sfx.setSound(!sfx.soundOn()); syncControls(); });
   $('#winter', root).addEventListener('click', () => {
-    setMapTheme(mapTheme(serverTheme) === 'winter' ? 'classic' : 'winter', serverTheme);
+    const other = themeOffered(serverTheme);
+    setMapTheme(mapTheme(serverTheme) === other ? 'classic' : other, serverTheme);
     stage.setTheme(mapTheme(serverTheme));
     syncControls();
   });

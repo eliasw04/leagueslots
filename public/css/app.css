@@ -1008,6 +1008,29 @@ body.drawer-open { overflow: hidden; }
 .board.rift3d:not(.winter) .snow, .stage-slot.mini .snow { display: none; }
 .board.rift3d.winter { background: #030712; border-color: rgba(190, 225, 255, .42); }
 .board.rift3d.winter::after { background: radial-gradient(ellipse at 50% 44%, transparent 46%, rgba(3, 8, 20, .72) 100%); }
+/* ---------- Blood Moon and High Noon themes (the classic picture regraded, see scripts/make-theme-rift.py) ---------- */
+.board.rift3d.bloodmoon { background: #070102; border-color: rgba(255, 120, 110, .4); }
+.board.rift3d.bloodmoon::after { background: radial-gradient(ellipse at 50% 44%, transparent 48%, rgba(10, 2, 3, .7) 100%); }
+.board.rift3d.highnoon { background: #080302; border-color: rgba(255, 190, 110, .42); }
+.board.rift3d.highnoon::after { background: radial-gradient(ellipse at 50% 44%, transparent 52%, rgba(10, 4, 2, .58) 100%); }
+/* the light on the rolled lane takes the theme's colour; a Gold roll stays gold */
+.bloodmoon .lanelight { --c: #ff4a3c; --hot: #ffd9c8; }
+.highnoon .lanelight { --c: #ff5a1a; --hot: #ffd8a8; }
+.bloodmoon .lanelight.gold, .highnoon .lanelight.gold { --c: #f7c52c; --hot: #fff0b0; }
+.bloodmoon .lanelight .band, .highnoon .lanelight .band { opacity: .2; }
+.bloodmoon .lanelight .hot, .highnoon .lanelight .hot { opacity: .22; }
+.bloodmoon .lanelight.gold .band, .highnoon .lanelight.gold .band { opacity: .24; }
+.bloodmoon .lanelight .area, .highnoon .lanelight .area { opacity: .26; }
+.bloodmoon .lanelight.flash .band, .highnoon .lanelight.flash .band { opacity: .32; }
+.bloodmoon .laneshade.on, .highnoon .laneshade.on { opacity: .58; }
+.bloodmoon .laneshade .shade { fill: #0a0203; }
+.highnoon .laneshade .shade { fill: #0a0402; }
+.bloodmoon .roleball { border-color: #ff5a48; box-shadow: 0 0 0 2px rgba(50, 4, 6, .5), 0 0 24px rgba(230, 50, 40, .9), inset 0 0 16px rgba(230, 50, 40, .5); }
+.bloodmoon .shock { border-color: #ff5a48; box-shadow: 0 0 0 2px rgba(50, 4, 6, .35), 0 0 26px rgba(230, 50, 40, .9), inset 0 0 18px rgba(230, 50, 40, .5); }
+.bloodmoon .pillar { box-shadow: 0 0 calc(6px + 18px * var(--k, .5)) calc(1px + 3px * var(--k, .5)) rgba(235, 60, 45, .85); }
+.highnoon .roleball { border-color: #ff8a2a; box-shadow: 0 0 0 2px rgba(50, 18, 4, .5), 0 0 24px rgba(240, 110, 20, .9), inset 0 0 16px rgba(240, 110, 20, .5); }
+.highnoon .shock { border-color: #ff8a2a; box-shadow: 0 0 0 2px rgba(50, 18, 4, .35), 0 0 26px rgba(240, 110, 20, .9), inset 0 0 18px rgba(240, 110, 20, .5); }
+.highnoon .pillar { box-shadow: 0 0 calc(6px + 18px * var(--k, .5)) calc(1px + 3px * var(--k, .5)) rgba(245, 120, 25, .85); }
 /* ---------- a roll arrives at its result ---------- */
 /* The stage flies from its big place to the small one in the header (play.js moves it, this only lifts it over the
    page), the champion intro dissolves on the way, and the result rises in, one part after the other. */

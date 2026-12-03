@@ -15,3 +15,13 @@ the required notice is in the site footer.
 When the picture changes, raise the `?v=` in `public/js/stage.js` (`ART`), because assets are cached for a week,
 and copy the geometry the script prints into `public/js/positions.js` (`WINTER`). Shown from 1 December to
 6 January (or as long as the game's own winter map is around, see `lib/maptheme.js`).
+
+`rift-bloodmoon.jpg`, `rift-highnoon.jpg`: the two themed maps. Both are `rift.jpg` (the artwork above, © Riot Games,
+same policy) regraded and drawn over by `scripts/make-theme-rift.py`: nothing in them comes from anywhere else, and
+there is no third party's mark in them. Blood Moon: crimson forests, pale lanes with paper lanterns, a dark red river,
+a red moon, a bare branch, far towers. High Noon: scorched forests, dusty lanes, the river as glowing rock, rails and
+a small train on the middle lane, a low sun, a water tower, a wind pump, cacti. The themes take their names and mood
+from Riot's skin lines; no skin artwork, logo or character is used. They are computed, not painted: fine for the
+stage's size, coarse when enlarged. Same proportions and geometry as `rift.jpg` (see `GEOMETRY` in
+`public/js/positions.js`). They are only shown when the operator picks them on the admin page, or with
+`?map=bloodmoon` / `?map=highnoon` in the address for a preview. After a change raise their `?v=` in `stage.js`.
