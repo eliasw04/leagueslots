@@ -2,8 +2,8 @@
 # aerial picture of it is laid in perspective on the island and painted over (its colours flattened into brush-like
 # patches, its edges kept), so it reads as part of the painting, not as a photo on top. Both bases (BASES: the blue
 # plaza with its tower, nexus and beam, the red plaza with its crystal), the walls, the cliffs and the sky stay
-# exactly as in the artwork's winter grade. Everything else on the field is the real map, recoloured with the
-# painting's own palette (snow, firs; SNOW and PINE from make-winter-rift.py), so it matches the bases around it.
+# exactly as in the artwork's winter grade. Everything else on the field is the real map in the colours of the aerial
+# picture (dusky blue snow, dark firs, warm fires); RECOLOUR = 1 would paint it in the artwork's palette instead.
 # The mark a third party put into the picture (a logo at the bottom of the field) is painted out first (LOGO).
 #
 # Usage (needs numpy and Pillow):
@@ -64,7 +64,8 @@ JUNGLE = [
     [[1500, 1290], [1700, 1150], [1980, 950], [2260, 740], [2470, 600], [2850, 640], [2870, 900], [2930, 1200], [2970, 1500], [2920, 1700], [2700, 1790], [2000, 1800], [1560, 1790], [1500, 1740], [1470, 1400]],
 ]
 BADGES = {'TOP': [1040, 270], 'JUNGLE': [1330, 760], 'MIDDLE': [1950, 870], 'UTILITY': [2480, 1900], 'BOTTOM': [3040, 1760]}
-EDGE_SHADOW = 0.34
+EDGE_SHADOW = 0.18
+RECOLOUR = 0.0                       # 0 = the field keeps the colours of the aerial picture (dusky blue snow, dark firs), 1 = the painting's palette
 SNOW_LO, SNOW_GAMMA = 0.22, 1.0     # where the darkest snow of the real map starts on the painting's snow ramp, and its curve
 
 
@@ -144,6 +145,7 @@ pine = wr.ramp(np.clip(t * 1.6, 0, 1), wr.PINE)
 g = snow * (1 - green[..., None]) + pine * green[..., None]
 warm = np.clip((a[..., 0] - a[..., 2]) * 3, 0, 1)[..., None]                            # fires keep their colour
 g = g * (1 - warm) + np.clip(a * 1.25, 0, 1) * warm
+g = a * (1 - RECOLOUR) + g * RECOLOUR
 # the walls of the island cast a soft shadow on the edge of the field
 edge = np.asarray(mask([SURFACE], 5.5)).astype(np.float32) / 255
 shade = 1 - EDGE_SHADOW * (1 - np.clip((edge - 0.5) * 2, 0, 1)) ** 1.5

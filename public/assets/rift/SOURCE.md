@@ -7,7 +7,7 @@ the required notice is in the site footer.
 - the surroundings (walls, cliffs, sky, the tower under the blue base, the crystal of the red base) are `rift.jpg`
   in a winter grade (snow, a cold night sky), made with `scripts/make-winter-rift.py`;
 - the field on top of the island (except both bases, which stay from the artwork) is the real winter Summoner's Rift,
-  drawn into it by `scripts/make-winter-stage.py` in the painting's own snow and fir colours:
+  drawn into it by `scripts/make-winter-stage.py` in the colours of the aerial picture:
   an aerial picture of the map is laid on the island in perspective and painted over (its colours flattened into
   brush-like patches), so it reads as part of the painting. The map is © Riot Games (same policy as above). The
   aerial picture was supplied by the site owner and comes from a frame a leaks channel published; the channel's logo

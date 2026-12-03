@@ -351,7 +351,7 @@ Winrate hat. Nach größeren Meta-Änderungen die Pools mit denselben Kriterien 
   Footer. Champion-Artworks (Ladebildschirm, Splash) kommen zur Laufzeit von Data Dragon.
 - **Winterkarte:** die echte Winter-Kluft, in die schwebende Insel eingezeichnet (`rift-winter.jpg`, erzeugt mit
   `scripts/make-winter-stage.py`; die Umgebung ist das Artwork unter Schnee aus `scripts/make-winter-rift.py`). Das
-  Luftbild der Karte wird perspektivisch eingesetzt und in den Schnee- und Tannenfarben des Gemäldes übermalt; beide
+  Luftbild der Karte wird perspektivisch eingesetzt und in seinen eigenen Farben (bläulicher Schnee, dunkle Tannen) übermalt; beide
   Basen (blaue mit Turm, Nexus und Strahl, rote mit Kristall) und die Mauern bleiben unverändert aus dem Artwork. Das Logo des Leak-Kanals im Luftbild malt das
   Skript heraus. Rollen-Symbole und Lanes haben dort eigene Positionen (`WINTER` in `public/js/positions.js`).
   Die Bühne folgt Leagues eigener Winterkarte (`lib/maptheme.js`): Riot nennt nirgends offiziell, welche Karte
