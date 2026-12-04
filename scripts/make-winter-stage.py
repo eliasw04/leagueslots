@@ -2,8 +2,9 @@
 # aerial picture of it is laid in perspective on the island as it is: the field with both bases, its walls and the
 # ring of fir forest around it (OUTER), in the picture's own colours, light and detail (PAINT, EDGE_SHADOW and
 # RECOLOUR are 0; they could paint it over, shade its edge or recolour it in the artwork's palette). Around it the
-# cliffs, the front wall and the sky stay from the artwork in its winter grade (its red crystal is painted out:
-# CRYSTAL_BOX); the beam
+# cliffs, the front wall and the sky stay from the artwork in its winter grade (its red crystal is painted out,
+# CRYSTAL_BOX, and its two towers, the arches behind the red base and the round tower under the blue one, are
+# taken off, CLONES); the beam
 # of the nexus is drawn down from the sky to the nexus of the real map (BEAM). The mark a third party put into the
 # picture (a logo at the bottom of the field) is painted out first (LOGO).
 #
@@ -88,6 +89,12 @@ BASE_TINT = 1.0                      # how far the two painted bases take on the
 BASE_KEEP_SAT = 0.14                 # ... but what is clearly coloured (the beam, the nexus, the crystal) keeps its colour
 BEAM = (374.5, 150, 448, 110, 190, 377.6)   # the beam of the nexus: its x in the sky, where it is drawn again (y from, to: down to
 #                                          the nexus of the real map), where it is measured in the sky (y from, to), its x at the nexus
+# The towers of the artwork that are not in the real map (the arches behind the red base, the round tower under the
+# blue one) are taken off: each area (artwork pixels) is filled with what lies dx, dy away from it (sky, cliff).
+CLONES = [
+    ([(712, 100), (900, 96), (905, 285), (872, 285), (858, 196), (712, 194)], 250, 0),
+    ([(276, 430), (330, 432), (330, 492), (424, 492), (430, 575), (276, 575)], 160, 0),
+]
 CRYSTAL_BOX = (790, 140, 845, 205)  # the painted red crystal on the rim of the red base (artwork pixels): painted out, the real map has none there
 RECOLOUR = 0.0                       # 0 = the field keeps the colours of the aerial picture (dusky blue snow, dark firs), 1 = the painting's palette
 SNOW_LO, SNOW_GAMMA = 0.22, 1.0     # where the darkest snow of the real map starts on the painting's snow ramp, and its curve
@@ -180,6 +187,31 @@ def paint_out_crystal(im):
 
 
 base = paint_out_crystal(base)
+
+
+def take_off(im):
+    """Each area gets the texture (fine detail) of what lies dx, dy away, on top of the light of its own surroundings
+    (smoothed in from its edge), so no block or seam shows where it was filled."""
+    a = np.asarray(im).astype(np.float32)
+    q = 4                                                       # the light is worked out at a quarter of the size
+    for poly, dx, dy in CLONES:
+        src = np.roll(a, (-int(dy * K), -int(dx * K)), axis=(0, 1))
+        hard = np.asarray(mask([poly], 0.5)).astype(np.float32) / 255 > 0.5
+        m = np.asarray(mask([poly], 3.0)).astype(np.float32)[..., None] / 255
+        sig = 5 * K
+        detail = src - np.asarray(Image.fromarray(np.clip(src, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(sig))).astype(np.float32)
+        small = np.asarray(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).resize((W // q, H // q), Image.BOX)).astype(np.float32)
+        hs = np.asarray(Image.fromarray((hard * 255).astype(np.uint8)).resize((W // q, H // q), Image.BOX).filter(ImageFilter.MaxFilter(3))) > 0
+        light = small.copy(); light[hs] = small[~hs].mean(0)
+        for _ in range(1500):
+            p = np.pad(light, ((1, 1), (1, 1), (0, 0)), mode='edge')
+            light = np.where(hs[..., None], (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:]) / 4, small)
+        light = np.asarray(Image.fromarray(np.clip(light, 0, 255).astype(np.uint8)).resize((W, H), Image.BICUBIC)).astype(np.float32)
+        a = a * (1 - m) + np.clip(light + detail, 0, 255) * m
+    return Image.fromarray(np.clip(a + 0.5, 0, 255).astype(np.uint8))
+
+
+base = take_off(base)
 
 # --- its colours: the palette of the painted winter artwork ---
 # The bases stay the painting's own, so the field between them takes the painting's colours: its snow, its firs and
