@@ -1,8 +1,9 @@
 # Winter grade of the Summoner's Rift client artwork: snow on the ground and trees, a frozen river, a cold sky.
 # Usage (needs numpy and Pillow): python3 scripts/make-winter-rift.py map-south.png winter-base.png
 # (map-south.png is the client artwork, 1280 × 720; public/assets/rift/rift.jpg is the same as a JPEG, see
-# public/assets/rift/SOURCE.md). grade() is the same as a function and works at any size: scripts/make-winter-stage.py
-# uses it on the enlarged artwork (rift-2560.jpg, rift-3840.jpg) for the surroundings of the winter stage.
+# public/assets/rift/SOURCE.md). grade() is the same as a function and works at any size: scripts/make-rift-stage.py
+# uses it on the enlarged artwork (rift-2560.jpg, rift-3840.jpg) for the surroundings of the winter stage (and, for
+# both stages, to tell the artwork's rails from its ground).
 # Works from hue/saturation/brightness classes with soft transitions, so the painting's shading stays. What decides
 # where snow lies is read from a slightly blurred copy, so the snow forms calm patches instead of single bright dots.
 import sys
@@ -10,7 +11,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 SIZE = (1280, 720)
-# the palette: snow, ice, firs (make-winter-stage.py paints the real map's field with it too)
+# the palette: snow, ice, firs
 SNOW = [(0.00, (8, 16, 32)), (0.10, (40, 58, 92)), (0.22, (104, 130, 170)), (0.36, (160, 186, 220)), (0.55, (206, 222, 243)), (0.8, (232, 241, 251)), (1.0, (246, 250, 255))]
 ICE = [(0.00, (8, 24, 44)), (0.18, (30, 84, 124)), (0.32, (74, 150, 196)), (0.46, (128, 198, 232)), (0.62, (176, 226, 246)), (1.0, (226, 246, 255))]
 PINE = [(0.00, (4, 10, 18)), (0.10, (10, 30, 42)), (0.20, (22, 56, 70)), (0.32, (46, 92, 104)), (1.0, (90, 140, 150))]
@@ -40,7 +41,7 @@ def poly_mask(polys, blur):
     return np.asarray(m.filter(ImageFilter.GaussianBlur(blur * k))).astype(np.float32) / 255.0
 
 def grade(im):
-    """The winter grade of the artwork as a float array (0..1), at the size it comes in. make-winter-stage.py uses it."""
+    """The winter grade of the artwork as a float array (0..1), at the size it comes in. make-rift-stage.py uses it."""
     global SIZE
     SIZE = im.size
     a = np.asarray(im).astype(np.float32) / 255.0
