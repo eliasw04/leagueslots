@@ -1,8 +1,8 @@
 // Map stage on the floating Summoner's Rift (Riot's client artwork): position badges on the real lanes,
 // role roulette, rings, lit lanes, flying portraits and particles. Everything that sits on the map lives in a
 // 16:9 "world" that matches the artwork; on phones the world is larger than the frame, so the island is zoomed in.
-// Themes: 'classic' and 'winter' (the artwork under snow with the real winter map drawn into the island, and snow
-// falling over the stage).
+// Themes: 'classic' (the real map drawn into the island of the artwork) and 'winter' (the artwork under snow with the
+// real winter map drawn into the island, and snow falling over the stage).
 import { ICON, POSITIONS, geometry } from './positions.js';
 import { laneLight, laneShade } from './lanes.js';
 import { t } from './i18n.js';
@@ -13,7 +13,7 @@ import { esc, reduceMotion, sleep, on, isLite, watchFrames, largePic } from './u
 // pixels (a 1440p monitor draws the map 3300 px wide, a dense laptop screen 4000). See assets/rift/SOURCE.md.
 // (assets are cached for a week: a changed picture needs a new ?v= to show up at once)
 const ART = {
-  classic: ['/assets/rift/rift-2560.jpg?v=1', '/assets/rift/rift-3840.jpg?v=1'],
+  classic: ['/assets/rift/rift-classic.jpg?v=1', '/assets/rift/rift-classic-3840.jpg?v=1'],
   winter: ['/assets/rift/rift-winter.jpg?v=20', '/assets/rift/rift-winter-3840.jpg?v=6'],
 };
 const LARGE_FROM = 2800; // device pixels: from here on the larger picture is the sharper one

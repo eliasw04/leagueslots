@@ -9,35 +9,16 @@ export const ICON = {
   UTILITY: '/assets/icons/Support_icon.png',
 };
 
-// Where things are on the stage artwork. The classic map and the winter map are different pictures (on the winter
-// map the real map is drawn into the island), so each has its own geometry:
+// Where things are on the stage. Both maps (the normal one and the winter one) are the real map drawn into the island
+// of the artwork, laid onto the same place, so they share one geometry (scripts/make-rift-stage.py prints it):
 //   ANCHOR         role badges, in % of the artwork
 //   LANE           the ground that lights up when a position is rolled: the middle of the lane's path from the blue
 //                  base to the red one, in units of the artwork / 8 (viewBox 0 0 160 90)
 //   JUNGLE_GROUND  the two areas between the lanes (forests and river), same units
 //   laneWidth      how wide a lane's light is, same units
-const CLASSIC = {
-  ANCHOR: {
-    TOP: [32.7, 30.3],
-    JUNGLE: [37.7, 44.2],
-    MIDDLE: [48.4, 43.3],
-    UTILITY: [57.5, 63.5],
-    BOTTOM: [66.6, 62.1],
-  },
-  LANE: {
-    TOP: 'M50.4 48.6 L51.6 43 L52.8 35 L53.3 30 Q53.6 26.4 57.2 26.3 L89.6 25.9',
-    MIDDLE: 'M62.3 49.4 L90.6 31.3',
-    BOTTOM: 'M63.4 57.5 L101 56.9 Q107.5 56.9 107 51.6 L105.3 39.5 L104.5 33.9',
-    UTILITY: 'M63.4 57.5 L101 56.9 Q107.5 56.9 107 51.6 L105.3 39.5 L104.5 33.9',
-  },
-  JUNGLE_GROUND: [
-    'M55.5 30.2 L57 28.5 L87.8 28.2 L89.3 29.6 L61.4 47.5 L56 47.3 L55 40 Z',
-    'M64.6 51.4 L91.6 33.5 L101.4 34.7 L104.4 50 L103.9 53.4 L101 54.9 L66.2 55.2 L64.3 53.6 Z',
-  ],
-  laneWidth: 3.4,
-};
-// The winter map: the real map drawn into the island (scripts/make-winter-stage.py prints these).
-const WINTER = {
+// (The artwork's own painted map, which the switched-off themes of scripts/make-theme-rift.py still show, had other
+// places; they are in the Git history of this file.)
+const REAL_MAP = {
   ANCHOR: {
     TOP: [33.9, 31.1],
     JUNGLE: [38.8, 41.4],
@@ -57,8 +38,8 @@ const WINTER = {
   ],
   laneWidth: 4.2,
 };
-const GEOMETRY = { classic: CLASSIC, winter: WINTER };
-export const geometry = (theme) => GEOMETRY[theme] || CLASSIC;
+const GEOMETRY = { classic: REAL_MAP, winter: REAL_MAP };
+export const geometry = (theme) => GEOMETRY[theme] || REAL_MAP;
 
 // Lolalytics lane names (existing build links are kept).
 export const LOLA_LANE = { TOP: 'top', JUNGLE: 'jungle', MIDDLE: 'middle', BOTTOM: 'bottom', UTILITY: 'support' };

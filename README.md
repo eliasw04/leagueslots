@@ -420,13 +420,15 @@ Winrate hat. Nach größeren Meta-Änderungen die Pools mit denselben Kriterien 
   `?v=` an den Logo-Adressen erhöhen (`index.html`, `404.html`, `site.webmanifest`, `app.js`, `result.js`), weil
   Bilder eine Woche im Zwischenspeicher der Browser liegen.
 - Champion-, Item- und Runenbilder werden zur Laufzeit von Riots Data Dragon geladen.
-- Die Karte ist das Summoner's-Rift-Artwork aus dem League-Client (`public/assets/rift/`, Quelle in `SOURCE.md`).
+- Die Bühne ist das Summoner's-Rift-Artwork aus dem League-Client; auf seiner schwebenden Insel liegt die echte Karte
+  (`public/assets/rift/`, Quellen in `SOURCE.md`).
   Riots „Legal Jibber Jabber“ erlaubt kostenlosen Fan-Projekten die Nutzung von Riot-Grafiken mit dem Hinweis im
   Footer. Champion-Artworks (Ladebildschirm, Splash) kommen zur Laufzeit von Data Dragon.
-- **Schärfe der Karte:** Das Artwork gibt es nur in 1280×720. Die Bühne wird am Rechner aber 2400 bis 5000 Pixel
-  breit gezeichnet. Deshalb liegt jede Karte in zwei Größen vor (2560×1440 und 3840×2160), mit einem
-  Bild-Vergrößerer hochgerechnet (`scripts/upscale-art.py`, Real-ESRGAN). Der zeichnet Kanten und Pinselstriche in
-  der größeren Größe nach; Details, die das Original nicht hat, kann er nur schätzen. `stage.js` nimmt die größere
+- **Schärfe der Karte:** Das Artwork gibt es nur in 1280×720, das Bild der normalen Karte nur in 1200×798. Die Bühne
+  wird am Rechner aber 2400 bis 5000 Pixel breit gezeichnet. Deshalb liegt jede Karte in zwei Größen vor (2560×1440
+  und 3840×2160), und beide Bilder sind vorher mit einem Bild-Vergrößerer hochgerechnet (`scripts/upscale-art.py`,
+  Real-ESRGAN; läuft mit PyTorch oder, langsamer, nur mit numpy). Der zeichnet Kanten und Pinselstriche in der
+  größeren Größe nach; Details, die das Original nicht hat, kann er nur schätzen. `stage.js` nimmt die größere
   Datei, sobald die Bühne breiter als 2800 Gerätepixel gezeichnet wird (z. B. 1440p-Monitor, dichte Laptop-Bildschirme),
   bei der „leichteren Darstellung“ immer die kleinere.
 - **Schärfe der Champion-Bilder:** Riots Server hat je Champion ein Quadrat mit 128 px (für kleine Größen), ein Bild
@@ -435,8 +437,16 @@ Winrate hat. Nach größeren Meta-Änderungen die Pools mit denselben Kriterien 
   (ab 80 px, also den Team-Ringen am Rechner) und in der Sammlung auf dichten Bildschirmen (Handy). Fehlt es,
   bleibt das Quadrat. Die Karten des Team-Rollens bleiben Quadrate (dort laufen rund 180 Bilder gleichzeitig durch;
   große Bilder würden das Rollen ausbremsen). Das Hochformat der Ergebniskarte ist Riots größte Fassung.
+- **Normale Karte:** die echte Kluft, in die schwebende Insel eingezeichnet (`rift-classic.jpg`, erzeugt mit
+  `scripts/make-rift-stage.py classic` aus dem vergrößerten Artwork `rift-2560.jpg` in seinen eigenen Farben). Das
+  Bild der Karte (schräg von oben: Feld, beide Basen, Mauern und der Wald drumherum; vom Betreiber geliefert) liegt
+  wie das Luftbild der Winterkarte perspektivisch auf der Insel, mit seinen eigenen Farben, seinem Licht und seinen
+  Details. Die Ränder laufen genauso aus; der hellgrüne Dunst und die gemalten Berge des Bildes bleiben weg. Türme,
+  Brüstung und Lichtstrahlen wie bei der Winterkarte. Wo das Bild liegt, ist einmal durch Abgleich mit dem Winterbild
+  bestimmt (`frame` im Skript); ein größeres Exemplar desselben Bildes lässt sich ohne neue Messung einsetzen. Das
+  Bild gibt es in 2560×1440 und in 3840×2160 Pixeln (`rift-classic-3840.jpg`).
 - **Winterkarte:** die echte Winter-Kluft, in die schwebende Insel eingezeichnet (`rift-winter.jpg`, erzeugt mit
-  `scripts/make-winter-stage.py` aus dem vergrößerten Artwork `rift-2560.jpg` unter Schnee, Farbgebung aus
+  `scripts/make-rift-stage.py winter` aus dem vergrößerten Artwork `rift-2560.jpg` unter Schnee, Farbgebung aus
   `scripts/make-winter-rift.py`). Das Luftbild der Karte (Feld, beide Basen, Mauern und der Tannenwald drumherum) liegt
   perspektivisch auf der Insel, mit seinen eigenen Farben, seinem Licht und seinen Details. Seine Ränder sind nicht
   gerade abgeschnitten: der Wald dünnt zu den Felsen hin aus und versinkt im Dunkel, der Nebel des Luftbilds bleibt
@@ -444,7 +454,8 @@ Winrate hat. Nach größeren Meta-Änderungen die Pools mit denselben Kriterien 
   des Artworks (Bögen mit rotem Kristall, runder Turm unter der blauen Basis) sind abgetragen, Brüstung und Mauer
   laufen dort weiter. Über beiden Nexus steht ein Lichtstrahl (blau wie im Artwork, rot als Gegenstück). Das Bild gibt
   es in 2560×1440 und in 3840×2160 Pixeln (`rift-winter-3840.jpg`). Das Logo des Leak-Kanals im Luftbild malt das
-  Skript heraus. Rollen-Symbole und Lanes haben dort eigene Positionen (`WINTER` in `public/js/positions.js`).
+  Skript heraus. Rollen-Symbole und Lanes stehen auf beiden Karten an denselben Stellen (`REAL_MAP` in
+  `public/js/positions.js`).
   Die Bühne folgt Leagues eigener Winterkarte (`lib/maptheme.js`): Riot nennt nirgends offiziell, welche Karte
   aktiv ist, aber jeder Patch liefert die Liste der Karten-Varianten in den Spieldateien mit. In den Winterwochen
   (15. November – 31. Januar) liest der tägliche Cron diese Liste über CommunityDragon. Winter-Variante im Spiel →
