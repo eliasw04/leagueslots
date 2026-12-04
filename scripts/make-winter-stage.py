@@ -84,8 +84,8 @@ OUTER = [(1100, -6), (3040, -6), (3200, 150), (3260, 400), (3240, 700), (3300, 9
          (380, 1450), (400, 1250), (410, 1050), (440, 850), (500, 700), (580, 560), (700, 380), (850, 200), (980, 60)]
 FIELD = [[1140, 95], [2962, 70], [3010, 440], [3140, 770], [3245, 1459], [3215, 1640], [3100, 1800], [2930, 1990], [2890, 2085], [2000, 2105], [505, 2125], [575, 1650], [650, 1210], [700, 1000], [880, 260]]
 FOG = (0.58, 0.68)                   # blue minus red of the fog (the map itself stays below)
-LUM, NOISE, SOFT = 0.6, 0.06, 0.12   # how much light parts stay longer, how uneven the edge is, how soft
-NIGHT, NIGHT_T = 0.55, (0.25, 1.0)   # how dark the edge gets, and over which part of the way out
+LUM, NOISE, SOFT = 0.30, 0.05, 0.36  # how much light parts stay longer, how uneven the edge is, how soft
+NIGHT, NIGHT_T = 0.65, (0.1, 0.9)  # how dark the edge gets, and over which part of the way out
 
 # The logo a leaks channel put into the picture (bottom centre of the field), in the picture's pixels: the ring of
 # its D, the stem and foot of its L and the word written downwards next to it. It is painted out from its
