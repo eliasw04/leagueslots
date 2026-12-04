@@ -2,7 +2,8 @@
 # aerial picture of it is laid in perspective on the island as it is: the field with both bases, its walls and the
 # ring of fir forest around it (OUTER), in the picture's own colours, light and detail (PAINT, EDGE_SHADOW and
 # RECOLOUR are 0; they could paint it over, shade its edge or recolour it in the artwork's palette). Around it the
-# cliffs, the front wall, the sky and the crystal of the red base stay from the artwork in its winter grade; the beam
+# cliffs, the front wall and the sky stay from the artwork in its winter grade (its red crystal is painted out:
+# CRYSTAL_BOX); the beam
 # of the nexus is drawn down from the sky to the nexus of the real map (BEAM). The mark a third party put into the
 # picture (a logo at the bottom of the field) is painted out first (LOGO).
 #
@@ -87,6 +88,7 @@ BASE_TINT = 1.0                      # how far the two painted bases take on the
 BASE_KEEP_SAT = 0.14                 # ... but what is clearly coloured (the beam, the nexus, the crystal) keeps its colour
 BEAM = (374.5, 150, 448, 110, 190, 377.6)   # the beam of the nexus: its x in the sky, where it is drawn again (y from, to: down to
 #                                          the nexus of the real map), where it is measured in the sky (y from, to), its x at the nexus
+CRYSTAL_BOX = (790, 140, 845, 205)  # the painted red crystal on the rim of the red base (artwork pixels): painted out, the real map has none there
 RECOLOUR = 0.0                       # 0 = the field keeps the colours of the aerial picture (dusky blue snow, dark firs), 1 = the painting's palette
 SNOW_LO, SNOW_GAMMA = 0.22, 1.0     # where the darkest snow of the real map starts on the painting's snow ramp, and its curve
 
@@ -159,6 +161,25 @@ if _raw.size[0] < W and not OVER:
     base = Image.fromarray(np.clip(_b * _keep + _s * (1 - _keep), 0, 255).astype(np.uint8))
     base = base.filter(ImageFilter.UnsharpMask(radius=1.4 * K, percent=60, threshold=5))
 surface = mask([SURFACE], 0.8, KEEP)
+
+
+def paint_out_crystal(im):
+    """The crystal is found by its red (and a margin around it) and filled from the wall behind it, inwards."""
+    x0, y0, x1, y1 = (int(v * K) for v in CRYSTAL_BOX)
+    box = np.asarray(im.crop((x0, y0, x1, y1))).astype(np.float32) / 255
+    red = (box[..., 0] - box[..., 2] > 0.10) & (box[..., 0] > 0.22)
+    m = Image.fromarray((red * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(2 * int(3 * K) + 1))
+    m = np.asarray(m) > 0
+    # each row is filled with the wall a little to the right of the crystal (same row: the arch and its rim run on)
+    cols = np.where(m.any(0))[0]; dx = int(cols.max() - cols.min() + 4 * K) if len(cols) else 0
+    full = np.asarray(im).astype(np.float32) / 255
+    fill = full[y0:y1, x0 + dx:x1 + dx]
+    soft = np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2 * K))).astype(np.float32)[..., None] / 255
+    out = im.copy(); out.paste(Image.fromarray(((box * (1 - soft) + fill * soft) * 255 + .5).astype(np.uint8)), (x0, y0))
+    return out
+
+
+base = paint_out_crystal(base)
 
 # --- its colours: the palette of the painted winter artwork ---
 # The bases stay the painting's own, so the field between them takes the painting's colours: its snow, its firs and
