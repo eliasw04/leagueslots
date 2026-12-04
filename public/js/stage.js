@@ -14,7 +14,7 @@ import { esc, reduceMotion, sleep, on, isLite, watchFrames, largePic } from './u
 // (assets are cached for a week: a changed picture needs a new ?v= to show up at once)
 const ART = {
   classic: ['/assets/rift/rift-2560.jpg?v=1', '/assets/rift/rift-3840.jpg?v=1'],
-  winter: ['/assets/rift/rift-winter.jpg?v=15', '/assets/rift/rift-winter-3840.jpg?v=1'],
+  winter: ['/assets/rift/rift-winter.jpg?v=20', '/assets/rift/rift-winter-3840.jpg?v=6'],
 };
 const LARGE_FROM = 2800; // device pixels: from here on the larger picture is the sharper one
 const RING_LARGE = 80; // CSS pixels: a portrait drawn this large or larger takes the 380 px picture
