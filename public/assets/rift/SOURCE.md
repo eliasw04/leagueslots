@@ -12,19 +12,24 @@ detail the original does not have is its guess, not Riot's drawing. Scaled back 
 the original by less than the JPEG above does. `public/js/stage.js` picks the size by how wide the stage is drawn
 in device pixels (`LARGE_FROM`).
 
-`rift-winter.jpg`: the winter stage. Two pictures made into one:
-- the surroundings (walls, cliffs, sky, the tower under the blue base, the crystal of the red base) are `rift.jpg`
-  in a winter grade (snow, a cold night sky), made with `scripts/make-winter-rift.py`;
-- the top of the island is the real winter Summoner's Rift, laid on it by `scripts/make-winter-stage.py`: an aerial
-  picture of the map (the field with both bases, its walls and the fir forest around it) in perspective, with its own
-  colours, light and detail. The map is © Riot Games (same policy as above). The
+`rift-winter.jpg`: the winter stage, made by `scripts/make-winter-stage.py` from two pictures:
+- the surroundings (walls, cliffs, sky) are `rift-2560.jpg` in a winter grade (snow, a cold night sky; the grade of
+  `scripts/make-winter-rift.py`). The two towers of the artwork that the real map does not have (the arches with the
+  red crystal behind the red base, the round tower under the blue base) are taken off: filled with the sky, the crag
+  and the front wall next to them, their light matched along the border; the rails run on where they stood;
+- the top of the island is the real winter Summoner's Rift: an aerial picture of the map (the field with both bases,
+  its walls and the fir forest around it) in perspective, with its own colours, light and detail. Its edge is not cut
+  along a line: the forest thins out towards the cliffs and sinks into the dark, the fog around the map in the picture
+  is left out, at the back the map ends under the artwork's rail, at the front the rail and the wall stand in front of
+  it. The map is © Riot Games (same policy as above). The
   aerial picture was supplied by the site owner and comes from a frame a leaks channel published; the channel's logo
   in it (bottom centre of the field) is painted out by the script (`LOGO_*`), so no third party's mark is in the
   stage. A picture published by Riot would be the better source; the script takes any such picture (see its header).
+- the beams: the blue one of the artwork is drawn on down to the blue nexus of the real map; the red one is the same
+  light in red, over the red nexus.
 
-`rift-winter-3840.jpg` is the same stage in 3840 x 2160 (the script's last argument, 3). Since December 2026 the
-surroundings of both are no longer the 1280 px grade stretched, but that grade enlarged with
-`scripts/upscale-art.py` (the steps are in the header of `scripts/make-winter-stage.py`).
+`rift-winter-3840.jpg` is the same stage in 3840 x 2160, made from `rift-3840.jpg` (the script's last argument, 3).
+The steps are in the header of `scripts/make-winter-stage.py`.
 
 When a picture changes, raise its `?v=` in `public/js/stage.js` (`ART`), because assets are cached for a week,
 and copy the geometry the script prints into `public/js/positions.js` (`WINTER`). Shown from 1 December to
