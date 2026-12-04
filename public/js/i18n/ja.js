@@ -168,4 +168,6 @@ export default {
   'motion.told': 'アニメーションはオンです',
   'motion.toldSub': 'お使いの端末は動きを減らす設定です。ここでオフにできます（後から歯車メニューでも可能）。',
   'motion.less': 'オフにする',
+  'roleonly.team': 'チームのロール',
+  'plan.tag': '2nd',
 };

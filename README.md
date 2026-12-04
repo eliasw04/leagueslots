@@ -206,8 +206,15 @@ Rollen sind verschieden, sodass sich die beiden nie in die Quere kommen, egal we
 alle acht Champions sind verschieden (`rollTeamPlans` in `lib/spin.js`). Ab drei Spielern gibt es dafür nicht genug
 Rollen. Gewertet wird je Spieler nach denselben Regeln wie im Solo.
 
-**Nur Rolle (Solo, Schalter „Nur Rolle").** Der Roll lost dann nur eine Rolle aus (mit 2nd Role zwei), ohne Champion
-und ohne Ergebnis-Seite. Auch das würfelt der Server (`rollRoles`); eine Challenge entsteht dabei nie.
+**Nur Rolle (Schalter „Nur Rolle", Solo und jeder Team-Modus).** Der Roll lost dann nur Rollen aus, ohne Champion.
+Auch das würfelt der Server; eine Challenge entsteht dabei nie, und im Verlauf steht so ein Roll nicht.
+- Solo (`rollRoles`): eine Rolle, mit 2nd Role zwei. Sie stehen auf der Karte, eine Ergebnis-Seite gibt es nicht.
+- Team, zwei bis fünf Spieler (`rollTeamRoles`): jeder Platz bekommt eine andere Rolle. Das Rollen-Roulette läuft je
+  Platz, danach stehen die Rollen mit dem Spieler auf der Karte und als Liste „Eure Rollen" darunter. Im Duo mit
+  2nd Role bekommt jeder der beiden zusätzlich eine zweite Rolle (alle vier verschieden); die zweiten stehen auf der
+  Karte mit gestricheltem Ring.
+- Im Raum ist der Schalter Sache des Hosts wie „2nd Role"; alle Mitglieder sehen dieselben Rollen, auch wer den Raum
+  erst danach öffnet. Der nächste Roll mit Champions ersetzt sie.
 
 Was das System nicht sehen kann: für welche Rolle man sich in der Warteschlange angemeldet hat. Es sieht nur die
 gespielte Rolle. Wer möchte, kann also die Zweitrolle zuerst anmelden und die 2nd Role spielen.

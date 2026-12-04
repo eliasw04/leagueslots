@@ -311,6 +311,10 @@ label.field { display: grid; gap: 6px; font: 700 13px/1 var(--body); letter-spac
 .ring.team { width: 16.5%; }
 .ring.on { transform: translate(-50%, -50%) scale(1); opacity: 1; }
 .ring.gold { --c: var(--gold-2); --glow: var(--gold-glow); }
+/* somebody's second role: a dashed ring without glow and an outlined tag, so the first roles stay the loud ones */
+.ring.second .disc { border-style: dashed; border-width: 2px; box-shadow: 0 0 0 5px rgba(3, 9, 10, .55), inset 0 0 20px rgba(0, 0, 0, .6); }
+.ring.second .disc img.pos { opacity: .8; }
+.ring.second .tag { background: rgba(4, 16, 20, .92); color: var(--c); box-shadow: inset 0 0 0 1px var(--c), 0 4px 14px rgba(0, 0, 0, .45); }
 .ring .disc {
   position: absolute; inset: 0; border-radius: 50%; overflow: hidden;
   border: 3px solid var(--c); background: radial-gradient(circle at 50% 40%, #16343a, #050e10);
@@ -532,6 +536,12 @@ label.field { display: grid; gap: 6px; font: 700 13px/1 var(--body); letter-spac
 .team-row .chev { color: var(--muted); font-size: 14px; transition: transform .2s; }
 .team-row .row-main[aria-expanded="true"] .chev { transform: rotate(180deg); }
 .team-row .details { padding: 0 14px 14px; }
+/* a team's "Role only" roll: the role, the player, and a duo's second role; nothing to open */
+.team-row.role-row .row-main { grid-template-columns: auto minmax(0, 1fr) auto; cursor: default; }
+.team-row.role-row .row-main:hover { background: none; }
+.role-second { display: inline-flex; align-items: center; gap: 7px; color: var(--fg-2); font: 700 15px/1 var(--disp); letter-spacing: .04em; white-space: nowrap; }
+.role-second i { font: 700 11px/1 var(--body); font-style: normal; color: var(--cyan); letter-spacing: .14em; text-transform: uppercase; }
+.role-second img { width: 20px; height: 20px; object-fit: contain; }
 .pill.mini { padding: 3px 7px; font-size: 10px; letter-spacing: .1em; }
 
 .members { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }

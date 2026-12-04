@@ -252,4 +252,6 @@ export default {
   'check.intro': 'Was dieser Browser meldet. Nichts davon wird irgendwohin geschickt.',
   'check.copy': 'Kopieren',
   'check.copied': 'Kopiert',
+  'roleonly.team': 'Eure Rollen',
+  'plan.tag': '2nd',
 };

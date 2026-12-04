@@ -285,7 +285,8 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     });
   }
 
-  function ring(position, { label, kind = 'normal', team = false, portrait = null, name = null } = {}) {
+  // second: a role that is somebody's second one (a duo's "Role only" roll with "2nd Role"): drawn more quietly
+  function ring(position, { label, kind = 'normal', team = false, second = false, portrait = null, name = null } = {}) {
     let el = rings.querySelector(`.ring[data-pos="${position}"]`);
     if (!el) {
       el = document.createElement('div');
@@ -299,6 +300,11 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
       requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
     }
     el.classList.toggle('gold', kind === 'gold');
+    el.classList.toggle('second', second);
+    // A ring that shows a role only (no name plate under it) lies over the rings further up: its label points
+    // upwards and must not vanish behind one of them (on a phone top and jungle stand close together). With a name
+    // plate, which hangs downwards, the rings keep the order they came in.
+    el.style.zIndex = name ? '' : String(Math.round(ANCHOR[position][1]));
     el.querySelector('.tag').textContent = label ?? t(`pos.${position}`);
     if (portrait) setPortrait(el, portrait);
     if (name) { const plate = el.querySelector('.plate'); plate.textContent = name; plate.hidden = false; }
@@ -481,7 +487,10 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     ANCHOR = G.ANCHOR;
     for (const p of POSITIONS) {
       const [x, y] = ANCHOR[p];
-      for (const el of board.querySelectorAll(`.badge[data-pos="${p}"], .ring[data-pos="${p}"]`)) { el.style.left = `${x}%`; el.style.top = `${y}%`; }
+      for (const el of board.querySelectorAll(`.badge[data-pos="${p}"], .ring[data-pos="${p}"]`)) {
+        el.style.left = `${x}%`; el.style.top = `${y}%`;
+        if (el.classList.contains('ring') && el.style.zIndex) el.style.zIndex = String(Math.round(y));
+      }
       const bolt = board.querySelector(`.pillar[data-pos="${p}"]`);
       bolt.style.left = `${x}%`;
       bolt.style.height = `${y + 2}%`;

@@ -180,4 +180,6 @@ export default {
   'motion.told': 'Las animaciones están activadas',
   'motion.toldSub': 'Tu dispositivo pide menos movimiento. Puedes desactivarlas aquí o más tarde en el engranaje.',
   'motion.less': 'Desactivar',
+  'roleonly.team': 'Vuestros roles',
+  'plan.tag': '2nd',
 };

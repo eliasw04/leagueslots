@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { getCore, patchName } from '../lib/ddragon.js';
 import { patchName as patchNameInBrowser } from '../public/js/util.js';
 import { getPools, rawBuildFor, resolveBuild, funbuildData } from '../lib/gamedata.js';
-import { rollSolo, rollTeam, rollPlan, rollRoles, rollTeamPlans, rollSpinType, cleanExclude, narrowPools } from '../lib/spin.js';
+import { rollSolo, rollTeam, rollPlan, rollRoles, rollTeamRoles, rollTeamPlans, rollSpinType, cleanExclude, narrowPools } from '../lib/spin.js';
 import { secureRandom } from '../lib/security.js';
 import { POSITIONS, RULES } from '../lib/config.js';
 
@@ -102,6 +102,35 @@ describe('spins', () => {
     }
     assert.equal(seen.size, 4, 'with one role chosen the second is any other one');
     assert.throws(() => rollRoles({ pools, positions: ['SHOP'], rng: secureRandom }), /Select at least one position/);
+  });
+
+  test('roles only for a team: every seat a different role, no champion; a duo with a second role has four different ones', () => {
+    const ALL = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
+    const firstOfSeat0 = new Set();
+    for (let i = 0; i < 300; i++) {
+      for (const size of [2, 3, 4, 5]) {
+        const team = rollTeamRoles({ pools, size, rng: secureRandom });
+        assert.deepEqual(team.map((x) => x.seat), [...Array(size).keys()]);
+        assert.equal(new Set(team.map((x) => x.position)).size, size, 'no role twice');
+        assert.ok(team.every((x) => ALL.includes(x.position) && x.second === null && !('champion' in x)));
+      }
+      firstOfSeat0.add(rollTeamRoles({ pools, size: 5, rng: secureRandom })[0].position);
+      // the chosen roles are kept to
+      const three = rollTeamRoles({ pools, size: 3, positions: ['TOP', 'MIDDLE', 'UTILITY'], rng: secureRandom });
+      assert.deepEqual(three.map((x) => x.position).sort(), ['MIDDLE', 'TOP', 'UTILITY']);
+      // "2nd Role" is a duo's: four different roles; the second ones come from the chosen roles while there are any
+      const duo = rollTeamRoles({ pools, size: 2, positions: ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM'], second: true, rng: secureRandom });
+      assert.deepEqual(duo.flatMap((x) => [x.position, x.second]).sort(), ['BOTTOM', 'JUNGLE', 'MIDDLE', 'TOP']);
+      const narrow = rollTeamRoles({ pools, size: 2, positions: ['TOP', 'JUNGLE', 'MIDDLE'], second: true, rng: secureRandom });
+      const roles = narrow.flatMap((x) => [x.position, x.second]);
+      assert.equal(new Set(roles).size, 4);
+      assert.ok(['TOP', 'JUNGLE', 'MIDDLE'].every((p) => roles.includes(p)), 'the chosen roles are used up before any other');
+      // a larger team has no second roles, whatever is asked
+      assert.ok(rollTeamRoles({ pools, size: 3, second: true, rng: secureRandom }).every((x) => x.second === null));
+    }
+    assert.equal(firstOfSeat0.size, 5, 'every role can fall to the first seat');
+    assert.throws(() => rollTeamRoles({ pools, size: 3, positions: ['TOP', 'MIDDLE'], rng: secureRandom }), /Select at least 3 roles/);
+    assert.throws(() => rollTeamRoles({ pools, size: 6, rng: secureRandom }), (e) => e.code === 'invalid_size');
   });
 
   test('2nd Role for a duo: four different roles and eight different champions', () => {

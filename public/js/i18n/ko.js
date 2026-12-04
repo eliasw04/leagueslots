@@ -167,4 +167,6 @@ export default {
   'motion.told': '애니메이션이 켜져 있습니다',
   'motion.toldSub': '기기에서 움직임 줄이기를 요청했습니다. 여기서 끌 수 있고, 나중에 톱니바퀴 메뉴에서도 끌 수 있습니다.',
   'motion.less': '끄기',
+  'roleonly.team': '팀 역할',
+  'plan.tag': '2nd',
 };

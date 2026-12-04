@@ -164,4 +164,6 @@ export default {
   'motion.told': '动画已开启',
   'motion.toldSub': '你的设备请求减少动态效果。可以在这里关闭，之后也可在齿轮菜单中关闭。',
   'motion.less': '关闭',
+  'roleonly.team': '你们的位置',
+  'plan.tag': '第二',
 };

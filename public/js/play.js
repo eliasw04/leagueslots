@@ -55,7 +55,7 @@ export async function mount(root, { params }) {
   // the logo. The result is only put aside; "Back to the result" brings it back.
   let picking = Boolean(state.goHome);
   state.goHome = false;
-  let lastTeam = null;      // { slots, practice }
+  let lastTeam = null;      // { slots, practice }; a team's "Role only" roll: { slots: [{ position, second }], roleOnly: true }
   let tab = store.get('ls_side_tab', 'hist') === 'pool' ? 'pool' : 'hist';
   let drawerOpen = false;
   let openHistory = null;   // history entry opened in the drawer
@@ -113,7 +113,9 @@ export async function mount(root, { params }) {
     const known = (x) => !x?.champion || state.champs.has(x.champion.id);
     const ok = s.v === 1 && Date.now() - s.at < ROLL_KEEP_MS && s.user === (state.me?.user?.slug || null)
       && Array.isArray(s.rowSel) && (!s.lastSolo || (s.lastSolo.spin && known(s.lastSolo.spin) && (s.lastSolo.spin.plan || []).every(known)))
-      && (!s.lastTeam || (Array.isArray(s.lastTeam.slots) && s.lastTeam.slots.length > 0 && s.lastTeam.slots.every((x) => x?.champion && known(x))))
+      && (!s.lastTeam || (Array.isArray(s.lastTeam.slots) && s.lastTeam.slots.length > 0 && (s.lastTeam.roleOnly
+        ? s.lastTeam.slots.every((x) => POSITIONS.includes(x?.position) && !x.champion && (x.second == null || POSITIONS.includes(x.second)))
+        : s.lastTeam.slots.every((x) => x?.champion && known(x)))))
       && (!s.lastRole || POSITIONS.includes(s.lastRole.position));
     if (!ok) { session.remove(ROLL_KEY); return null; }
     return { ...s, stored: true };
@@ -306,8 +308,8 @@ export async function mount(root, { params }) {
     if (animating) closeInfos();
     const roleChip = $('#roleonly', root);
     $('#role-group', root).hidden = onResult;
-    roleChip.disabled = mode !== 'solo';
-    roleChip.setAttribute('aria-pressed', String(roleOnly && mode === 'solo'));
+    roleChip.disabled = !canPick(); // (solo and team alike; in a room it is the host's choice)
+    roleChip.setAttribute('aria-pressed', String(roleOnly && canPick()));
     $('#sound', root).textContent = `${t('sound')}: ${sfx.soundOn() ? t('on') : t('off')}`;
     $('#sound', root).setAttribute('aria-pressed', String(sfx.soundOn()));
     // The winter map: one tap between it and the classic map, offered while the winter map is around. (The map
@@ -470,6 +472,14 @@ export async function mount(root, { params }) {
       </div>`;
     }).join('')}</div>`;
   }
+  // A team's "Role only" roll: who plays where. There is nothing to open: no champion, no build.
+  const roleRows = (slots) => `<div class="team-list">${slots.map((s, i) => `<div class="team-row role-row">
+      <div class="row-main">
+        <span class="pos-ic"><img src="${ICON[s.position]}" alt=""></span>
+        <span class="who"><b>${esc(t(`pos.${s.position}`))}</b><span>${esc(s.memberName || t('team.player', { n: i + 1 }))}</span></span>
+        ${s.second ? `<span class="role-second"><i>${esc(t('plan.b'))}</i><img src="${ICON[s.second]}" alt=""><span>${esc(t(`pos.${s.second}`))}</span></span>` : ''}
+      </div>
+    </div>`).join('')}</div>`;
   // A duo's "2nd Role": what else the player may play, in one line under the row …
   const planLineHtml = (p) => (p.plan?.length ? `<p class="rh-plan">${p.plan.map((a) => {
     const what = t(a.slot.endsWith('2') ? 'plan.reserve' : 'plan.b');
@@ -501,10 +511,12 @@ export async function mount(root, { params }) {
       if (animating) head.innerHTML = plainHead(`${t(`size.${n}`)}${where}`, esc(t('res.teamRolling')));
       else head.innerHTML = lineup ? '' : quietHead(t('team.title')); // a lineup has its headline with the list below
       body.innerHTML = '';
-      teamBody.innerHTML = lineup ? `
+      teamBody.innerHTML = !lineup ? '' : lastTeam.roleOnly ? `
+        <div class="t-head">${plainHead(`${t(`size.${n}`)}${where}`, esc(t('roleonly.team')))}</div>
+        ${roleRows(lastTeam.slots)}` : `
         <div class="t-head">${plainHead(`${t(`size.${n}`)}${where}`, esc(t('res.teamTitle')))}</div>
         ${lastTeam.practice ? `<p class="status-line"><span class="ico">ⓘ</span><span>${esc(t(`practice.${lastTeam.practice}`))}</span></p>` : ''}
-        ${teamRows(lastTeam.slots)}` : '';
+        ${teamRows(lastTeam.slots)}`;
       ambience(null);
       return;
     }
@@ -887,8 +899,38 @@ export async function mount(root, { params }) {
     if (anyGold) toast({ title: t('toast.goldSpin'), sub: t('toast.goldSpinSub'), kind: 'gold', icon: '★' });
   }
 
+  // "Role only" for a team: the roulette gives every seat its role, and that is the roll. With "2nd Role" a duo's
+  // second roles follow, each with a short roulette of its own. No champions, no reels.
+  const secondTag = (s, i) => `${label(s, i)} · ${t('plan.tag')}`; // (short: on a phone two rings stand close together)
+  async function animateRoles(slots) {
+    resetStage();
+    for (let i = 0; i < slots.length; i++) {
+      await stage.rollRole(slots[i].position, { duration: skip?.skipped ? 0 : 1500, skip, allowed: slots.slice(i).map((x) => x.position) });
+      if (disposed) return;
+      sfx.buzz(25);
+      stage.ring(slots[i].position, { label: label(slots[i], i), team: true });
+      stage.addLane(slots[i].position, 'normal');
+    }
+    const free = new Set(POSITIONS.filter((p) => !slots.some((x) => x.position === p)));
+    for (let i = 0; i < slots.length; i++) {
+      if (!slots[i].second) continue;
+      if (!skip?.skipped) await sleep(380);
+      await stage.rollRole(slots[i].second, { duration: skip?.skipped ? 0 : 1300, skip, allowed: [...free] });
+      if (disposed) return;
+      free.delete(slots[i].second);
+      sfx.buzz(25);
+      stage.ring(slots[i].second, { label: secondTag(slots[i], i), team: true, second: true });
+      stage.addLane(slots[i].second, 'normal');
+    }
+  }
+
   function showTeamStatic(slots) {
     resetStage();
+    if (slots.length && !slots[0].champion) { // a "Role only" roll: the roles stand on the map
+      slots.forEach((s, i) => { stage.ring(s.position, { label: label(s, i), team: true }); stage.addLane(s.position, 'normal'); });
+      slots.forEach((s, i) => { if (s.second) { stage.ring(s.second, { label: secondTag(s, i), team: true, second: true }); stage.addLane(s.second, 'normal'); } });
+      return;
+    }
     slots.forEach((s, i) => {
       stage.ring(s.position, { label: label(s, i), kind: s.spinType, team: true, portrait: s.champion.img, name: s.champion.name });
       stage.addLane(s.position, s.spinType);
@@ -898,11 +940,27 @@ export async function mount(root, { params }) {
   async function rollTeam() {
     if (room && !room.data?.you?.isHost) return; // (in a room only the host rolls)
     if (room?.data?.you?.isHost) {
-      try { await api(`rooms/${room.code}/spin`, { method: 'POST', body: { positions: [...pools], planB: planOn && teamSize === 2 }, roomToken: room.token }); } catch (err) { errorToast(err); return; }
+      try { await api(`rooms/${room.code}/spin`, { method: 'POST', body: { positions: [...pools], planB: planOn && teamSize === 2, roleOnly }, roomToken: room.token }); } catch (err) { errorToast(err); return; }
       await pollRoom(true);
       return;
     }
     let res;
+    // "Role only": every seat gets a role and nobody a champion. Like a solo roll of that kind it is not kept in
+    // the history: there is nothing to look up later.
+    if (roleOnly) {
+      try { res = await api('spin', { method: 'POST', body: { mode: 'team', size: teamSize, positions: [...pools], planB: planOn && teamSize === 2, roleOnly: true } }); } catch (err) { errorToast(err); return; }
+      const team = { slots: res.slots, practice: null, roleOnly: true };
+      openRows.clear();
+      rowSel.clear();
+      renderMain();
+      pending = { team };
+      await animateRoles(res.slots);
+      if (disposed) return;
+      rolled = true;
+      lastTeam = team;
+      pending = null;
+      return;
+    }
     try { res = await api('spin', { method: 'POST', body: { mode: 'team', size: teamSize, positions: [...pools], planB: planOn && teamSize === 2, exclude: excludeList() } }); } catch (err) { rollError(err); return; }
     openRows.clear();
     rowSel.clear();
@@ -1121,7 +1179,7 @@ export async function mount(root, { params }) {
       const first = room.seenSeq === null;
       room.seenSeq = spin.seq;
       roomSeen.active = Date.now(); // a roll: everybody is watching again
-      if (d.you) {
+      if (d.you && !spin.roleOnly) { // (a "Role only" roll is not kept in the history)
         remember({
           id: `r-${room.code}-${spin.seq}`, at: spin.at || new Date().toISOString(), kind: 'room', room: room.code,
           picks: spin.slots.map((x, i) => pickOf(x, i, { scored: Boolean(x.scored), who: x.memberName || null, mine: x.mine ?? x.seat === d.you.seat })),
@@ -1129,19 +1187,20 @@ export async function mount(root, { params }) {
       }
       openRows.clear();
       rowSel.clear();
-      let fresh = false; // the account data was brought up to date already
+      let fresh = Boolean(spin.roleOnly); // the account data was brought up to date already (roles only: nothing changed there)
+      const team = { slots: spin.slots, practice: null, roleOnly: Boolean(spin.roleOnly) };
       if (first && !fromHostSpin) {
-        lastTeam = { slots: spin.slots, practice: null };
+        lastTeam = team;
         showTeamStatic(spin.slots);
       } else if (!animating || fromHostSpin) {
         const wasAnimating = animating;
         if (!wasAnimating) { animating = true; skip = { skipped: quickRoll() }; renderAll(); }
-        await animateTeam(spin.slots);
+        if (spin.roleOnly) await animateRoles(spin.slots); else await animateTeam(spin.slots);
         if (disposed) return;
-        lastTeam = { slots: spin.slots, practice: null };
+        lastTeam = team;
         // The player's new challenge is fetched while the roll still counts as running, so the button is never
         // live as "Skip" with nothing to skip (it is not waited for long).
-        if (state.me?.user) { await Promise.race([refreshMe(), sleep(1500)]); fresh = true; }
+        if (state.me?.user && !fresh) { await Promise.race([refreshMe(), sleep(1500)]); fresh = true; }
         if (disposed) return;
         // the result arrives with a movement: for the host when their roll ends (see roll), for the others below
         if (!wasAnimating) { animating = false; skip = null; arrived = true; } else rolled = true;

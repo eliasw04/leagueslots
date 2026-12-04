@@ -251,4 +251,6 @@ export default {
   'check.intro': 'What this browser reports. Nothing of it is sent anywhere.',
   'check.copy': 'Copy',
   'check.copied': 'Copied',
+  'roleonly.team': 'Your roles',
+  'plan.tag': '2nd',
 };
