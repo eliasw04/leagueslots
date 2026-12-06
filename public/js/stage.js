@@ -430,7 +430,9 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     let flakes = [];
     let w = 0; let h = 0; let last = performance.now();
     const fit = () => {
-      const r = board.getBoundingClientRect();
+      // (the board's own size, not its size on screen: while it flies between the big map and the little one a
+      // transform scales it, and a measure taken then would leave the snow at the wrong size afterwards)
+      const r = { width: board.offsetWidth, height: board.offsetHeight };
       if (Math.abs(r.width - w) < 1 && Math.abs(r.height - h) < 1) return;
       w = r.width; h = r.height;
       const dpr = Math.min(1.5, window.devicePixelRatio || 1);
@@ -587,8 +589,14 @@ export function createStage(board, { onBadge = null, theme = 'classic' } = {}) {
     });
   }
 
+  // The page is put away: nothing may keep this stage alive (the 'lite' listener would hold the whole board).
+  function destroy() {
+    offLite();
+    snowRun++;
+  }
+
   return {
-    board, setPools, reset, drawLane, addLane, setLanes, rollRole, ring, setPortrait, prime, fly, lift, burst, shockwave, shake, intro, setTheme, banner,
+    board, destroy, setPools, reset, drawLane, addLane, setLanes, rollRole, ring, setPortrait, prime, fly, lift, burst, shockwave, shake, intro, setTheme, banner,
     reelLayer: board.querySelector('.reel-layer'),
     slotsLayer: board.querySelector('.slots-layer'),
   };

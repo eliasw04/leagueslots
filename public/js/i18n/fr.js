@@ -182,4 +182,12 @@ export default {
   'motion.less': 'Désactiver',
   'roleonly.team': 'Vos rôles',
   'plan.tag': '2nd',
+  // labels read out by screen readers; the technical check (?check)
+  'a11y.mode': 'Mode',
+  'a11y.teamSize': 'Taille de l’équipe',
+  'a11y.filter': 'Filtre',
+  'check.title': 'Vérification technique',
+  'check.intro': 'Ce que ce navigateur indique. Rien de tout cela n’est envoyé nulle part.',
+  'check.copy': 'Copier',
+  'check.copied': 'Copié',
 };

@@ -79,9 +79,9 @@ export default {
   'lb.player': 'Spieler', 'lb.points': 'Punkte', 'lb.normal': 'Normal', 'lb.gold': 'Gold', 'lb.champs': 'Champions', 'lb.goldChamps': 'Gold-Champs',
   'lb.empty': 'Noch niemand in der Rangliste. Verbinde deinen Riot-Account und schaffe eine Challenge, um der Erste zu sein.',
   'lb.hidden': 'Du bist in der Rangliste ausgeblendet.', 'lb.makePublic': 'Anzeigen',
-  'lb.explainTitle': 'Earn points. Complete challenges. Climb the leaderboard.',
-  'lb.rule50': 'Win a game with your rolled champion.', 'lb.rule200': 'Win a Gold Spin challenge using the required Fun Build.',
-  'lb.fine': 'Alle Punkte werden automatisch anhand der verifizierten Match-Daten vergeben.', 'lb.pts50': '+50 Points', 'lb.pts200': '+200 Points', 'lb.players': '{n} Spieler',
+  'lb.explainTitle': 'Punkte sammeln. Challenges schaffen. In der Rangliste aufsteigen.',
+  'lb.rule50': 'Gewinne ein Spiel mit deinem gerollten Champion.', 'lb.rule200': 'Gewinne eine Gold-Spin-Challenge mit dem vorgegebenen Fun Build.',
+  'lb.fine': 'Alle Punkte werden automatisch anhand der verifizierten Match-Daten vergeben.', 'lb.pts50': '+50 Punkte', 'lb.pts200': '+200 Punkte', 'lb.players': '{n} Spieler',
   'pr.points': 'Punkte', 'pr.rank': 'Platz', 'pr.collection': 'Sammlung', 'pr.funBuilds': 'Geschaffte Fun Builds',
   'pr.history': 'Challenge-Verlauf', 'pr.notFound': 'Spieler nicht gefunden.', 'pr.none': 'Noch nichts hier.', 'pr.edit': 'Datenschutz & Einstellungen',
   'pr.private': 'Nur du siehst dieses Profil.',
@@ -254,4 +254,8 @@ export default {
   'check.copied': 'Kopiert',
   'roleonly.team': 'Eure Rollen',
   'plan.tag': '2nd',
+  // labels read out by screen readers
+  'a11y.mode': 'Modus',
+  'a11y.teamSize': 'Teamgröße',
+  'a11y.filter': 'Filter',
 };

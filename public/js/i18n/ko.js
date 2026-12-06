@@ -169,4 +169,12 @@ export default {
   'motion.less': '끄기',
   'roleonly.team': '팀 역할',
   'plan.tag': '2nd',
+  // labels read out by screen readers; the technical check (?check)
+  'a11y.mode': '모드',
+  'a11y.teamSize': '팀 인원',
+  'a11y.filter': '필터',
+  'check.title': '기술 점검',
+  'check.intro': '이 브라우저가 알려 주는 정보입니다. 어디에도 전송되지 않습니다.',
+  'check.copy': '복사',
+  'check.copied': '복사됨',
 };

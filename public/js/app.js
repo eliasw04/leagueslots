@@ -100,6 +100,11 @@ function popMenu(anchorBtn, items) {
   document.querySelectorAll('.menu').forEach((m) => m.remove());
   const menu = html(`<div class="menu" role="menu">${items}</div>`);
   anchorBtn.parentElement.appendChild(menu);
+  // The menu stays inside the window: on a narrow phone it moves in from the edge, and on a phone held sideways
+  // (or any short window) it scrolls instead of running off the bottom, where nothing could reach it.
+  const r = menu.getBoundingClientRect();
+  if (r.left < 8) menu.style.right = `${Math.round(r.left - 8)}px`;
+  if (r.bottom > window.innerHeight - 8) menu.style.maxHeight = `${Math.max(160, Math.floor(window.innerHeight - r.top - 8))}px`;
   // (A press that began inside the menu never closes it: the volume slider may be let go of outside its edge.)
   let heldInside = false;
   menu.addEventListener('pointerdown', () => { heldInside = true; });
@@ -109,6 +114,8 @@ function popMenu(anchorBtn, items) {
     if (inside) return;
     menu.remove();
     document.removeEventListener('click', close, true);
+    // a second press on the button that opened the menu only closes it (it would open again at once otherwise)
+    if (e && anchorBtn.contains(e.target)) e.stopPropagation();
   };
   setTimeout(() => document.addEventListener('click', close, true));
   return menu;
@@ -201,7 +208,7 @@ export async function streamDialog() {
   const show = (st) => {
     const link = st.token ? `${location.origin}/stream/${st.token}?lang=${getLang()}` : null;
     body.innerHTML = `
-      ${link ? `<div class="stream-link"><input class="input" id="stream-url" readonly value="${esc(link)}" aria-label="Link"><button class="btn btn-gold btn-sm" id="stream-copy">${esc(t('stream.copy'))}</button></div>
+      ${link ? `<div class="stream-link"><input class="input" id="stream-url" readonly value="${esc(link)}" aria-label="${esc(t('stream.title'))}"><button class="btn btn-gold btn-sm" id="stream-copy">${esc(t('stream.copy'))}</button></div>
         <p class="stream-note">${esc(t('stream.once'))}</p><p class="stream-note">${esc(t('stream.how'))}</p>` : ''}
       ${st.active && !link ? `<p style="color:var(--fg-2);margin:0 0 6px">${esc(t('stream.active', { date: new Date(st.createdAt).toLocaleDateString(getLang()) }))}</p>` : ''}
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px">
@@ -214,13 +221,16 @@ export async function streamDialog() {
     body.querySelector('#stream-copy')?.addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(input.value); toast({ title: t('toast.copied') }); } catch { input.select(); }
     });
+    // (the button is kept before the await: e.currentTarget is empty once the event is over)
     body.querySelector('#stream-new')?.addEventListener('click', async (e) => {
-      e.currentTarget.disabled = true;
-      try { show(await api('me/stream', { method: 'POST' })); } catch (err) { errorToast(err); e.currentTarget.disabled = false; }
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      try { show(await api('me/stream', { method: 'POST' })); } catch (err) { errorToast(err); btn.disabled = false; }
     });
     body.querySelector('#stream-off')?.addEventListener('click', async (e) => {
-      e.currentTarget.disabled = true;
-      try { show(await api('me/stream', { method: 'DELETE' })); toast({ title: t('stream.offDone') }); } catch (err) { errorToast(err); e.currentTarget.disabled = false; }
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      try { show(await api('me/stream', { method: 'DELETE' })); toast({ title: t('stream.offDone') }); } catch (err) { errorToast(err); btn.disabled = false; }
     });
   };
   try { show(await api('me/stream')); } catch (err) { errorToast(err); closeModal(); }
@@ -251,7 +261,7 @@ function bindNav() {
       const act = ev.target.closest('[data-act]')?.dataset.act;
       if (act === 'settings') { menu.remove(); settingsDialog(); }
       if (act === 'friends') { menu.remove(); friendsDialog(); }
-      if (act === 'lang') { menu.remove(); languageMenu(e.currentTarget); }
+      if (act === 'lang') { menu.remove(); settingsMenu($('#settings')); }
       if (act === 'logout') { menu.remove(); logout(); }
     });
   });
@@ -434,11 +444,14 @@ export function settingsDialog() {
     <p style="color:var(--muted);font-size:15px;margin:0 0 10px">${esc(t('settings.deleteConfirm', { riotId }))}</p>
     <div style="display:flex;gap:10px"><input class="input" id="s-del" placeholder="${esc(riotId)}" autocomplete="off"><button class="btn btn-danger" id="s-delbtn" disabled>${esc(t('settings.deleteBtn'))}</button></div>`,
   { label: t('settings.title') });
-  const save = async (body) => {
-    try { state.me = await api('me/settings', { method: 'PATCH', body }); toast({ title: t('toast.saved') }); emit('me', state.me); } catch (err) { errorToast(err); }
+  const save = async (body, box) => {
+    try { state.me = await api('me/settings', { method: 'PATCH', body }); toast({ title: t('toast.saved') }); emit('me', state.me); } catch (err) {
+      errorToast(err);
+      box.checked = !box.checked; // (not saved: the switch shows what holds)
+    }
   };
-  dlg.el.querySelector('#s-public').addEventListener('change', (e) => save({ publicProfile: e.target.checked }));
-  dlg.el.querySelector('#s-history').addEventListener('change', (e) => save({ publicHistory: e.target.checked }));
+  dlg.el.querySelector('#s-public').addEventListener('change', (e) => save({ publicProfile: e.target.checked }, e.target));
+  dlg.el.querySelector('#s-history').addEventListener('change', (e) => save({ publicHistory: e.target.checked }, e.target));
   dlg.el.querySelector('#s-logout').addEventListener('click', () => { closeModal(); logout(); });
   const del = dlg.el.querySelector('#s-del');
   const delBtn = dlg.el.querySelector('#s-delbtn');
@@ -498,6 +511,7 @@ export async function refreshMe({ manual = false } = {}) {
     next = manual ? await api('challenges/refresh', { method: 'POST' }) : await api('me');
   } catch (err) {
     if (manual) errorToast(err);
+    if (seq === meSeq) schedulePoll(); // (one failed poll, say a network blip, must not end the polling)
     return state.me;
   }
   if (seq !== meSeq) return state.me;
@@ -537,10 +551,13 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 /* ---------- router ---------- */
 let cleanup = null;
 let renderSeq = 0;
+let shownPath = null; // the address of the page on screen (path and query)
 
 export async function render() {
   const seq = ++renderSeq;
   const route = routeOf(location.pathname);
+  shownPath = location.pathname + location.search;
+  closeModal(); // (a dialog belongs to the page it was opened on)
   cleanup?.();
   cleanup = null;
   document.title = TITLES[route.view] ? `${t(TITLES[route.view])} · LeagueSlots` : 'LeagueSlots';
@@ -550,9 +567,18 @@ export async function render() {
   if (!state.static) {
     main.innerHTML = `<div class="empty" style="padding:48px 0"><h1 class="empty-h">${esc(t('err.generic'))}</h1><button class="btn btn-outline" id="boot-retry">${esc(t('err.retry'))}</button></div>`;
     $('#boot-retry', main).addEventListener('click', () => location.reload());
+    document.body.classList.add('ready');
     return;
   }
-  const mod = await VIEWS[route.view]();
+  let mod;
+  try { mod = await VIEWS[route.view](); } catch {
+    // (the page's script did not arrive, say the connection dropped: say so, with a way to try again)
+    if (seq !== renderSeq) return;
+    main.innerHTML = `<div class="empty" style="padding:48px 0"><h1 class="empty-h">${esc(t('err.generic'))}</h1><button class="btn btn-outline" id="view-retry">${esc(t('err.retry'))}</button></div>`;
+    $('#view-retry', main).addEventListener('click', () => render());
+    document.body.classList.add('ready');
+    return;
+  }
   if (seq !== renderSeq) return;
   // Every page gets a box of its own. A page that is still loading its data when the next one is opened then
   // writes into its own box, which is no longer on screen, and not into the page that replaced it.
@@ -562,6 +588,7 @@ export async function render() {
   const off = (await mod.mount(box, { params: route.params, state })) || null;
   if (seq !== renderSeq) { off?.(); return; } // (another page was opened meanwhile: this one is put away again)
   cleanup = off;
+  document.body.classList.add('ready'); // (the footer waits for the first page, see .foot)
   // the page fades in instead of popping up
   main.classList.remove('view-in');
   main.getBoundingClientRect();
@@ -595,7 +622,19 @@ function goHome() {
   state.goHome = true;
   navigate('/play');
 }
-window.addEventListener('popstate', render);
+// Back and forward. (Only a mark after "#" came or went on the page that is on screen: it stays as it is. The play
+// page changes its own address between /play and /room/... without being built anew, so anything else is drawn.)
+window.addEventListener('popstate', () => {
+  if (location.hash && location.pathname + location.search === shownPath) return;
+  render();
+});
+// The skip link ("Skip to content") only moves the focus: as a plain link it would add "#view" to the address.
+document.addEventListener('click', (e) => {
+  const skip = e.target.closest('a.skip');
+  if (!skip) return;
+  e.preventDefault();
+  $('#view').focus();
+});
 document.addEventListener('pointerdown', sfx.unlockAudio, { once: true });
 
 // (code: the language to ask in; at the start of the page that is the one whose texts are still loading)

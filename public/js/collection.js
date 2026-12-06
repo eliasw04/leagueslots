@@ -36,7 +36,7 @@ export async function mount(root) {
     <div class="toolbar">
       <label class="search">${SEARCH_ICON}<span class="sr-only">${esc(t('col.search'))}</span>
         <input class="input" id="col-q" type="search" placeholder="${esc(t('col.search'))}" autocomplete="off" spellcheck="false"></label>
-      <div class="seg" id="col-filter" role="group" aria-label="Filter"></div>
+      <div class="seg" id="col-filter" role="group" aria-label="${esc(t('a11y.filter'))}"></div>
     </div>
     <div class="album" id="album" aria-live="polite"><p class="empty">${esc(t('loading'))}</p></div>`;
 

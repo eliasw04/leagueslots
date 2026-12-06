@@ -157,10 +157,10 @@ export async function mount(root, { params }) {
       <div class="stage-slot" id="slot-main"><div class="board" id="board"></div></div>
       <div class="p-body" id="pbody" aria-live="polite"></div>
       <div class="dock" id="dock">
-        <div class="seg two" id="mode" role="group" aria-label="Mode">
+        <div class="seg two" id="mode" role="group" aria-label="${esc(t('a11y.mode'))}">
           <button data-mode="solo">${esc(t('mode.solo'))}</button><button data-mode="team">${esc(t('mode.team'))}</button>
         </div>
-        <div class="seg sizes" id="sizes" role="group" aria-label="Team size">
+        <div class="seg sizes" id="sizes" role="group" aria-label="${esc(t('a11y.teamSize'))}">
           ${SIZES.map((n) => `<button data-size="${n}">${esc(t(`size.${n}`))}</button>`).join('')}
         </div>
         <div class="roles" id="roles" role="group" aria-label="${esc(t('roles.label'))}">
@@ -578,11 +578,11 @@ export async function mount(root, { params }) {
     const d = room.data;
     if (!d) return `<div class="side-card"><p class="side-note">${esc(t('loading'))}</p></div>`;
     if (!d.you) {
-      return `<div class="side-card"><div class="side-label">Room ${esc(d.code)}</div>${membersList(d)}
+      return `<div class="side-card"><div class="side-label">${esc(t('hist.room', { code: d.code }))}</div>${membersList(d)}
         <button class="btn btn-gold btn-sm" data-act="room-join-open" style="margin-top:12px">${esc(t('team.join'))}</button></div>`;
     }
     const link = `${location.origin}/room/${d.code}`;
-    return `<div class="side-card"><div class="side-label">${esc(t('team.members'))} · Room ${esc(d.code)}</div>${membersList(d, { manage: d.you.isHost })}
+    return `<div class="side-card"><div class="side-label">${esc(t('team.members'))} · ${esc(t('hist.room', { code: d.code }))}</div>${membersList(d, { manage: d.you.isHost })}
       <div class="invite"><input class="input" id="invite" value="${esc(link)}" readonly aria-label="${esc(t('team.invite'))}"><button class="btn btn-outline btn-sm" data-act="copy-invite">${esc(t('team.copy'))}</button></div>
       <div class="ch-actions"><button class="btn btn-ghost btn-sm" data-act="room-leave">${esc(t('team.leave'))}</button></div></div>`;
   }
@@ -701,8 +701,11 @@ export async function mount(root, { params }) {
 
   /* ---------- board state ---------- */
   // Clears the map: rings, lit lanes, and what a role-only roll left on it.
+  let boardPick = null; // the pick the map shows (see showChallengeOnBoard)
+  const pickKey = (ch) => `${ch.position}|${ch.champion?.id ?? ch.champion?.name}|${ch.spinType}`;
   function resetStage() {
     lastRole = null;
+    boardPick = null;
     stage.reset();
   }
 
@@ -710,9 +713,14 @@ export async function mount(root, { params }) {
     const view = soloView();
     const ch = view && shownPick(view);
     if (mode !== 'solo' || !ch || animating) return;
+    // (the same pick is on the map already, say after the account was asked for again: it stays as it is, rather
+    // than coming in again with its entrance and the lane drawn anew)
+    const key = pickKey(ch);
+    if (key === boardPick && board.querySelector(`.ring[data-pos="${ch.position}"]`)) return;
     resetStage();
     stage.ring(ch.position, { kind: ch.spinType, portrait: ch.champion.img, name: ch.champion.name });
     stage.drawLane(ch.position, ch.spinType);
+    boardPick = key;
   }
 
   /* ---------- solo roll ---------- */
@@ -843,6 +851,7 @@ export async function mount(root, { params }) {
       if (!intro) toast({ title: t('toast.goldSpin'), sub: t('toast.goldSpinSub'), kind: 'gold', icon: '★' });
     }
     rolled = true;
+    boardPick = pickKey(s); // (the roll left its pick on the map: ring, portrait and lane)
     lastSolo = res;
     lastSoloAt = answered;
     pending = null;
@@ -1262,7 +1271,7 @@ export async function mount(root, { params }) {
     if (!d || d.you) return;
     const u = state.me?.user;
     const dlg = modal(`<h2>${esc(t('team.join'))}</h2>
-      <p style="color:var(--fg-2);margin:0 0 4px">Room <code>${esc(d.code)}</code> · ${esc(t('lb.players', { n: d.members.length }))}</p>
+      <p style="color:var(--fg-2);margin:0 0 4px">${esc(t('hist.room', { code: d.code }))} · ${esc(t('lb.players', { n: d.members.length }))}</p>
       ${membersList(d)}
       <form id="room-join" style="display:grid;gap:12px;margin-top:16px">
         ${u ? '' : `<label class="field">${esc(t('team.name'))}<input class="input" name="displayName" maxlength="20" required autocomplete="nickname" enterkeyhint="go"></label>`}
@@ -1604,8 +1613,12 @@ export async function mount(root, { params }) {
     // (Only account data asked for after the roll knows about it; an older answer arriving late is not believed.)
     if (lastSolo?.scored && (state.meAsked || 0) > lastSoloAt && state.me?.challenge?.id !== lastSolo.challenge?.id) lastSolo = null;
     if (animating) return;
+    // (the page is drawn anew with the account's news; a button that had the focus, say "Check now", keeps it)
+    const held = page.contains(document.activeElement) ? document.activeElement : null;
+    const again = held?.id ? `#${CSS.escape(held.id)}` : held?.dataset?.act ? `[data-act="${CSS.escape(held.dataset.act)}"]` : null;
     renderAll();
     if (mode === 'solo') showChallengeOnBoard();
+    if (again && !held.isConnected) page.querySelector(again)?.focus({ preventScroll: true });
   });
 
   // A roll that came along may have been made in another language: its names are put into this one. The champions'
@@ -1675,6 +1688,7 @@ export async function mount(root, { params }) {
     offSound();
     offMap();
     offHome();
+    stage.destroy();
     endArrival();
     sfx.stopRoll();
     document.removeEventListener('keydown', onKey);

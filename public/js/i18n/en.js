@@ -253,4 +253,8 @@ export default {
   'check.copied': 'Copied',
   'roleonly.team': 'Your roles',
   'plan.tag': '2nd',
+  // labels read out by screen readers
+  'a11y.mode': 'Mode',
+  'a11y.teamSize': 'Team size',
+  'a11y.filter': 'Filter',
 };

@@ -170,4 +170,12 @@ export default {
   'motion.less': 'オフにする',
   'roleonly.team': 'チームのロール',
   'plan.tag': '2nd',
+  // labels read out by screen readers; the technical check (?check)
+  'a11y.mode': 'モード',
+  'a11y.teamSize': 'チーム人数',
+  'a11y.filter': 'フィルター',
+  'check.title': '技術チェック',
+  'check.intro': 'このブラウザーが報告する内容です。どこにも送信されません。',
+  'check.copy': 'コピー',
+  'check.copied': 'コピーしました',
 };

@@ -135,11 +135,14 @@ a { color: var(--gold-2); text-underline-offset: 3px; }
 .menu {
   position: absolute; top: calc(100% + 8px); right: 0; min-width: 220px; z-index: 60;
   background: var(--panel); border: 1px solid var(--line-2); border-radius: 12px; box-shadow: var(--shadow); padding: 6px;
+  overflow-y: auto; overscroll-behavior: contain; /* (a height is set only when the window is too short for it) */
 }
 .menu button, .menu a { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px; background: none; border: 0; color: var(--fg-2); text-decoration: none; font: 600 16px/1.2 var(--body); }
 .menu button:hover, .menu a:hover, .menu [aria-checked="true"] { background: var(--raise); color: var(--fg); }
 .menu .flag { width: 22px; text-align: center; }
 .anchor { position: relative; }
+/* an open menu lies above the floating roll button and the tab bar on phones (both sit above the menu bar) */
+.nav:has(.menu) { z-index: 50; }
 /* settings (the gear in the menu bar): language, volume */
 .set { padding: 8px 8px 10px; width: min(280px, calc(100vw - 32px)); }
 .set-lab { display: flex; justify-content: space-between; align-items: baseline; margin: 6px 4px 6px; color: var(--muted); font: 700 12px/1.2 var(--body); letter-spacing: .2em; text-transform: uppercase; }
@@ -741,6 +744,8 @@ table.lb { width: 100%; border-collapse: separate; border-spacing: 0 8px; font-v
 
 /* ---------- footer ---------- */
 .foot { padding: 26px var(--gutter-r) calc(28px + env(safe-area-inset-bottom, 0px)) var(--gutter-l); border-top: 1px solid rgba(39, 80, 90, .5); color: var(--dim); font-size: 13px; line-height: 1.5; }
+/* hidden until the first page stands: otherwise it shows high up while the page loads and then jumps down */
+body:not(.ready) .foot { visibility: hidden; }
 .foot-in { max-width: 1320px; margin: 0 auto; display: flex; gap: 18px 30px; flex-wrap: wrap; justify-content: space-between; }
 .foot a { color: var(--muted); }
 .foot p { margin: 0; max-width: 80ch; }
@@ -1543,6 +1548,8 @@ table.adm-policy { width: 100%; border-collapse: collapse; }
   .tabbar svg { width: 22px; height: 22px; }
   .tabbar a[aria-current="page"] { color: var(--gold-2); }
   body { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
+  /* on the play page the roll button floats above the tab bar: the footer ends above it */
+  body:has(.dock .btn-roll) .foot { padding-bottom: calc(28px + 74px + env(safe-area-inset-bottom, 0px)); }
   main { padding-top: 16px; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stats .stat:first-child { grid-column: 1 / -1; }

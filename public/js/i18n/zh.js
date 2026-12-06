@@ -166,4 +166,12 @@ export default {
   'motion.less': '关闭',
   'roleonly.team': '你们的位置',
   'plan.tag': '第二',
+  // labels read out by screen readers; the technical check (?check)
+  'a11y.mode': '模式',
+  'a11y.teamSize': '队伍人数',
+  'a11y.filter': '筛选',
+  'check.title': '技术检查',
+  'check.intro': '此浏览器报告的信息。这些内容不会发送到任何地方。',
+  'check.copy': '复制',
+  'check.copied': '已复制',
 };

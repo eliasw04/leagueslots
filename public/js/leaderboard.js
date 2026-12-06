@@ -47,7 +47,10 @@ export async function mount(root) {
     $('#lb-friends', root).hidden = !(group === 'friends' && state.me?.user);
   }
 
+  // (two requests under way at once: only the newest is shown, even if an older answer arrives after it)
+  let loadSeq = 0;
   async function load() {
+    const seq = ++loadSeq;
     syncControls();
     const lang = getLang();
     if (group === 'friends' && !state.me?.user) {
@@ -61,10 +64,12 @@ export async function mount(root) {
     if (period === 'season' && season) q.set('season', season);
     let data;
     try { data = await api(`leaderboard?${q}`); } catch (err) {
+      if (seq !== loadSeq) return;
       errorToast(err);
       $('#lb-table', root).innerHTML = `<p class="empty">${esc(t(err.code === 'db_not_configured' ? 'err.db' : 'err.generic'))}</p>`;
       return;
     }
+    if (seq !== loadSeq) return;
     season = data.season.id;
 
     // Season picker and countdown

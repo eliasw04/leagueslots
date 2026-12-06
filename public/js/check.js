@@ -60,6 +60,8 @@ export async function checkDialog() {
   const out = dlg.el.querySelector('#check-out');
   out.textContent = text();
   dlg.el.querySelector('#check-copy').addEventListener('click', async (e) => {
-    try { await navigator.clipboard.writeText(text()); e.currentTarget.textContent = t('check.copied'); } catch { window.prompt(t('check.copy'), text()); }
+    const btn = e.currentTarget; // (kept before the await: e.currentTarget is empty once the event is over)
+    try { await navigator.clipboard.writeText(text()); } catch { window.prompt(t('check.copy'), text()); return; }
+    btn.textContent = t('check.copied');
   });
 }
