@@ -161,3 +161,46 @@ test('friends: request, accept, ranking, remove', async () => {
   const exp = await call('GET', 'me/export', { cookie: ben });
   assert.deepEqual(exp.body.friends.map((f) => f.game_name), ['Cara']);
 });
+
+test('players level on points share their place, and all of them get the season podium', async () => {
+  // last month: Gold at the top, five players level behind, one further down
+  const now = new Date();
+  const at = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 15, 12));
+  const season = at.toISOString().slice(0, 7);
+  const later = (h) => new Date(at.getTime() + h * 3600_000).toISOString();
+  const names = ['Top', 'Lev1', 'Lev2', 'Lev3', 'Lev4', 'Lev5', 'Low'];
+  const cookies = {};
+  for (const n of names) {
+    cookies[n] = await link(`${n}#EUW`, `P-${n.toUpperCase()}`);
+    await call('PATCH', 'me/settings', { cookie: cookies[n], body: { publicProfile: true } });
+  }
+  await award('P-TOP', 200, later(0));
+  for (const [i, n] of names.slice(1, 6).entries()) { await award(`P-${n.toUpperCase()}`, 50, later(i + 1)); await award(`P-${n.toUpperCase()}`, 50, later(i + 10)); }
+  await award('P-LOW', 50, later(20));
+
+  const board = await call('GET', `leaderboard?period=season&season=${season}`);
+  assert.deepEqual(board.body.entries.map((e) => [e.gameName, e.rank]),
+    [['Top', 1], ['Lev1', 2], ['Lev2', 2], ['Lev3', 2], ['Lev4', 2], ['Lev5', 2], ['Low', 7]]);
+  for (const n of names) {
+    const podium = (await call('GET', `profile/${n}-EUW`)).body.achievements.find((a) => a.id === 'season_podium');
+    assert.equal(podium.unlocked, n !== 'Low', `${n}: podium ${podium.unlocked}`);
+  }
+  const me = (await call('GET', 'me', { cookie: cookies.Lev4 })).body;
+  assert.ok(me.achievements.includes('season_podium'));
+
+  // this month and all time the same: the same points, the same place
+  for (const n of ['Lev1', 'Lev2']) await award(`P-${n.toUpperCase()}`, 50, new Date().toISOString());
+  const month = (await call('GET', 'leaderboard?period=season')).body.entries;
+  const place = (list, n) => list.find((e) => e.gameName === n).rank;
+  assert.equal(place(month, 'Lev1'), place(month, 'Lev2'));
+  const lev1 = (await call('GET', 'me', { cookie: cookies.Lev1 })).body;
+  const lev2 = (await call('GET', 'me', { cookie: cookies.Lev2 })).body;
+  assert.equal(lev1.season.rank, place(month, 'Lev1'));
+  assert.equal(lev2.season.rank, lev1.season.rank);
+  const all = (await call('GET', 'leaderboard?period=all')).body.entries;
+  assert.equal(lev1.rank, place(all, 'Lev1'));
+  assert.equal(lev2.rank, lev1.rank);
+  assert.equal(place(all, 'Lev3'), place(all, 'Lev5'));
+  assert.ok(all.every((e, i) => i === 0 || e.rank >= all[i - 1].rank), 'places only go down the list');
+  assert.ok(all.every((e) => e.rank === 1 + all.filter((o) => o.points > e.points).length), 'a place is 1 + the players with more points');
+});

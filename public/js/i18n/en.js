@@ -262,4 +262,5 @@ export default {
   'ch.end': 'End',
   'ch.endConfirm': 'End this challenge now? A game begun before the deadline that is still running won’t count. Scored spins are available right away.',
   'err.matchPending': 'A game you played isn’t out at Riot yet. Try again in a few minutes.',
+  'err.roomSpinning': 'This room has just been rolled. The roll will show up in a moment.',
 };

@@ -117,11 +117,14 @@ export async function mount(root) {
         <td class="hide-sm" style="color:var(--gold-2)">${fmtNum(e.goldWins, lang)}</td>
         ${allTime ? `<td class="hide-xs">${fmtNum(e.champions, lang)}</td><td class="hide-xs" style="color:var(--gold-2)">${fmtNum(e.goldChampions, lang)}</td>` : ''}
       </tr>`;
-    const me = data.me && !data.me.private && data.me.rank > 100 ? data.me : null;
+    // (the player's own row below the list, when they are further down than it goes)
+    const me = data.me && !data.me.private && data.me.rank && data.me.listed === false ? data.me : null;
     const cols = allTime ? 7 : 5;
-    // The top three stand on a podium (2 · 1 · 3); the table continues from rank 4.
-    const top = data.entries.filter((e) => e.rank <= 3);
-    const rest = data.entries.filter((e) => e.rank > 3);
+    // The first three stand on a podium (2 · 1 · 3), each with their place. Players level on points share a place
+    // and its colour, so a tie at the top shows as pedestals of the same height; the table continues with everyone
+    // after them, places shared as well.
+    const top = data.entries.slice(0, 3).filter((e) => e.rank <= 3);
+    const rest = data.entries.slice(top.length);
     const pod = (e) => `<a class="pod p${e.rank} ${e.isMe ? 'me' : ''}" href="/u/${esc(e.slug)}" data-link>
         <span class="pod-av">${avatar(e)}<span class="pod-rank">${e.rank}</span></span>
         <b class="pod-name">${esc(e.gameName)}<small>#${esc(e.tagLine)}</small></b>

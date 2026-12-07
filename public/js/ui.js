@@ -31,7 +31,7 @@ function showToast({ title, sub = '', kind = 'info', icon = '✓', ms = 4200, ac
 }
 
 export function errorToast(err) {
-  const map = { network: 'err.network', db_not_configured: 'err.db', rate_limited: 'err.rate', riot_unavailable: 'err.riot', riot_rate_limited: 'err.rate', match_pending: 'err.matchPending' };
+  const map = { network: 'err.network', db_not_configured: 'err.db', rate_limited: 'err.rate', riot_unavailable: 'err.riot', riot_rate_limited: 'err.rate', match_pending: 'err.matchPending', room_spinning: 'err.roomSpinning' };
   // (the server's own words are English, and without them the message is only an internal code: they are shown
   // as a second line only to visitors who read the site in English)
   const said = err?.message && err.message !== err.code && !/^HTTP \d+$/.test(err.message) ? err.message : '';

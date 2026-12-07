@@ -195,4 +195,5 @@ export default {
   'ch.end': 'Terminar',
   'ch.endConfirm': '¿Terminar este desafío ahora? Una partida empezada antes del plazo que siga en curso ya no contará. Los giros puntuables vuelven al momento.',
   'err.matchPending': 'Una partida que jugaste aún no está disponible en Riot. Vuelve a intentarlo en unos minutos.',
+  'err.roomSpinning': 'Ya se acaba de tirar en esta sala. La tirada aparecerá enseguida.',
 };

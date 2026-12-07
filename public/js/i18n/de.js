@@ -263,4 +263,5 @@ export default {
   'ch.end': 'Beenden',
   'ch.endConfirm': 'Challenge jetzt beenden? Ein Spiel, das vor Ablauf begonnen hat und noch läuft, zählt dann nicht mehr. Gewertete Spins gehen sofort wieder.',
   'err.matchPending': 'Ein gespieltes Spiel ist bei Riot noch nicht da. Versuch es in ein paar Minuten nochmal.',
+  'err.roomSpinning': 'Im Raum wurde gerade schon gerollt. Der Roll erscheint gleich.',
 };

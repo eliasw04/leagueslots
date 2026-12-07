@@ -8,7 +8,8 @@ keine käuflichen Spins.
 - **Spielen**: Solo oder Team (Duo, Trio, Squad, Full Team), Raum per Einladungslink, Gold-Spin-Zähler oben rechts
 - **Sammlung**: alle Champions (neue kommen automatisch über Data Dragon dazu), grau → farbig → Gold
 - **Rangliste**: nur verbundene Spieler, die zugestimmt haben; Punkte ausschließlich aus verifizierten Matches.
-  Monatliche Saison (Kalendermonat, Europe/Berlin) oder Gesamt, für alle oder nur mit Freunden
+  Monatliche Saison (Kalendermonat, Europe/Berlin) oder Gesamt, für alle oder nur mit Freunden. Punktgleiche teilen
+  sich den Platz (1, 2, 2, 2, 5 …) und bekommen alle das Saison-Podium-Abzeichen, wenn ihr Platz 3 oder besser ist
 - **Abzeichen**: 12 Stück (z. B. Erster Sieg, Goldrausch, Allrounder, Sammler I–III, Saison-Podium), berechnet aus
   verifizierten Matches, gesperrte zeigen den Fortschritt
 - **Freunde**: Anfrage per Riot-ID oder Profil, erst nach Annahme in der Freundes-Rangliste
@@ -42,7 +43,7 @@ Voraussetzung: Node.js 22 oder neuer.
 npm install
 cp .env.example .env.local     # Werte optional, lokal läuft alles ohne
 npm run dev                    # http://localhost:3000
-npm test                       # 125 Tests, laufen offline
+npm test                       # 127 Tests, laufen offline
 ```
 
 Ohne `DATABASE_URL` nutzt die Entwicklungsumgebung eine eingebettete Datenbank in `.data/pglite`.
@@ -317,6 +318,13 @@ mit 17 Bildern pro Sekunde, so mit 57.
 meldet: Browser, Wunsch nach weniger Bewegung, Grafik (mit oder ohne Beschleunigung), Bilder pro Sekunde, ob die
 leichtere Darstellung läuft. Gedacht zum Kopieren, wenn die Seite bei jemandem nicht rund läuft; gesendet wird
 nichts.
+
+**Räume: kein Roll überschreibt einen anderen.** Ein Roll im Raum nimmt sich zuerst die nächste Nummer und hält
+den Raum, solange er entsteht (`claimSpin` in `lib/rooms.js`, Spalte `rooms.spinning_until`); erst danach werden die
+Challenges der verknüpften Mitglieder angelegt. Die Seite des Hosts schickt mit, welchen Roll sie gerade zeigt, und
+der neue Roll ersetzt nur diesen. Ein zweiter Tab des Hosts oder eine wiederholte Anfrage bekommt deshalb „Im Raum
+wurde gerade schon gerollt“ statt eines zweiten Rolls. So zeigt der Raum immer den Roll, den die Mitspieler auch
+spielen müssen. Bricht ein Roll mittendrin ab, ist der Raum sofort wieder frei, spätestens nach 40 Sekunden.
 
 **Räume: herausnehmen und verlassen.** In der Spielerliste eines Raums hat der Host an jedem anderen Spieler ein ✕:
 Nach einer Nachfrage nimmt es den Spieler aus dem Raum (`kickMember` in `lib/rooms.js`, nur für den Host; der

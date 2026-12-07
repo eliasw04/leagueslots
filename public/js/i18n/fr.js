@@ -195,4 +195,5 @@ export default {
   'ch.end': 'Terminer',
   'ch.endConfirm': 'Terminer ce défi maintenant ? Une partie commencée avant l’échéance et encore en cours ne comptera plus. Les tirages comptés reprennent tout de suite.',
   'err.matchPending': 'Une partie jouée n’est pas encore disponible chez Riot. Réessaie dans quelques minutes.',
+  'err.roomSpinning': 'Un tirage vient déjà d’être lancé dans ce salon. Il s’affiche dans un instant.',
 };

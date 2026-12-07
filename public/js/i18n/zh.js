@@ -179,4 +179,5 @@ export default {
   'ch.end': '结束',
   'ch.endConfirm': '现在结束此挑战？截止前开始且仍在进行的对局将不再计算。计分抽取立即恢复。',
   'err.matchPending': '你打过的一局在 Riot 那边还没有出现。请几分钟后再试。',
+  'err.roomSpinning': '这个房间刚刚已经抽取过了，结果马上就会显示。',
 };

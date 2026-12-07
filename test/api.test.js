@@ -464,6 +464,46 @@ test('team rooms: the host takes a member out; nobody else can, and not themselv
   assert.equal((await view(hostToken)).members.length, 3);
 });
 
+test('team rooms: two rolls arriving together do not overwrite each other', async () => {
+  const cookie = await link('Racer#EUW', 'PUUID-RACER');
+  const host = await call('POST', 'rooms', { body: { displayName: 'Host', size: 2 } });
+  const { code, token } = host.body;
+  await call('POST', `rooms/${code}/join`, { cookie, body: {} });
+  // the host's second tab, or a request sent again
+  const answers = await Promise.all([1, 2].map(() => call('POST', `rooms/${code}/spin`, { roomToken: token, body: {} })));
+  assert.deepEqual(answers.map((r) => r.status).sort(), [200, 409]);
+  assert.equal(answers.find((r) => r.status === 409).body.error, 'room_spinning');
+  // the room shows the roll the member has to play
+  const spin = (await call('GET', `rooms/${code}`, { roomToken: token })).body.lastSpin;
+  assert.equal(spin.seq, 1);
+  const seat = spin.slots.find((s) => s.memberName === 'Racer#EUW');
+  const ch = (await call('GET', 'me', { cookie })).body.challenge;
+  assert.equal(seat.scored, true);
+  assert.deepEqual([seat.champion.id, seat.position], [ch.champion.id, ch.position]);
+  // a roll that was never finished (the server stopped mid-way) holds the room only for a short while
+  await db.query(`UPDATE rooms SET spinning_until = now() + interval '30 seconds' WHERE id = $1`, [code]);
+  assert.equal((await call('POST', `rooms/${code}/spin`, { roomToken: token, body: {} })).status, 409);
+  await db.query(`UPDATE rooms SET spinning_until = now() - interval '1 second' WHERE id = $1`, [code]);
+  const next = await call('POST', `rooms/${code}/spin`, { roomToken: token, body: {} });
+  assert.equal(next.status, 200);
+  assert.equal((await call('GET', `rooms/${code}`, { roomToken: token })).body.lastSpin.seq, next.body.seq);
+  // a roll that fails lets go of the room at once
+  const bad = await call('POST', `rooms/${code}/spin`, { roomToken: token, body: { positions: ['TOP'] } });
+  assert.equal(bad.status, 400);
+  const shown = (await call('POST', `rooms/${code}/spin`, { roomToken: token, body: {} })).body.seq;
+  // a page rolls in place of the roll it shows: a second tab that has not shown the newest roll yet, or a request
+  // sent again after it went through, is refused also when it comes a moment later
+  assert.equal((await call('POST', `rooms/${code}/spin`, { roomToken: token, body: { seen: shown } })).status, 200);
+  const late = await call('POST', `rooms/${code}/spin`, { roomToken: token, body: { seen: shown } });
+  assert.equal(late.status, 409);
+  assert.equal(late.body.error, 'room_spinning');
+  assert.equal((await call('GET', `rooms/${code}`, { roomToken: token })).body.lastSpin.seq, shown + 1);
+  assert.equal((await call('POST', `rooms/${code}/spin`, { roomToken: token, body: { seen: shown + 1 } })).status, 200);
+  // the first roll of a room replaces nothing
+  const fresh = await call('POST', 'rooms', { body: { displayName: 'Host', size: 2 } });
+  assert.equal((await call('POST', `rooms/${fresh.body.code}/spin`, { roomToken: fresh.body.token, body: { seen: 0 } })).status, 200);
+});
+
 test('background sync endpoint requires the cron secret when one is set', async () => {
   config.cronSecret = 'cron-test-secret';
   try {
@@ -479,8 +519,20 @@ test('background sync endpoint requires the cron secret when one is set', async 
 
 test('privacy: data export and full account deletion', async () => {
   const exp = await call('GET', 'me/export', { cookie: tester });
+  assert.match(exp.headers['content-disposition'], /attachment/);
   assert.equal(exp.body.account.puuid, 'PUUID-A');
+  assert.ok(exp.body.account.riot_id_at && exp.body.account.last_sync_at);
   assert.ok(exp.body.points.length >= 2);
+  // also the games that were looked at, where the player is signed in, and the rooms they sit in
+  assert.ok(exp.body.checkedMatches.length >= 2);
+  assert.ok(exp.body.checkedMatches.every((m) => m.match_id && m.outcome && m.checked_at));
+  assert.ok(exp.body.sessions.length >= 1 && exp.body.sessions.every((s) => s.created_at && s.expires_at));
+  const seat = exp.body.roomSeats.find((s) => s.display_name === 'Tester#EUW');
+  assert.ok(seat && seat.room && seat.joined_at);
+  // never a secret: no key hashes, no session cookie
+  const text = JSON.stringify(exp.body);
+  assert.ok(!text.includes('token_hash'));
+  assert.ok(!text.includes(tester.split('=')[1].split(';')[0]));
   const { id } = await userRow('PUUID-A');
   const del = await call('DELETE', 'me', { cookie: tester });
   assert.equal(del.status, 200);

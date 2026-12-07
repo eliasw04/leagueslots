@@ -951,7 +951,9 @@ export async function mount(root, { params }) {
   async function rollTeam() {
     if (room && !room.data?.you?.isHost) return; // (in a room only the host rolls)
     if (room?.data?.you?.isHost) {
-      try { await api(`rooms/${room.code}/spin`, { method: 'POST', body: { positions: [...pools], planB: planOn && teamSize === 2, roleOnly }, roomToken: room.token }); } catch (err) { errorToast(err); return; }
+      // (seen: the roll this page shows; the room takes the new one only in its place, see spinRoom in lib/rooms.js.
+      // Refused, the roll that came first is fetched at once.)
+      try { await api(`rooms/${room.code}/spin`, { method: 'POST', body: { positions: [...pools], planB: planOn && teamSize === 2, roleOnly, seen: room.seenSeq }, roomToken: room.token }); } catch (err) { errorToast(err); if (err.code === 'room_spinning') pollRoom(); return; }
       await pollRoom(true);
       return;
     }
