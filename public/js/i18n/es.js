@@ -190,4 +190,9 @@ export default {
   'check.intro': 'Lo que informa este navegador. Nada de esto se envía a ningún sitio.',
   'check.copy': 'Copiar',
   'check.copied': 'Copiado',
+  // a challenge past its deadline that waits for a game begun before it; a give-up that waits for a game
+  'ch.overtime': 'Tiempo agotado: aún se revisa una partida empezada antes',
+  'ch.end': 'Terminar',
+  'ch.endConfirm': '¿Terminar este desafío ahora? Una partida empezada antes del plazo que siga en curso ya no contará. Los giros puntuables vuelven al momento.',
+  'err.matchPending': 'Una partida que jugaste aún no está disponible en Riot. Vuelve a intentarlo en unos minutos.',
 };

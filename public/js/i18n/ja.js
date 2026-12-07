@@ -178,4 +178,9 @@ export default {
   'check.intro': 'このブラウザーが報告する内容です。どこにも送信されません。',
   'check.copy': 'コピー',
   'check.copied': 'コピーしました',
+  // a challenge past its deadline that waits for a game begun before it; a give-up that waits for a game
+  'ch.overtime': '時間切れ――期限前に始めた試合をまだチェック中です',
+  'ch.end': '終了',
+  'ch.endConfirm': '今このチャレンジを終了しますか？期限前に始まりまだ続いている試合はカウントされなくなります。加点スピンはすぐに再開できます。',
+  'err.matchPending': 'プレイした試合がまだRiotに反映されていません。数分後にもう一度お試しください。',
 };

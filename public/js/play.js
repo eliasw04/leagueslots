@@ -383,14 +383,16 @@ export async function mount(root, { params }) {
     const tracking = me?.user && !me.user.trackingAvailable && open
       ? `<p class="status-line"><span class="ico">ⓘ</span><span>${esc(me.user.isTest ? t('ch.testAccount') : t('ch.noTracking'))}</span></p>` : '';
     if (open) {
+      // (past the deadline the challenge only waits for a game begun before it: say so, and it can be ended at once)
+      const late = new Date(ch.expiresAt).getTime() < Date.now();
       return `<div class="card r-status">
           <span class="r-live">${statusPill(ch.status)}</span>
           <span class="r-status-text">${esc(t('result.track', { champion: ch.champion.name, position: t(`pos.${ch.position}`) }))}
             ${ch.plan?.length ? `<small>${esc(t('plan.track'))}</small>` : ''}
-            <small>${esc(t('ch.expires', { time: timeText(ch.expiresAt) }))}${ch.lastCheckedAt ? ` · ${esc(t('ch.checked', { time: timeText(ch.lastCheckedAt) }))}` : ''}</small></span>
+            <small>${esc(late ? t('ch.overtime') : t('ch.expires', { time: timeText(ch.expiresAt) }))}${ch.lastCheckedAt ? ` · ${esc(t('ch.checked', { time: timeText(ch.lastCheckedAt) }))}` : ''}</small></span>
           <span class="r-status-btns">
             <button class="btn btn-cyan btn-sm" data-act="ch-refresh">${esc(t('ch.checkNow'))}</button>
-            ${ch.status !== 'checking' ? `<button class="btn btn-ghost btn-sm" data-act="ch-giveup">${esc(t('ch.giveUp'))}</button>` : ''}
+            ${ch.status !== 'checking' ? `<button class="btn btn-ghost btn-sm" data-act="ch-giveup">${esc(t(late ? 'ch.end' : 'ch.giveUp'))}</button>` : ''}
           </span>
         </div>${tracking}${ch.result ? checksHtml(ch.result) : ''}${devSimHtml(ch)}`;
     }
@@ -1583,8 +1585,11 @@ export async function mount(root, { params }) {
       b.disabled = false; // (should the check have failed, the button it was asked with is still there)
     }
     else if (act === 'ch-giveup') {
-      const dlg = modal(`<h2>${esc(t('ch.giveUp'))}</h2><p style="color:var(--fg-2)">${esc(t('ch.giveUpConfirm'))}</p>
-        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px"><button class="btn btn-ghost" data-close>${esc(t('cancel'))}</button><button class="btn btn-danger" id="gu">${esc(t('ch.giveUp'))}</button></div>`);
+      const ch = state.me?.challenge;
+      const late = ch && new Date(ch.expiresAt).getTime() < Date.now(); // (after the deadline: "End", with no pause)
+      const word = t(late ? 'ch.end' : 'ch.giveUp');
+      const dlg = modal(`<h2>${esc(word)}</h2><p style="color:var(--fg-2)">${esc(t(late ? 'ch.endConfirm' : 'ch.giveUpConfirm'))}</p>
+        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px"><button class="btn btn-ghost" data-close>${esc(t('cancel'))}</button><button class="btn btn-danger" id="gu">${esc(word)}</button></div>`);
       dlg.el.querySelector('#gu').addEventListener('click', async () => {
         try { const me = await api('challenges/abandon', { method: 'POST' }); closeModal(); resetStage(); lastSolo = null; setMe(me); } catch (err) { errorToast(err); }
       });

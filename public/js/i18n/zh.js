@@ -174,4 +174,9 @@ export default {
   'check.intro': '此浏览器报告的信息。这些内容不会发送到任何地方。',
   'check.copy': '复制',
   'check.copied': '已复制',
+  // a challenge past its deadline that waits for a game begun before it; a give-up that waits for a game
+  'ch.overtime': '时间已到——截止前开始的对局仍在检查中',
+  'ch.end': '结束',
+  'ch.endConfirm': '现在结束此挑战？截止前开始且仍在进行的对局将不再计算。计分抽取立即恢复。',
+  'err.matchPending': '你打过的一局在 Riot 那边还没有出现。请几分钟后再试。',
 };

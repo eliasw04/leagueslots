@@ -257,4 +257,9 @@ export default {
   'a11y.mode': 'Mode',
   'a11y.teamSize': 'Team size',
   'a11y.filter': 'Filter',
+  // a challenge past its deadline that waits for a game begun before it; a give-up that waits for a game
+  'ch.overtime': 'Time’s up – a game begun before is still being checked',
+  'ch.end': 'End',
+  'ch.endConfirm': 'End this challenge now? A game begun before the deadline that is still running won’t count. Scored spins are available right away.',
+  'err.matchPending': 'A game you played isn’t out at Riot yet. Try again in a few minutes.',
 };

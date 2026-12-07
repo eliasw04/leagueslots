@@ -61,6 +61,10 @@ test('a game played before the deadline counts when it is only looked at after i
   const lapse = (puuid) => db.query(
     `UPDATE challenges SET created_at = now() - interval '24 hours 5 minutes', expires_at = now() - interval '5 minutes'
      WHERE status = 'active' AND user_id = (SELECT id FROM users WHERE puuid = $1)`, [puuid]);
+  const pastGrace = (puuid) => db.query(
+    `UPDATE challenges SET created_at = now() - make_interval(hours => 24, mins => $2::int + 5),
+       expires_at = now() - make_interval(mins => $2::int + 5)
+     WHERE status = 'active' AND user_id = (SELECT id FROM users WHERE puuid = $1)`, [puuid, RULES.expiryGraceMinutes]);
 
   const a = await link('Latecomer');
   const chA = (await roll(a.cookie)).body.challenge;
@@ -72,10 +76,15 @@ test('a game played before the deadline counts when it is only looked at after i
   assert.equal(won.body.recent.status, 'completed');
   assert.equal(won.body.recent.points, 50);
 
-  // no game: the challenge runs out, once its games were looked at
+  // no game: the challenge waits a while for one that may still be running (Riot lists a game only once it is
+  // over), and runs out once its games were looked at after that
   const b = await link('Sleeper');
   await roll(b.cookie);
   await lapse(b.puuid);
+  await unthrottle();
+  const waiting = await call('POST', 'challenges/refresh', { cookie: b.cookie });
+  assert.ok(waiting.body.challenge, 'still open shortly after the deadline');
+  await pastGrace(b.puuid);
   await unthrottle();
   const none = await call('POST', 'challenges/refresh', { cookie: b.cookie });
   assert.equal(none.body.challenge, null);
@@ -84,7 +93,7 @@ test('a game played before the deadline counts when it is only looked at after i
   // a game that began after the deadline does not count
   const c = await link('Toolate');
   const chC = (await roll(c.cookie)).body.challenge;
-  await lapse(c.puuid);
+  await pastGrace(c.puuid);
   riotState.matchIds[c.puuid] = ['EUW1_AFTER'];
   riotState.matches.EUW1_AFTER = match({ id: 'EUW1_AFTER', start: Date.now() - 60_000, minutes: 25, me: played(c.puuid, chC) });
   await unthrottle();

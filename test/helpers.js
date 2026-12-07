@@ -96,6 +96,11 @@ export function riotMock() {
       return acc ? ok(acc) : notFound();
     }
     if ((m = p.match(/^\/riot\/account\/v1\/region\/by-game\/lol\/by-puuid\/(.+)$/))) return ok({ puuid: m[1], game: 'lol', region: 'euw1' });
+    if ((m = p.match(/^\/riot\/account\/v1\/accounts\/by-puuid\/(.+)$/))) {
+      // (the account's current Riot ID: the newest entry for this PUUID)
+      const acc = Object.values(state.accounts).filter((a) => a.puuid === m[1]).pop();
+      return acc ? ok(acc) : notFound();
+    }
     if (p.startsWith('/lol/summoner/v4/summoners/by-puuid/')) return ok({ profileIconId: 29, summonerLevel: 100 });
     if ((m = p.match(/^\/lol\/match\/v5\/matches\/by-puuid\/(.+)\/ids$/))) return ok(state.matchIds[m[1]] || []);
     if ((m = p.match(/^\/lol\/match\/v5\/matches\/([^/]+)\/timeline$/))) return state.timelines[m[1]] ? ok(state.timelines[m[1]]) : notFound();

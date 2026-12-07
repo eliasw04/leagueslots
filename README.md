@@ -42,7 +42,7 @@ Voraussetzung: Node.js 22 oder neuer.
 npm install
 cp .env.example .env.local     # Werte optional, lokal läuft alles ohne
 npm run dev                    # http://localhost:3000
-npm test                       # 107 Tests, laufen offline
+npm test                       # 125 Tests, laufen offline
 ```
 
 Ohne `DATABASE_URL` nutzt die Entwicklungsumgebung eine eingebettete Datenbank in `.data/pglite`.
@@ -169,10 +169,22 @@ davon nicht betroffen. In der Sammlung zeigt das Gold-Abzeichen ab dem zweiten g
 - Aufgeben pausiert wertbare Spins 10 Minuten. So kann man nicht so lange neu rollen, bis ein Lieblingschampion kommt.
   Aufgeben und ein gleichzeitig abgeschickter Roll werden nacheinander verarbeitet (die Zeile des Spielers ist so
   lange gesperrt), die Pause lässt sich also nicht überholen. Ein schon gespieltes Spiel entscheidet zuerst: eine
-  Niederlage bleibt eine Niederlage und kann nicht nachträglich aufgegeben werden.
+  Niederlage bleibt eine Niederlage und kann nicht nachträglich aufgegeben werden. Dafür prüft das Aufgeben die
+  Spiele immer selbst (ohne Drosselung); antwortet Riot nicht oder ist ein gespieltes Spiel bei Riot noch nicht
+  veröffentlicht, wird das Aufgeben abgelehnt („versuch es gleich nochmal“).
 - Nur Spiele, die **nach** dem Spin begonnen haben, zählen; Challenges laufen nach 24 Stunden ab. Ein Spiel, das
-  innerhalb der 24 Stunden begonnen hat, zählt auch dann, wenn es erst später geprüft wird: eine abgelaufene Challenge
-  wird erst geschlossen, nachdem ihre Spiele noch einmal angesehen wurden (spätestens sechs Stunden nach Ablauf).
+  innerhalb der 24 Stunden begonnen hat, zählt auch dann, wenn es erst danach endet oder geprüft wird. Riot listet ein
+  Spiel erst, wenn es vorbei ist: nach Ablauf wartet die Challenge deshalb noch 90 Minuten (`RULES.expiryGraceMinutes`)
+  auf ein laufendes Spiel und wird erst geschlossen, nachdem ihre Spiele danach noch einmal angesehen wurden
+  (spätestens sechs Stunden nach Ablauf). In dieser Zeit kann der Spieler sie mit „Beenden“ sofort schließen, ohne
+  Pause.
+- Punkte zählen für die Saison (den Monat), in der das Spiel begonnen hat, nicht für den Monat der Prüfung.
+- Riot-Abfragen für eine Seite (auch das Stream-Overlay) geben nach 4 Sekunden auf und warten keine Überlastung (429)
+  ab; alle Abfragen einer Anfrage teilen sich 12 Sekunden. Die nächste Abfrage der Seite versucht es wieder. Der
+  tägliche Cron darf etwas warten, hat aber ein Zeitlimit und räumt zuerst auf.
+- Riot-IDs können sich ändern: Der Name wird bei der Anmeldung und höchstens einmal täglich bei der Prüfung über die
+  PUUID neu abgefragt. Übernimmt jemand eine frei gewordene Riot-ID, wird der frühere Inhaber nach seinem neuen Namen
+  gefragt; Profile und Freundschaftsanfragen gehen immer an den, für den Riot den Namen zuletzt bestätigt hat.
 - Das erste Spiel mit dem Champion entscheidet. Hat Riot ein älteres Spiel noch nicht veröffentlicht, wartet die
   Prüfung darauf (höchstens 30 Minuten), statt ein neueres Spiel vorzuziehen.
 - Jedes Match zählt pro Spieler höchstens einmal (eindeutige Indizes auf Challenge und Punktebuchung).

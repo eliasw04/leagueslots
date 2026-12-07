@@ -2,7 +2,7 @@
 import { matchRoute, pickLang } from '../lib/routes.js';
 import { HttpError, parseCookies, readBody, assertSameOrigin, clientIp } from '../lib/http.js';
 import { userFromCookies, SESSION_COOKIE } from '../lib/auth.js';
-import { RiotError } from '../lib/riot.js';
+import { RiotError, withRiotPolicy, RIOT_POLICY } from '../lib/riot.js';
 
 const MUTATING = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
 
@@ -66,7 +66,8 @@ export default async function handler(req, res) {
         return cachedUser;
       },
     };
-    send(res, await route.handler(ctx));
+    // (every Riot call made for this request is quick to give up: see RIOT_POLICY)
+    send(res, await withRiotPolicy(RIOT_POLICY.page, () => route.handler(ctx)));
   } catch (err) {
     send(res, toError(err));
   }

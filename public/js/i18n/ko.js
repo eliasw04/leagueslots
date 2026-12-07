@@ -177,4 +177,9 @@ export default {
   'check.intro': '이 브라우저가 알려 주는 정보입니다. 어디에도 전송되지 않습니다.',
   'check.copy': '복사',
   'check.copied': '복사됨',
+  // a challenge past its deadline that waits for a game begun before it; a give-up that waits for a game
+  'ch.overtime': '시간 종료 – 마감 전에 시작한 게임을 아직 확인 중입니다',
+  'ch.end': '종료',
+  'ch.endConfirm': '지금 이 챌린지를 종료할까요? 마감 전에 시작해 아직 진행 중인 게임은 더 이상 인정되지 않습니다. 점수 스핀은 바로 다시 할 수 있습니다.',
+  'err.matchPending': '플레이한 게임이 아직 Riot에 올라오지 않았습니다. 몇 분 후에 다시 시도하세요.',
 };

@@ -258,4 +258,9 @@ export default {
   'a11y.mode': 'Modus',
   'a11y.teamSize': 'Teamgröße',
   'a11y.filter': 'Filter',
+  // a challenge past its deadline that waits for a game begun before it; a give-up that waits for a game
+  'ch.overtime': 'Zeit abgelaufen – ein Spiel, das vorher begonnen hat, wird noch geprüft',
+  'ch.end': 'Beenden',
+  'ch.endConfirm': 'Challenge jetzt beenden? Ein Spiel, das vor Ablauf begonnen hat und noch läuft, zählt dann nicht mehr. Gewertete Spins gehen sofort wieder.',
+  'err.matchPending': 'Ein gespieltes Spiel ist bei Riot noch nicht da. Versuch es in ein paar Minuten nochmal.',
 };
