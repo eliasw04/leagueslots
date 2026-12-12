@@ -219,8 +219,29 @@ alle acht Champions sind verschieden (`rollTeamPlans` in `lib/spin.js`). Ab drei
 Rollen. Gewertet wird je Spieler nach denselben Regeln wie im Solo.
 
 **Nur Rolle (Schalter „Nur Rolle", Solo und jeder Team-Modus).** Der Roll lost dann nur Rollen aus, ohne Champion.
-Auch das würfelt der Server; eine Challenge entsteht dabei nie, und im Verlauf steht so ein Roll nicht.
-- Solo (`rollRoles`): eine Rolle, mit 2nd Role zwei. Sie stehen auf der Karte, eine Ergebnis-Seite gibt es nicht.
+Auch das würfelt der Server; im Verlauf steht so ein Roll nicht.
+
+**Punkte für „Nur Rolle" (Rollen-Challenge).** Für einen verbundenen Spieler ist ein Solo-Roll dieser Art (und im
+Raum seine Rolle) eine kleine Challenge: **+25 Punkte** für einen Sieg auf der gerollten Rolle, 0 für eine Niederlage
+(`RULES.points.role`). Die Punkte zählen in derselben Rangliste wie alle anderen. Regeln:
+- **Welches Spiel zählt:** das erste gewertete Spiel nach dem Roll, in dem der Spieler die gerollte Rolle gespielt
+  hat (mit 2nd Role: eine der beiden). Sieg = geschafft, Niederlage = vorbei. Spiele auf einer anderen Rolle werden
+  übergangen, so wie bei den anderen Challenges Spiele mit einem anderen Champion. Der Champion ist frei.
+- **Nur aus allen fünf Rollen** (`RULES.roleOnlyMinRoles`): Wer die Rollen-Auswahl einschränkt, bekommt einen
+  Übungs-Roll. Sonst könnte man eine einzige Rolle wählen und für jeden Sieg auf der Hauptrolle Punkte abholen.
+- Sonst wie jede Challenge: nur eine offene zur selben Zeit, 24 Stunden Frist, Aufgeben mit Pause, dieselben
+  Warteschlangen, kein Remake, das Spiel muss nach dem Roll begonnen haben.
+- Kein Champion heißt: nichts für die Sammlung und kein Gold. Für die Abzeichen zählen nur die Punkte (kein Sieg,
+  keine Rolle, keine Serie).
+- **Woher die Rolle kommt:** Riot nennt nicht die Rolle aus der Champion-Auswahl, sondern berechnet sie aus dem
+  Spielverlauf (`teamPosition`, sonst `individualPosition`). Wer mit einem Mitspieler die Lane tauscht, hat für Riot
+  die getauschte Rolle gespielt. Fehlt die Angabe, wird das Spiel übergangen (weder Sieg noch Niederlage).
+- Bekannte Grenze: Wer erst in der Champion-Auswahl rollt, trifft die Rolle, die er ohnehin spielt, in einem von fünf
+  Fällen (mit 2nd Role in zwei von fünf). Riots Daten sagen nicht, wann die Champion-Auswahl begann; verhindern lässt
+  sich das damit nicht. Ehrlich gespielt (erst rollen, dann die Rolle in die Warteschlange nehmen) bringt mehr.
+- Datenbank: `schema-6.sql` (Challenge ohne Champion, Art `role`, Punkte-Grund `role_win`).
+- Solo (`rollRoles`): eine Rolle, mit 2nd Role zwei. Sie stehen auf der Karte, eine Ergebnis-Seite gibt es nicht;
+  die Rollen-Challenge steht mit Status, „Jetzt prüfen" und „Aufgeben" unter der Karte.
 - Team, zwei bis fünf Spieler (`rollTeamRoles`): jeder Platz bekommt eine andere Rolle. Das Rollen-Roulette läuft je
   Platz, danach stehen die Rollen mit dem Spieler auf der Karte und als Liste „Eure Rollen" darunter. Im Duo mit
   2nd Role bekommt jeder der beiden zusätzlich eine zweite Rolle (alle vier verschieden); die zweiten stehen auf der

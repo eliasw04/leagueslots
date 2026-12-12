@@ -167,7 +167,7 @@ export default {
   // streamer mode (the gear menu): the secret link for the stream overlay
   'stream.needAccount': 'Dafür brauchst du einen verbundenen Riot-Account: Die Einblendung zeigt deinen eigenen Rang und deine Spiele. Mit Account erzeugst du hier deinen Link für OBS.',
   'stream.menu': 'Streamer-Modus', 'stream.title': 'Streamer-Modus für OBS', 'stream.body': 'Zeigt deinen Rang, die Spiele dieses Streams und deine LP als Einblendung im Stream.', 'stream.how': 'In OBS: Quelle „Browser“ hinzufügen, den Link einfügen und die Größe auf 900 × 210 stellen.', 'stream.create': 'Link erzeugen', 'stream.rotate': 'Neuen Link erzeugen', 'stream.rotateHint': 'Der alte Link funktioniert dann nicht mehr.', 'stream.off': 'Ausschalten', 'stream.copy': 'Kopieren', 'stream.once': 'Der Link wird nur jetzt angezeigt. Behandle ihn wie ein Passwort: Wer ihn hat, kann deine Einblendung öffnen.', 'stream.active': 'Dein Link ist aktiv (erzeugt am {date}).', 'stream.offDone': 'Streamer-Modus ausgeschaltet',
-  'set.title': 'Einstellungen', 'set.volume': 'Lautstärke', 'roleonly.toggle': 'Nur Rolle', 'roleonly.info': 'Lost nur eine zufällige Rolle aus – ohne Champion.', 'roleonly.yours': 'Deine Rolle', 'roleonly.on': 'Nur Rolle an', 'roleonly.off': 'Nur Rolle aus', 'plan.only': 'Nur für Solo und Duo',
+  'set.title': 'Einstellungen', 'set.volume': 'Lautstärke', 'roleonly.toggle': 'Nur Rolle', 'roleonly.info': 'Lost nur eine zufällige Rolle aus – ohne Champion. Mit verbundenem Account: +{n} Punkte für einen Sieg auf dieser Rolle (aus allen fünf Rollen gerollt).', 'roleonly.yours': 'Deine Rolle', 'roleonly.on': 'Nur Rolle an', 'roleonly.off': 'Nur Rolle aus', 'plan.only': 'Nur für Solo und Duo',
   // 2nd Role (solo; "Plan B" in the code): a second role and reserve champions
   'plan.toggle': '2nd Role', 'plan.a': '1st Role', 'plan.b': '2nd Role', 'plan.reserve': 'Ersatz', 'plan.on': '2nd Role an', 'plan.off': '2nd Role aus', 'plan.info': 'Du bekommst zusätzlich eine zweite Rolle mit eigenem Champion – plus je einen Ersatz, falls dein Champion gebannt oder vergeben ist.',
   'plan.infoLabel': 'Was ist 2nd Role?', 'plan.rule': 'Die 2nd Role zählt, wenn du diese Rolle spielst. Ein Ersatz zählt nur, wenn der Champion davor in deinem Spiel gebannt oder vergeben war.',
@@ -263,4 +263,9 @@ export default {
   'ch.end': 'Beenden',
   'ch.endConfirm': 'Challenge jetzt beenden? Ein Spiel, das vor Ablauf begonnen hat und noch läuft, zählt dann nicht mehr. Gewertete Spins gehen sofort wieder.',
   'err.matchPending': 'Ein gespieltes Spiel ist bei Riot noch nicht da. Versuch es in ein paar Minuten nochmal.',
+  'rolech.track': 'Gewinne ein Spiel als {position}. Dein Match wird automatisch geprüft.',
+  'rolech.track2': 'Gewinne ein Spiel als {position} oder {second}. Dein Match wird automatisch geprüft.',
+  'rolech.task': 'Dein erstes Spiel als {position} zählt. Sieg: +{n} Punkte, Niederlage: 0. Der Champion ist frei.',
+  'rolech.task2': 'Dein erstes Spiel als {position} oder {second} zählt. Sieg: +{n} Punkte, Niederlage: 0. Der Champion ist frei.',
+  'practice.role_pool': 'Übungs-Spin – Punkte gibt es bei „Nur Rolle“ nur, wenn aus allen {n} Rollen gerollt wird.',
 };

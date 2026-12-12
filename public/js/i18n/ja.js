@@ -113,7 +113,7 @@ export default {
   // streamer mode (the gear menu): the secret link for the stream overlay
   'stream.needAccount': 'この機能には連携済みの Riot アカウントが必要です。オーバーレイにはあなた自身のランクと試合が表示されます。連携後、ここで OBS 用のリンクを作成できます。',
   'stream.menu': '配信者モード', 'stream.title': 'OBS 用の配信者モード', 'stream.body': 'ランク、この配信での試合、LP の増減を配信画面にオーバーレイ表示します。', 'stream.how': 'OBS で「ブラウザ」ソースを追加し、リンクを貼り付けて、サイズを 900 × 210 にします。', 'stream.create': 'リンクを作成', 'stream.rotate': '新しいリンクを作成', 'stream.rotateHint': '古いリンクは使えなくなります。', 'stream.off': 'オフにする', 'stream.copy': 'コピー', 'stream.once': 'リンクが表示されるのは今だけです。パスワードと同じように扱ってください。持っている人は誰でもオーバーレイを開けます。', 'stream.active': 'リンクは有効です（作成日：{date}）。', 'stream.offDone': '配信者モードをオフにしました',
-  'set.title': '設定', 'set.volume': '音量', 'roleonly.toggle': 'ロールのみ', 'roleonly.info': 'ランダムなロールだけを抽選します（チャンピオンなし）。', 'roleonly.yours': 'あなたのロール', 'roleonly.on': 'ロールのみ オン', 'roleonly.off': 'ロールのみ オフ', 'plan.only': 'ソロとデュオのみ',
+  'set.title': '設定', 'set.volume': '音量', 'roleonly.toggle': 'ロールのみ', 'roleonly.info': 'ランダムなロールだけを抽選します（チャンピオンなし）。アカウント連携時：そのロールで勝利すると+{n}ポイント（全5ロールから抽選した場合）。', 'roleonly.yours': 'あなたのロール', 'roleonly.on': 'ロールのみ オン', 'roleonly.off': 'ロールのみ オフ', 'plan.only': 'ソロとデュオのみ',
   // 2nd Role (solo; "Plan B" in the code): a second role and reserve champions
   'plan.toggle': 'セカンドロール', 'plan.a': 'ファーストロール', 'plan.b': 'セカンドロール', 'plan.reserve': '控え', 'plan.on': 'セカンドロール オン', 'plan.off': 'セカンドロール オフ', 'plan.info': 'セカンドロールと専用チャンピオンも付きます。バンやピックに備えて、各ロールに控えが1体ずつ。',
   'plan.infoLabel': 'セカンドロールとは？', 'plan.rule': 'セカンドロールでプレイした場合は、そのチャンピオンが有効です。控えは、その前のチャンピオンが試合でバンまたはピックされていた場合のみ有効です。', 'plan.for': '{champion} の控え', 'plan.track': 'セカンドロールと控えも上のルールどおり有効です。',
@@ -183,4 +183,9 @@ export default {
   'ch.end': '終了',
   'ch.endConfirm': '今このチャレンジを終了しますか？期限前に始まりまだ続いている試合はカウントされなくなります。加点スピンはすぐに再開できます。',
   'err.matchPending': 'プレイした試合がまだRiotに反映されていません。数分後にもう一度お試しください。',
+  'rolech.track': '{position}で1勝しよう。試合は自動で確認されます。',
+  'rolech.track2': '{position}か{second}で1勝しよう。試合は自動で確認されます。',
+  'rolech.task': '{position}での最初の試合が対象です。勝利：+{n}ポイント、敗北：0。チャンピオンは自由。',
+  'rolech.task2': '{position}か{second}での最初の試合が対象です。勝利：+{n}ポイント、敗北：0。チャンピオンは自由。',
+  'practice.role_pool': '練習スピン —— 「ロールのみ」は全{n}ロールから抽選した時だけポイント対象です。',
 };

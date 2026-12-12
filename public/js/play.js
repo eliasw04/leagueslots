@@ -51,6 +51,7 @@ export async function mount(root, { params }) {
   let lastSolo = null;      // last solo spin response
   let lastSoloAt = 0;       // when that response came (account data asked for later knows the roll)
   let hideRecent = false;   // "Reset" hides a finished challenge until the next roll
+  let roleNote = null;      // why a linked player's last "Role only" roll was a practice roll: { reason, until, needed }
   // The start screen (map, mode, roles, roll button) although there is a result: after "Roll again" or a click on
   // the logo. The result is only put aside; "Back to the result" brings it back.
   let picking = Boolean(state.goHome);
@@ -148,7 +149,7 @@ export async function mount(root, { params }) {
           <span class="plan-group" id="role-group">
             <button class="chip-btn plan-chip" id="roleonly" aria-pressed="false">${esc(t('roleonly.toggle'))}<i class="sw" aria-hidden="true"></i></button>
             <button class="info-dot" id="role-info" aria-expanded="false" aria-controls="role-pop" aria-label="${esc(t('roleonly.infoLabel'))}">i</button>
-            <span class="info-pop" id="role-pop" role="note">${esc(t('roleonly.info'))}</span>
+            <span class="info-pop" id="role-pop" role="note">${esc(t('roleonly.info', { n: state.config?.rules?.points?.role ?? 25 }))}</span>
           </span>
           <div class="stage-slot mini" id="slot-mini" hidden></div>
           <button class="btn-roll js-roll head-roll" hidden>${esc(t('roll'))}</button>
@@ -244,9 +245,18 @@ export async function mount(root, { params }) {
   function soloResult() {
     const me = state.me;
     if (lastSolo && !lastSolo.scored) return { kind: 'practice', spin: lastSolo.spin };
-    if (me?.challenge) return { kind: 'challenge', spin: me.challenge };
+    if (me?.challenge && !isRole(me.challenge)) return { kind: 'challenge', spin: me.challenge };
     if (lastSolo?.challenge) return { kind: 'challenge', spin: lastSolo.challenge };
-    if (me?.recent && !hideRecent) return { kind: 'recent', spin: me.recent };
+    if (me?.recent && !hideRecent && !isRole(me.recent)) return { kind: 'recent', spin: me.recent };
+    return null;
+  }
+  // A "Role only" challenge (open, or just decided) names no champion and has no result page: it shows on the
+  // start screen, its roles on the map and its status below.
+  const isRole = (c) => c?.spinType === 'role';
+  function roleResult() {
+    const me = state.me;
+    if (isRole(me?.challenge)) return me.challenge;
+    if (isRole(me?.recent) && !hideRecent) return me.recent;
     return null;
   }
   // What the main area shows in solo mode once nothing is rolling: the result, or the start screen.
@@ -370,7 +380,7 @@ export async function mount(root, { params }) {
       <div class="ch-actions">
         <button class="btn btn-cyan btn-sm" data-sim="win-follow">${esc(t('dev.win'))}${gold ? ` · ${esc(t('dev.follow'))}` : ''}</button>
         ${gold ? `<button class="btn btn-ghost btn-sm" data-sim="win-standard">${esc(t('dev.win'))} · ${esc(t('dev.standard'))}</button>` : ''}
-        ${ch.plan?.some((a) => a.slot === 'b') ? `<button class="btn btn-ghost btn-sm" data-sim="win-follow-b">${esc(t('dev.win'))} · ${esc(t('dev.planB'))}</button>` : ''}
+        ${ch.plan?.some((a) => a.slot === 'b') || ch.second ? `<button class="btn btn-ghost btn-sm" data-sim="win-follow-b">${esc(t('dev.win'))} · ${esc(t('dev.planB'))}</button>` : ''}
         ${ch.plan?.some((a) => a.slot === 'a2') ? `<button class="btn btn-ghost btn-sm" data-sim="win-follow-a2-banned">${esc(t('dev.win'))} · ${esc(t('dev.reserve'))}</button>` : ''}
         <button class="btn btn-ghost btn-sm" data-sim="loss">${esc(t('dev.loss'))}</button>
       </div><p class="item-legend">${esc(t('dev.note'))}</p>`;
@@ -387,7 +397,8 @@ export async function mount(root, { params }) {
       const late = new Date(ch.expiresAt).getTime() < Date.now();
       return `<div class="card r-status">
           <span class="r-live">${statusPill(ch.status)}</span>
-          <span class="r-status-text">${esc(t('result.track', { champion: ch.champion.name, position: t(`pos.${ch.position}`) }))}
+          <span class="r-status-text">${esc(ch.champion ? t('result.track', { champion: ch.champion.name, position: t(`pos.${ch.position}`) })
+            : t(ch.second ? 'rolech.track2' : 'rolech.track', { position: t(`pos.${ch.position}`), second: ch.second ? t(`pos.${ch.second}`) : '' }))}
             ${ch.plan?.length ? `<small>${esc(t('plan.track'))}</small>` : ''}
             <small>${esc(late ? t('ch.overtime') : t('ch.expires', { time: timeText(ch.expiresAt) }))}${ch.lastCheckedAt ? ` · ${esc(t('ch.checked', { time: timeText(ch.lastCheckedAt) }))}` : ''}</small></span>
           <span class="r-status-btns">
@@ -439,9 +450,26 @@ export async function mount(root, { params }) {
         <span class="r-live">${esc(t('spin.practice'))}</span><span class="r-status-text">${esc(note)}</span>
         ${!state.me?.user ? `<span class="r-status-btns"><button class="btn btn-outline btn-sm" data-act="connect">${esc(t('connect'))}</button></span>` : ''}
       </div>
-      ${ch ? `<div class="card r-other"><img src="${esc(ch.champion.img)}" alt=""><span><small>${esc(t('res.activeChallenge'))}</small><b>${esc(ch.champion.name)} · ${esc(t(`pos.${ch.position}`))}</b></span>
+      ${ch && !ch.champion ? `<div class="card r-other"><img src="${ICON[ch.position]}" alt=""><span><small>${esc(t('res.activeChallenge'))}</small><b>${esc(t('roleonly.toggle'))} · ${esc(t(`pos.${ch.position}`))}</b></span></div>`
+        : ch ? `<div class="card r-other"><img src="${esc(ch.champion.img)}" alt=""><span><small>${esc(t('res.activeChallenge'))}</small><b>${esc(ch.champion.name)} · ${esc(t(`pos.${ch.position}`))}</b></span>
         <button class="btn btn-ghost btn-sm" data-act="show-challenge">${esc(t('res.show'))}</button></div>` : ''}`;
   }
+
+  // A "Role only" challenge under the map: what to do for the points, and its status like any challenge's.
+  // note: why the last role roll was a practice roll, for a linked player (e.g. rolled from too few roles).
+  function roleChallengeHtml(ch) {
+    const open = ['active', 'waiting', 'checking'].includes(ch.status);
+    const points = state.config?.rules?.points?.role ?? 25;
+    return `<div class="role-ch">
+        <div class="t-head">${plainHead(t('roleonly.toggle'), esc(t('ch.title')))}</div>
+        ${open ? `<p class="role-ch-task">${esc(t(ch.second ? 'rolech.task2' : 'rolech.task', { position: t(`pos.${ch.position}`), second: ch.second ? t(`pos.${ch.second}`) : '', n: points }))}</p>` : ''}
+        ${challengeStatusHtml(ch)}
+        ${open ? '' : `<p class="r-next">${esc(t('ch.newSpin'))} →</p>`}
+      </div>`;
+  }
+  const roleNoteHtml = (p) => `<div class="role-ch"><div class="card r-status">
+      <span class="r-live">${esc(t('spin.practice'))}</span><span class="r-status-text">${esc(t(`practice.${p.reason}`, { time: p.until ? timeText(p.until) : '', n: p.needed ?? 5 }))}</span>
+    </div></div>`;
 
   function introHtml() {
     return `<ol class="steps intro-steps">
@@ -515,7 +543,7 @@ export async function mount(root, { params }) {
       body.innerHTML = '';
       teamBody.innerHTML = !lineup ? '' : lastTeam.roleOnly ? `
         <div class="t-head">${plainHead(`${t(`size.${n}`)}${where}`, esc(t('roleonly.team')))}</div>
-        ${roleRows(lastTeam.slots)}` : `
+        ${roleRows(lastTeam.slots)}${room && roleResult() ? roleChallengeHtml(roleResult()) : ''}` : `
         <div class="t-head">${plainHead(`${t(`size.${n}`)}${where}`, esc(t('res.teamTitle')))}</div>
         ${lastTeam.practice ? `<p class="status-line"><span class="ico">ⓘ</span><span>${esc(t(`practice.${lastTeam.practice}`))}</span></p>` : ''}
         ${teamRows(lastTeam.slots)}`;
@@ -535,8 +563,9 @@ export async function mount(root, { params }) {
     }
     const view = soloView();
     if (!view) {
+      const rc = roleResult();
       head.innerHTML = quietHead(t('intro.title'));
-      body.innerHTML = introHtml();
+      body.innerHTML = rc ? roleChallengeHtml(rc) : roleNote && state.me?.user ? roleNoteHtml(roleNote) : introHtml();
       ambience(null);
       return;
     }
@@ -735,6 +764,7 @@ export async function mount(root, { params }) {
     } catch (err) { errorToast(err); return; }
     const { position, second } = res.spin;
     if (disposed) return;
+    roleNote = null;
     resetStage();
     rolling = 'role';
     renderAll();
@@ -754,6 +784,10 @@ export async function mount(root, { params }) {
     }
     lastRole = { position, second };
     roleBanner(lastRole);
+    // For a linked player the roll is a small challenge (a win on the role brings points), or it says why not.
+    hideRecent = !res.scored; // (a practice roll: an older decided challenge steps back behind this roll's note)
+    roleNote = res.scored || !res.practice || res.practice.reason === 'not_linked' ? null : res.practice;
+    if (res.scored) await refreshMe();
   }
   const roleBanner = ({ position, second }) => stage.banner(`<small>${esc(t('roleonly.yours'))}</small>
       <b><img src="${ICON[position]}" alt="">${esc(t(`pos.${position}`))}</b>
@@ -1198,7 +1232,7 @@ export async function mount(root, { params }) {
       }
       openRows.clear();
       rowSel.clear();
-      let fresh = Boolean(spin.roleOnly); // the account data was brought up to date already (roles only: nothing changed there)
+      let fresh = false; // the account data was brought up to date already
       const team = { slots: spin.slots, practice: null, roleOnly: Boolean(spin.roleOnly) };
       if (first && !fromHostSpin) {
         lastTeam = team;

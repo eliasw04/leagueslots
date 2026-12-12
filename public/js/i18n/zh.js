@@ -110,7 +110,7 @@ export default {
   // streamer mode (the gear menu): the secret link for the stream overlay
   'stream.needAccount': '此功能需要已连接的 Riot 账号：画面显示的是你自己的段位和对局。连接账号后，可在这里生成用于 OBS 的链接。',
   'stream.menu': '主播模式', 'stream.title': 'OBS 主播模式', 'stream.body': '在直播画面中显示你的段位、本场直播的对局和胜点变化。', 'stream.how': '在 OBS 中：添加“浏览器”来源，粘贴链接，并将尺寸设为 900 × 210。', 'stream.create': '生成链接', 'stream.rotate': '生成新链接', 'stream.rotateHint': '旧链接将失效。', 'stream.off': '关闭', 'stream.copy': '复制', 'stream.once': '链接只在此刻显示。请像对待密码一样保管：拿到它的人都能打开你的叠加层。', 'stream.active': '你的链接已启用（生成于 {date}）。', 'stream.offDone': '主播模式已关闭',
-  'set.title': '设置', 'set.volume': '音量', 'roleonly.toggle': '只抽位置', 'roleonly.info': '只随机抽取位置，不抽英雄。', 'roleonly.yours': '你的位置', 'roleonly.on': '只抽位置已开启', 'roleonly.off': '只抽位置已关闭', 'plan.only': '仅限单人和双人',
+  'set.title': '设置', 'set.volume': '音量', 'roleonly.toggle': '只抽位置', 'roleonly.info': '只随机抽取位置，不抽英雄。已绑定账号时：在该位置获胜 +{n} 分（需从全部五个位置中抽取）。', 'roleonly.yours': '你的位置', 'roleonly.on': '只抽位置已开启', 'roleonly.off': '只抽位置已关闭', 'plan.only': '仅限单人和双人',
   // 2nd Role (solo; "Plan B" in the code): a second role and reserve champions
   'plan.toggle': '第二位置', 'plan.a': '第一位置', 'plan.b': '第二位置', 'plan.reserve': '替补', 'plan.on': '第二位置已开启', 'plan.off': '第二位置已关闭', 'plan.info': '你还会得到带英雄的第二位置，每个位置另有一名替补，以防英雄被禁用或被选走。',
   'plan.infoLabel': '什么是第二位置？', 'plan.rule': '打第二位置时，该位置的英雄生效。只有当前一名英雄在你的对局中被禁用或被选走时，替补才算数。', 'plan.for': '{champion} 的替补', 'plan.track': '第二位置和替补同样有效，规则见上方。',
@@ -179,4 +179,9 @@ export default {
   'ch.end': '结束',
   'ch.endConfirm': '现在结束此挑战？截止前开始且仍在进行的对局将不再计算。计分抽取立即恢复。',
   'err.matchPending': '你打过的一局在 Riot 那边还没有出现。请几分钟后再试。',
+  'rolech.track': '以{position}赢下一局。你的对局会自动核对。',
+  'rolech.track2': '以{position}或{second}赢下一局。你的对局会自动核对。',
+  'rolech.task': '你打{position}的第一局计入。胜利：+{n} 分，失败：0 分。英雄任选。',
+  'rolech.task2': '你打{position}或{second}的第一局计入。胜利：+{n} 分，失败：0 分。英雄任选。',
+  'practice.role_pool': '练习抽取 —— “只抽位置”只有从全部 {n} 个位置中抽取才有积分。',
 };

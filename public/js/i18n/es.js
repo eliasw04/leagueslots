@@ -121,7 +121,7 @@ export default {
   // streamer mode (the gear menu): the secret link for the stream overlay
   'stream.needAccount': 'Para esto necesitas una cuenta de Riot conectada: el overlay muestra tu propio rango y tus partidas. Con cuenta, aquí creas tu enlace para OBS.',
   'stream.menu': 'Modo streamer', 'stream.title': 'Modo streamer para OBS', 'stream.body': 'Muestra tu rango, las partidas de este directo y tus PL como overlay en tu directo.', 'stream.how': 'En OBS: añade una fuente «Navegador», pega el enlace y pon el tamaño 900 × 210.', 'stream.create': 'Crear enlace', 'stream.rotate': 'Crear enlace nuevo', 'stream.rotateHint': 'El enlace anterior deja de funcionar.', 'stream.off': 'Desactivar', 'stream.copy': 'Copiar', 'stream.once': 'El enlace solo se muestra ahora. Trátalo como una contraseña: quien lo tenga puede abrir tu overlay.', 'stream.active': 'Tu enlace está activo (creado el {date}).', 'stream.offDone': 'Modo streamer desactivado',
-  'set.title': 'Ajustes', 'set.volume': 'Volumen', 'roleonly.toggle': 'Solo rol', 'roleonly.info': 'Sortea solo un rol al azar, sin campeón.', 'roleonly.yours': 'Tu rol', 'roleonly.on': 'Solo rol activado', 'roleonly.off': 'Solo rol desactivado', 'plan.only': 'Solo para Solo y Dúo',
+  'set.title': 'Ajustes', 'set.volume': 'Volumen', 'roleonly.toggle': 'Solo rol', 'roleonly.info': 'Sortea solo un rol al azar, sin campeón. Con cuenta vinculada: +{n} puntos por una victoria en ese rol (sorteado entre los cinco roles).', 'roleonly.yours': 'Tu rol', 'roleonly.on': 'Solo rol activado', 'roleonly.off': 'Solo rol desactivado', 'plan.only': 'Solo para Solo y Dúo',
   // 2nd Role (solo; "Plan B" in the code): a second role and reserve champions
   'plan.toggle': '2nd Role', 'plan.a': '1st Role', 'plan.b': '2nd Role', 'plan.reserve': 'Reserva', 'plan.on': '2nd Role activada', 'plan.off': '2nd Role desactivada',
   'plan.info': 'También recibes un segundo rol con su propio campeón, y una reserva por rol por si tu campeón está baneado o ya elegido.', 'plan.infoLabel': '¿Qué es 2nd Role?',
@@ -195,4 +195,9 @@ export default {
   'ch.end': 'Terminar',
   'ch.endConfirm': '¿Terminar este desafío ahora? Una partida empezada antes del plazo que siga en curso ya no contará. Los giros puntuables vuelven al momento.',
   'err.matchPending': 'Una partida que jugaste aún no está disponible en Riot. Vuelve a intentarlo en unos minutos.',
+  'rolech.track': 'Gana una partida como {position}. Tu partida se comprueba automáticamente.',
+  'rolech.track2': 'Gana una partida como {position} o {second}. Tu partida se comprueba automáticamente.',
+  'rolech.task': 'Cuenta tu primera partida como {position}. Victoria: +{n} puntos, derrota: 0. Campeón libre.',
+  'rolech.task2': 'Cuenta tu primera partida como {position} o {second}. Victoria: +{n} puntos, derrota: 0. Campeón libre.',
+  'practice.role_pool': 'Giro de práctica: «Solo rol» da puntos solo si se sortea entre los {n} roles.',
 };

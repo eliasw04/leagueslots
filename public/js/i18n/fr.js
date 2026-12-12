@@ -121,7 +121,7 @@ export default {
   // streamer mode (the gear menu): the secret link for the stream overlay
   'stream.needAccount': 'Il te faut un compte Riot connecté : l’overlay affiche ton propre rang et tes parties. Avec un compte, tu crées ici ton lien pour OBS.',
   'stream.menu': 'Mode streamer', 'stream.title': 'Mode streamer pour OBS', 'stream.body': 'Affiche ton rang, les parties de ce live et tes LP en overlay dans ton stream.', 'stream.how': 'Dans OBS : ajoute une source « Navigateur », colle le lien et règle la taille sur 900 × 210.', 'stream.create': 'Créer le lien', 'stream.rotate': 'Créer un nouveau lien', 'stream.rotateHint': 'L’ancien lien ne fonctionnera plus.', 'stream.off': 'Désactiver', 'stream.copy': 'Copier', 'stream.once': 'Le lien n’est affiché que maintenant. Traite-le comme un mot de passe : quiconque l’a peut ouvrir ton overlay.', 'stream.active': 'Ton lien est actif (créé le {date}).', 'stream.offDone': 'Mode streamer désactivé',
-  'set.title': 'Réglages', 'set.volume': 'Volume', 'roleonly.toggle': 'Rôle seul', 'roleonly.info': 'Tire seulement un rôle au hasard, sans champion.', 'roleonly.yours': 'Ton rôle', 'roleonly.on': 'Rôle seul activé', 'roleonly.off': 'Rôle seul désactivé', 'plan.only': 'Seulement en Solo et Duo',
+  'set.title': 'Réglages', 'set.volume': 'Volume', 'roleonly.toggle': 'Rôle seul', 'roleonly.info': 'Tire seulement un rôle au hasard, sans champion. Avec un compte lié : +{n} points pour une victoire à ce rôle (tiré parmi les cinq rôles).', 'roleonly.yours': 'Ton rôle', 'roleonly.on': 'Rôle seul activé', 'roleonly.off': 'Rôle seul désactivé', 'plan.only': 'Seulement en Solo et Duo',
   // 2nd Role (solo; "Plan B" in the code): a second role and reserve champions
   'plan.toggle': '2nd Role', 'plan.a': '1st Role', 'plan.b': '2nd Role', 'plan.reserve': 'Réserve', 'plan.on': '2nd Role activée', 'plan.off': '2nd Role désactivée',
   'plan.info': 'Tu reçois aussi un second rôle avec son propre champion, plus une réserve par rôle si ton champion est banni ou déjà pris.', 'plan.infoLabel': 'C’est quoi, 2nd Role ?',
@@ -195,4 +195,9 @@ export default {
   'ch.end': 'Terminer',
   'ch.endConfirm': 'Terminer ce défi maintenant ? Une partie commencée avant l’échéance et encore en cours ne comptera plus. Les tirages comptés reprennent tout de suite.',
   'err.matchPending': 'Une partie jouée n’est pas encore disponible chez Riot. Réessaie dans quelques minutes.',
+  'rolech.track': 'Gagne une partie en {position}. Ton match est vérifié automatiquement.',
+  'rolech.track2': 'Gagne une partie en {position} ou {second}. Ton match est vérifié automatiquement.',
+  'rolech.task': 'Ta première partie en {position} compte. Victoire : +{n} points, défaite : 0. Champion libre.',
+  'rolech.task2': 'Ta première partie en {position} ou {second} compte. Victoire : +{n} points, défaite : 0. Champion libre.',
+  'practice.role_pool': 'Tirage d’entraînement — « Rôle seul » ne rapporte des points que si le tirage porte sur les {n} rôles.',
 };

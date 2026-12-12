@@ -252,7 +252,7 @@ test('Plan B in the development simulator: second role, reserve after a ban', as
   assert.deepEqual([banned.body.recent.via.slot, banned.body.recent.via.why], ['a2', 'banned']);
 });
 
-test('a role only: no champion, never a challenge', async () => {
+test('a role only: no champion; rolled from a chosen few roles it is never a challenge', async () => {
   const guest = await call('POST', 'spin', { body: { mode: 'solo', roleOnly: true, positions: ['TOP', 'MIDDLE'], planB: true } });
   assert.equal(guest.status, 200);
   assert.equal(guest.body.roleOnly, true);
@@ -262,12 +262,14 @@ test('a role only: no champion, never a challenge', async () => {
   assert.deepEqual(one.body.spin, { position: 'JUNGLE', second: null });
 
   const cookie = await link('Roler#EUW', 'PUUID-ROLE');
-  const linked = await call('POST', 'spin', { cookie, body: { mode: 'solo', roleOnly: true } });
+  // (a linked player's roll from all five roles is a small challenge: see roleonly.test.js)
+  const linked = await call('POST', 'spin', { cookie, body: { mode: 'solo', roleOnly: true, positions: ['TOP', 'MIDDLE', 'UTILITY'] } });
   assert.equal(linked.body.scored, false);
-  assert.equal((await call('GET', 'me', { cookie })).body.challenge, null, 'a role alone is nothing to play for');
+  assert.equal(linked.body.practice.reason, 'role_pool');
+  assert.equal((await call('GET', 'me', { cookie })).body.challenge, null, 'a role picked from a few is nothing to play for');
 });
 
-test('roles only for a team: on this device and in a room, no champions and never a challenge', async () => {
+test('roles only for a team: on this device and in a room, no champions', async () => {
   // on this device
   const trio = await call('POST', 'spin', { body: { mode: 'team', size: 3, roleOnly: true, positions: ['TOP', 'JUNGLE', 'UTILITY'] } });
   assert.equal(trio.status, 200);
@@ -294,7 +296,8 @@ test('roles only for a team: on this device and in a room, no champions and neve
   assert.deepEqual(spin.slots.map((x) => x.mine), [false, true]);
   assert.equal(new Set(spin.slots.flatMap((x) => [x.position, x.second])).size, 4);
   assert.ok(spin.slots.every((x) => x.champion === undefined && x.build === undefined));
-  assert.equal((await call('GET', 'me', { cookie })).body.challenge, null, 'roles alone are nothing to play for');
+  // (the linked host's role, rolled from all five, is a small challenge of its own: see roleonly.test.js)
+  assert.equal((await call('GET', 'me', { cookie })).body.challenge.spinType, 'role');
   // the next roll with champions replaces it
   assert.equal((await call('POST', `rooms/${code}/spin`, { roomToken: token, body: {} })).status, 200);
   const next = (await call('GET', `rooms/${code}`, { roomToken: mate.body.token })).body.lastSpin;

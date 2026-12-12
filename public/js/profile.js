@@ -87,7 +87,7 @@ export async function mount(root, { params }) {
       ${p.history ? `<section class="card panel" style="margin-top:18px">
         <div class="eyebrow">${esc(t('pr.history'))}</div>
         ${p.history.length ? `<ul class="hist" style="margin-top:12px">${p.history.map((h) => `
-          <li><span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><img src="${h.champion.img}" alt="" style="width:32px;height:32px;border-radius:8px"><b style="color:var(--fg)">${esc(h.champion.name)}</b>${positionPill(h.position)}${spinPill(h.spinType)}${statusPill(h.status)}</span>
+          <li><span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${h.champion ? `<img src="${h.champion.img}" alt="" style="width:32px;height:32px;border-radius:8px"><b style="color:var(--fg)">${esc(h.champion.name)}</b>` : ''}${positionPill(h.position)}${spinPill(h.spinType)}${statusPill(h.status)}</span>
             <span style="text-align:right;white-space:nowrap">${h.points ? `<b style="color:var(--gold-2)">+${fmtNum(h.points, lang)}</b> · ` : ''}<small style="color:var(--dim)">${esc(timeText(h.at))}</small></span></li>`).join('')}</ul>`
           : `<p class="empty" style="padding:24px 0 8px">${esc(t('pr.none'))}</p>`}
       </section>` : ''}`;

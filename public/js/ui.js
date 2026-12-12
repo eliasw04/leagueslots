@@ -107,6 +107,7 @@ export function statusPill(status) {
 }
 
 export function spinPill(spinType) {
+  if (spinType === 'role') return `<span class="pill">${esc(t('roleonly.toggle'))}</span>`; // a "Role only" challenge
   return spinType === 'gold' ? `<span class="pill gold">★ ${esc(t('spin.gold'))}</span>` : `<span class="pill cyan">${esc(t('spin.normal'))}</span>`;
 }
 

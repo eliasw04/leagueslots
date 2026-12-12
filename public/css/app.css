@@ -539,6 +539,11 @@ label.field { display: grid; gap: 6px; font: 700 13px/1 var(--body); letter-spac
 .team-row .chev { color: var(--muted); font-size: 14px; transition: transform .2s; }
 .team-row .row-main[aria-expanded="true"] .chev { transform: rotate(180deg); }
 .team-row .details { padding: 0 14px 14px; }
+/* a "Role only" challenge under the map: the task in a line, then the status like any challenge's */
+.role-ch { max-width: 760px; margin: 0 auto; display: grid; gap: 12px; }
+.role-ch .t-head { margin-bottom: 0; }
+.role-ch-task { margin: 0; color: var(--fg-2); font-size: 16px; line-height: 1.45; }
+.team-list + .role-ch { margin-top: 22px; }
 /* a team's "Role only" roll: the role, the player, and a duo's second role; nothing to open */
 .team-row.role-row .row-main { grid-template-columns: auto minmax(0, 1fr) auto; cursor: default; }
 .team-row.role-row .row-main:hover { background: none; }

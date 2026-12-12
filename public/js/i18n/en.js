@@ -166,7 +166,7 @@ export default {
   // streamer mode (the gear menu): the secret link for the stream overlay
   'stream.needAccount': 'You need a connected Riot account for this: the overlay shows your own rank and games. With an account you create your link for OBS here.',
   'stream.menu': 'Streamer mode', 'stream.title': 'Streamer mode for OBS', 'stream.body': 'Shows your rank, this stream’s games and your LP as an overlay in your stream.', 'stream.how': 'In OBS: add a “Browser” source, paste the link and set the size to 900 × 210.', 'stream.create': 'Create link', 'stream.rotate': 'Create new link', 'stream.rotateHint': 'The old link stops working.', 'stream.off': 'Turn off', 'stream.copy': 'Copy', 'stream.once': 'The link is shown only now. Treat it like a password: whoever has it can open your overlay.', 'stream.active': 'Your link is active (created {date}).', 'stream.offDone': 'Streamer mode turned off',
-  'set.title': 'Settings', 'set.volume': 'Volume', 'roleonly.toggle': 'Role only', 'roleonly.info': 'Rolls a random role only – no champion.', 'roleonly.yours': 'Your role', 'roleonly.on': 'Role only on', 'roleonly.off': 'Role only off', 'plan.only': 'Solo and Duo only',
+  'set.title': 'Settings', 'set.volume': 'Volume', 'roleonly.toggle': 'Role only', 'roleonly.info': 'Rolls a random role only – no champion. With a linked account: +{n} points for a win on that role (rolled from all five roles).', 'roleonly.yours': 'Your role', 'roleonly.on': 'Role only on', 'roleonly.off': 'Role only off', 'plan.only': 'Solo and Duo only',
   // 2nd Role (solo; "Plan B" in the code): a second role and reserve champions
   'plan.toggle': '2nd Role', 'plan.a': '1st Role', 'plan.b': '2nd Role', 'plan.reserve': 'Reserve', 'plan.on': '2nd Role on', 'plan.off': '2nd Role off',
   'plan.info': 'You also get a second role with its own champion – and a reserve for each role in case your champion is banned or taken.', 'plan.infoLabel': 'What is 2nd Role?',
@@ -262,4 +262,9 @@ export default {
   'ch.end': 'End',
   'ch.endConfirm': 'End this challenge now? A game begun before the deadline that is still running won’t count. Scored spins are available right away.',
   'err.matchPending': 'A game you played isn’t out at Riot yet. Try again in a few minutes.',
+  'rolech.track': 'Win a game as {position}. Your match is checked automatically.',
+  'rolech.track2': 'Win a game as {position} or {second}. Your match is checked automatically.',
+  'rolech.task': 'Your first game as {position} counts. Win: +{n} points, loss: 0. Any champion.',
+  'rolech.task2': 'Your first game as {position} or {second} counts. Win: +{n} points, loss: 0. Any champion.',
+  'practice.role_pool': 'Practice spin — "Role only" brings points only when rolled from all {n} roles.',
 };

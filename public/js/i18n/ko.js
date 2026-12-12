@@ -112,7 +112,7 @@ export default {
   // streamer mode (the gear menu): the secret link for the stream overlay
   'stream.needAccount': '이 기능에는 연결된 Riot 계정이 필요합니다. 오버레이에는 본인의 랭크와 게임이 표시됩니다. 계정을 연결하면 여기에서 OBS용 링크를 만들 수 있습니다.',
   'stream.menu': '스트리머 모드', 'stream.title': 'OBS용 스트리머 모드', 'stream.body': '랭크, 이번 방송의 게임, LP 변화를 방송 화면에 오버레이로 보여 줍니다.', 'stream.how': 'OBS에서 “브라우저” 소스를 추가하고 링크를 붙여 넣은 뒤 크기를 900 × 210으로 설정하세요.', 'stream.create': '링크 만들기', 'stream.rotate': '새 링크 만들기', 'stream.rotateHint': '이전 링크는 더 이상 작동하지 않습니다.', 'stream.off': '끄기', 'stream.copy': '복사', 'stream.once': '링크는 지금만 표시됩니다. 비밀번호처럼 다루세요. 링크가 있으면 누구나 오버레이를 열 수 있습니다.', 'stream.active': '링크가 활성화되어 있습니다(생성일: {date}).', 'stream.offDone': '스트리머 모드를 껐습니다',
-  'set.title': '설정', 'set.volume': '음량', 'roleonly.toggle': '역할만', 'roleonly.info': '무작위 역할만 뽑습니다. 챔피언은 뽑지 않습니다.', 'roleonly.yours': '내 역할', 'roleonly.on': '역할만 켜짐', 'roleonly.off': '역할만 꺼짐', 'plan.only': '솔로와 듀오 전용',
+  'set.title': '설정', 'set.volume': '음량', 'roleonly.toggle': '역할만', 'roleonly.info': '무작위 역할만 뽑습니다. 챔피언은 뽑지 않습니다. 계정 연결 시: 해당 역할로 승리하면 +{n}점 (다섯 역할 전체에서 뽑은 경우).', 'roleonly.yours': '내 역할', 'roleonly.on': '역할만 켜짐', 'roleonly.off': '역할만 꺼짐', 'plan.only': '솔로와 듀오 전용',
   // 2nd Role (solo; "Plan B" in the code): a second role and reserve champions
   'plan.toggle': '두 번째 역할', 'plan.a': '첫 번째 역할', 'plan.b': '두 번째 역할', 'plan.reserve': '예비', 'plan.on': '두 번째 역할 켜짐', 'plan.off': '두 번째 역할 꺼짐', 'plan.info': '전용 챔피언이 있는 두 번째 역할도 받습니다. 밴이나 선택에 대비해 역할마다 예비 챔피언이 하나씩 있습니다.',
   'plan.infoLabel': '두 번째 역할이란?', 'plan.rule': '두 번째 역할로 플레이하면 그 챔피언이 인정됩니다. 예비는 앞선 챔피언이 해당 게임에서 밴되었거나 이미 선택된 경우에만 인정됩니다.', 'plan.for': '{champion}의 예비',
@@ -182,4 +182,9 @@ export default {
   'ch.end': '종료',
   'ch.endConfirm': '지금 이 챌린지를 종료할까요? 마감 전에 시작해 아직 진행 중인 게임은 더 이상 인정되지 않습니다. 점수 스핀은 바로 다시 할 수 있습니다.',
   'err.matchPending': '플레이한 게임이 아직 Riot에 올라오지 않았습니다. 몇 분 후에 다시 시도하세요.',
+  'rolech.track': '{position}(으)로 한 판 승리하세요. 경기는 자동으로 확인됩니다.',
+  'rolech.track2': '{position} 또는 {second}(으)로 한 판 승리하세요. 경기는 자동으로 확인됩니다.',
+  'rolech.task': '{position}(으)로 하는 첫 경기가 반영됩니다. 승리: +{n}점, 패배: 0점. 챔피언은 자유.',
+  'rolech.task2': '{position} 또는 {second}(으)로 하는 첫 경기가 반영됩니다. 승리: +{n}점, 패배: 0점. 챔피언은 자유.',
+  'practice.role_pool': '연습 스핀 — "역할만"은 {n}개 역할 전체에서 뽑을 때만 점수가 주어집니다.',
 };

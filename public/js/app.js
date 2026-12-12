@@ -476,9 +476,10 @@ function notifyTransitions(prev, next) {
   const done = next?.recent?.id === prev.challenge.id ? next.recent : null;
   if (!done) return;
   if (done.status === 'completed') {
-    toast({ title: t('toast.completed'), sub: done.champion.name, kind: done.spinType === 'gold' ? 'gold' : 'info', icon: '✓' });
+    // (a "Role only" challenge names no champion: its role stands in)
+    toast({ title: t('toast.completed'), sub: done.champion?.name || `${t('roleonly.toggle')} · ${t(`pos.${done.position}`)}`, kind: done.spinType === 'gold' ? 'gold' : 'info', icon: '✓' });
     toast({ title: t('toast.points', { n: done.points }), kind: done.spinType === 'gold' ? 'gold' : 'info', icon: done.spinType === 'gold' ? '★' : '◆' });
-    if (done.unlock) toast({ title: t(done.unlock === 'gold' ? 'toast.goldUnlocked' : 'toast.unlocked'), sub: done.champion.name, kind: done.unlock === 'gold' ? 'gold' : 'info', icon: done.unlock === 'gold' ? '★' : '◆' });
+    if (done.unlock && done.champion) toast({ title: t(done.unlock === 'gold' ? 'toast.goldUnlocked' : 'toast.unlocked'), sub: done.champion.name, kind: done.unlock === 'gold' ? 'gold' : 'info', icon: done.unlock === 'gold' ? '★' : '◆' });
   } else if (done.status === 'failed') {
     toast({ title: t('toast.failed'), sub: t('toast.failedSub'), kind: 'error', icon: '✗' });
   }
